@@ -74,6 +74,27 @@ describe('GET /api/v1/media/{media}/file', function (): void {
         $this->get("/api/v1/media/{$media->id}/file")->assertForbidden();
     });
 
+    it('returns 403 for an unsigned request', function (): void {
+        $owner = loginAsUser();
+        $media = MediaFactory::new()->forModel($owner)->createOne();
+        Storage::disk($media->disk)->put($media->getPath() ?? '', 'content');
+
+        loginAsUser();
+
+        $this->get("/api/v1/media/{$media->id}/file")->assertForbidden();
+    });
+
+    it('serves a valid signed url for another user media', function (): void {
+        $owner = loginAsUser();
+        $media = MediaFactory::new()->forModel($owner)->createOne(['mime_type' => 'image/png']);
+        Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('foreign.png')->getContent());
+        $url = $media->signedUrl(15);
+
+        loginAsUser();
+
+        $this->get($url)->assertOk();
+    });
+
     it('returns 404 when the underlying file is missing', function (): void {
         $media = MediaFactory::new()->createOne();
 

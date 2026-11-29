@@ -42,8 +42,8 @@ Boundary rule: Media must not import IAM (ADR-0045). No production file under `m
 
 - Disk selection: public media uses `media.disk` (default `public`), everything else uses `media.private_disk` (default `local`) (`app/Actions/UploadMediaAction.php:530-540`); explicit mismatches between disk and visibility are rejected (`:454-480`).
 - Path layout: original `{media.prefix}/{collection_name}/{file_name}` (`app/Support/PathGenerator/DefaultPathGenerator.php:12-15`, `app/Support/MediaPrefix.php:50-53`); eager conversions under `conversions/{id}` (`:17-20`); on-demand cache under `conversions/derived/{id}` (`:22-25`); responsive siblings under `{original dir}/responsive-images` (`:27-30`). The path generator owns all four directories (`app/Support/PathGenerator/MediaPathGenerator.php:14-29`) and per-model overrides come from `media.custom_path_generators` (`app/Models/Media.php:359-382`).
-- Upload flow: guards run first (`app/Actions/UploadMediaAction.php:59-64`); supported images are re-encoded, other files are stored unchanged (`:66-80`); `MediaUploaded` and `MediaCreated` fire before conversion work is dispatched (`:91-94`).
-- Eager conversions: `MediaConversionService::generate()` skips non-image media and logs per-conversion failures without aborting the rest (`app/Services/MediaConversionService.php:30-62`).
+- Upload flow: guards run first (`app/Actions/UploadMediaAction.php:59-64`); supported images are re-encoded, animated images are stored byte-for-byte without re-encode, other files are stored unchanged (`:66-80`); `MediaUploaded` and `MediaCreated` fire before conversion work is dispatched (`:91-94`).
+- Eager conversions: `MediaConversionService::generate()` skips non-image media, animated images and formats known to be undecodable, and logs per-conversion failures without aborting the rest (`app/Services/MediaConversionService.php:30-62`).
 - On-demand modifiers: cache key and ETag derive from version, id, modifiers, and format (`app/Http/Controllers/V1/MediaModifierController.php:52-54`), `If-None-Match` returns 304 (`:56-60`), generation is guarded by a 60 second lock with a 10 second block (`:82-83`), public responses get max-age while private ones get `private, no-store` (`:72-79`).
 - Responsive images: target widths come from `media.responsive.widths` and never exceed the source width (`app/Actions/GenerateResponsiveImagesAction.php:20-21`, `:111-133`).
 - URLs: `Media::url()` returns null for private media and resolves conversions through the conversion disk (`app/Models/Media.php:246-273`); `signedUrl()` signs route `api.v1.media.file` (`:285-294`); `DefaultUrlGenerator` tries the disk temporary URL and falls back to the signed route for local disks (`app/Support/UrlGenerator/DefaultUrlGenerator.php:27-45`); `media.version_urls` appends `?v={timestamp}` (`app/Models/Media.php:387-397`); `getSrcset()` builds `w` descriptors from generated siblings (`:409-438`).
@@ -66,6 +66,13 @@ Sparse field selection (`?fields[media]=id,name`) only narrows the columns read 
 Authorization lives in `MediaPolicy` (`app/Policies/MediaPolicy.php:22-74`): view allows public media, the owning model, the uploader, or `media.view` (`:29-41`); delete allows the owner, the uploader, or `media.delete` (`:47-58`); update has no permission and no route exposes it (`:60-74`). The policy is bound with `#[UsePolicy]` (`app/Models/Media.php:61`).
 
 Permissions are `media.view`, `media.create`, `media.delete` (`app/Enums/PermissionEnum.php:25-27`), seeded for every enum case (`modules/IAM/database/seeders/IAMSeeder.php:55-57`); the `user` role receives create only (`:64-69`), and views its own media through the owner/uploader branches of `MediaPolicy` instead of `media.view`.
+
+### 1.0.0 contract notes
+
+- Access to another user's media returns 403, not 404, for show, delete and modifier. This distinction is part of the 1.0.0 contract.
+- The `/api/v1/media/{media}/file` route is governed by the signed middleware: a valid signature is the credential, so it is not gated by ownership (ADR-0032).
+- Animated GIF, APNG and WebP uploads are stored byte-for-byte without re-encoding. Registered eager conversions (for example a thumbnail) are not created for them; the on-demand modifier route `/api/v1/media/{media}/s/{modifiers}` still returns a static WebP derivative of the first frame. Metadata, including EXIF and location, is **not** stripped from these raw files, unlike static images that go through the WebP re-encode path.
+- GIF animation detection walks at most `AnimatedImage::MAX_SCAN_BYTES` (2 MiB). If `media.max_size_by_type.image` is raised above 2048 KB, an animated GIF whose first frame exceeds 2 MiB of block data will be treated as static and re-encoded, losing its animation.
 
 ## Commands and queue
 
