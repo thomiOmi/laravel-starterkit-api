@@ -16,7 +16,11 @@ final readonly class AnimatedImage
     /** Prefix kept for PNG and WebP, where the markers sit near the start. */
     private const int PREFIX_BYTES = 65536;
 
-    /** Bounded walk for GIF: matches the 2048 KB per-type image upload limit. */
+    /**
+     * Bounded walk for GIF: the value intentionally follows the default image
+     * upload limit (media.max_size_by_type.image = 2048 KB), so a file that
+     * cannot be accepted never needs more scanning than this.
+     */
     private const int MAX_SCAN_BYTES = 2048 * 1024;
 
     private const int MAX_STEPS = self::MAX_SCAN_BYTES;
