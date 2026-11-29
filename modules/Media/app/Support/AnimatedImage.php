@@ -7,14 +7,19 @@ namespace Modules\Media\Support;
 /**
  * Cheap, bounded detection of animated image containers.
  *
- * Only a fixed prefix is read. Ambiguous or truncated input is treated as
- * non-animated so the existing pipeline decides, never an unbounded parse.
+ * GIF blocks are walked on the stream so a large first frame cannot push the
+ * second descriptor beyond a fixed read buffer. PNG and WebP only need a
+ * bounded prefix. Ambiguous or truncated input is treated as non-animated.
  */
 final readonly class AnimatedImage
 {
-    private const int MAX_BYTES = 65536;
+    /** Prefix kept for PNG and WebP, where the markers sit near the start. */
+    private const int PREFIX_BYTES = 65536;
 
-    private const int MAX_STEPS = 4096;
+    /** Bounded walk for GIF: matches the 2048 KB per-type image upload limit. */
+    private const int MAX_SCAN_BYTES = 2048 * 1024;
+
+    private const int MAX_STEPS = self::MAX_SCAN_BYTES;
 
     public static function fromPath(string $path): bool
     {
@@ -36,15 +41,18 @@ final readonly class AnimatedImage
      */
     public static function fromStream(mixed $stream): bool
     {
-        $data = fread($stream, self::MAX_BYTES);
+        $signature = fread($stream, 6);
 
-        if (! is_string($data) || $data === '') {
+        if (! is_string($signature) || strlen($signature) !== 6) {
             return false;
         }
 
-        if (str_starts_with($data, 'GIF87a') || str_starts_with($data, 'GIF89a')) {
-            return self::animatedGif($data);
+        if ($signature === 'GIF87a' || $signature === 'GIF89a') {
+            return self::animatedGifStream($stream);
         }
+
+        $rest = fread($stream, self::PREFIX_BYTES - 6);
+        $data = $signature.(is_string($rest) ? $rest : '');
 
         if (str_starts_with($data, "\x89PNG\r\n\x1a\n")) {
             return self::animatedPng($data);
@@ -57,49 +65,83 @@ final readonly class AnimatedImage
         return false;
     }
 
-    private static function animatedGif(string $data): bool
+    /**
+     * @param  resource  $stream
+     */
+    private static function animatedGifStream(mixed $stream): bool
     {
-        $length = strlen($data);
+        $header = fread($stream, 7);
 
-        if ($length < 13) {
+        if (! is_string($header) || strlen($header) !== 7) {
             return false;
         }
 
-        $packed = ord($data[10]);
+        $packed = ord($header[4]);
         $position = 13 + (($packed & 0x80) === 0 ? 0 : 3 * (2 ** (($packed & 0x07) + 1)));
+
+        if (fseek($stream, $position) !== 0) {
+            return false;
+        }
+
+        $consumed = $position;
+        $steps = 0;
         $frames = 0;
 
-        for ($steps = 0; $steps < self::MAX_STEPS && $position < $length; $steps++) {
-            $marker = ord($data[$position]);
+        while ($steps++ < self::MAX_STEPS && $consumed < self::MAX_SCAN_BYTES) {
+            $byte = fgetc($stream);
 
-            if ($marker === 0x3B) {
+            if ($byte === false) {
                 return false;
             }
 
-            if ($marker === 0x2C) {
+            $consumed++;
+
+            if ($byte === "\x3B") {
+                return false;
+            }
+
+            if ($byte === "\x2C") {
                 $frames++;
 
                 if ($frames > 1) {
                     return true;
                 }
 
-                $position += 10;
-                $local = ord($data[$position - 1] ?? "\0");
+                $descriptor = fread($stream, 9);
 
-                if (($local & 0x80) !== 0) {
-                    $position += 3 * (2 ** (($local & 0x07) + 1));
+                if (! is_string($descriptor) || strlen($descriptor) !== 9) {
+                    return false;
                 }
 
-                $position++;
-            } elseif ($marker === 0x21) {
-                $position += 2;
+                $consumed += 9;
+                $local = ord($descriptor[8]);
+
+                if (($local & 0x80) !== 0) {
+                    $skip = 3 * (2 ** (($local & 0x07) + 1));
+
+                    if (fseek($stream, $skip, SEEK_CUR) !== 0 || $consumed + $skip > self::MAX_SCAN_BYTES) {
+                        return false;
+                    }
+
+                    $consumed += $skip;
+                }
+
+                if (fgetc($stream) === false) {
+                    return false;
+                }
+
+                $consumed++;
+            } elseif ($byte === "\x21") {
+                if (fgetc($stream) === false) {
+                    return false;
+                }
+
+                $consumed++;
             } else {
                 return false;
             }
 
-            $position = self::skipGifBlocks($data, $position);
-
-            if ($position < 0) {
+            if (! self::skipStreamBlocks($stream, $consumed, $steps)) {
                 return false;
             }
         }
@@ -107,21 +149,33 @@ final readonly class AnimatedImage
         return false;
     }
 
-    private static function skipGifBlocks(string $data, int $position): int
+    /**
+     * @param  resource  $stream
+     */
+    private static function skipStreamBlocks(mixed $stream, int &$consumed, int &$steps): bool
     {
-        $length = strlen($data);
+        while ($steps++ < self::MAX_STEPS && $consumed < self::MAX_SCAN_BYTES) {
+            $sizeByte = fgetc($stream);
 
-        for ($steps = 0; $steps < self::MAX_STEPS && $position < $length; $steps++) {
-            $size = ord($data[$position]);
-
-            if ($size === 0) {
-                return $position + 1;
+            if ($sizeByte === false) {
+                return false;
             }
 
-            $position += 1 + $size;
+            $consumed++;
+            $size = ord($sizeByte);
+
+            if ($size === 0) {
+                return true;
+            }
+
+            if ($consumed + $size > self::MAX_SCAN_BYTES || fseek($stream, $size, SEEK_CUR) !== 0) {
+                return false;
+            }
+
+            $consumed += $size;
         }
 
-        return -1;
+        return false;
     }
 
     private static function animatedPng(string $data): bool
@@ -131,8 +185,7 @@ final readonly class AnimatedImage
 
         for ($steps = 0; $steps < self::MAX_STEPS && $position + 8 <= $length; $steps++) {
             $unpacked = unpack('N', substr($data, $position, 4));
-
-            $chunkLength = $unpacked[1] ?? null;
+            $chunkLength = is_array($unpacked) ? ($unpacked[1] ?? null) : null;
 
             if (! is_int($chunkLength)) {
                 return false;
@@ -171,8 +224,7 @@ final readonly class AnimatedImage
             }
 
             $unpacked = unpack('V', substr($data, $position + 4, 4));
-
-            $chunkSize = $unpacked[1] ?? null;
+            $chunkSize = is_array($unpacked) ? ($unpacked[1] ?? null) : null;
 
             if (! is_int($chunkSize)) {
                 return false;
