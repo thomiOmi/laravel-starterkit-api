@@ -7,6 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\AnimatedImage;
 
 covers(MediaUploadController::class);
 
@@ -31,7 +32,7 @@ describe('animated image uploads', function (): void {
         return base64_decode($base64, true);
     }
 
-    function gifWithActl(string $png): string
+    function pngWithActl(string $png): string
     {
         $ihdrLength = unpack('N', substr($png, 8, 4));
         throw_unless(is_array($ihdrLength), RuntimeException::class, 'PNG IHDR length was missing.');
@@ -48,7 +49,9 @@ describe('animated image uploads', function (): void {
 
     function animatedWebp(): string
     {
-        return (string) hex2bin('524946461a000000574542505650384c080000000100000001000000c9000000');
+        $base64 = 'UklGRuQAAABXRUJQVlA4WAoAAAASAAAAHwAAHwAAQU5JTQYAAAD/////AABBTk1GWAAAAAAAAAAAAB8AAB8AACgAAABWUDggQAAAAFADAJ0BKiAAIAA+kUKcSiWjoqGoCACwEgllAMaqgABAURwAAP7u09/+47A3Xi3/+5wP+5wP+5wP42ykJ2cKAABBTk1GWAAAAAAAAAAAAB8AAB8AACgAAABWUDggQAAAAFADAJ0BKiAAIAA+kUKcSiWjoqGoCACwEgllAMaqgABAURwAAP7u09/+47A3Xi3/+5wP+5wP+5wP42ykJ2cKAAA=';
+
+        return base64_decode($base64, true);
     }
 
     it('stores an animated gif untouched and byte-identical', function (): void {
@@ -79,7 +82,7 @@ describe('animated image uploads', function (): void {
     });
 
     it('stores an apng with acTL untouched', function (): void {
-        $bytes = gifWithActl((string) UploadedFile::fake()->image('still.png', 32, 32)->getContent());
+        $bytes = pngWithActl((string) UploadedFile::fake()->image('still.png', 32, 32)->getContent());
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('anim.png', $bytes),
             'collection_name' => 'default',
@@ -132,6 +135,14 @@ describe('animated image uploads', function (): void {
 
     it('keeps an animated webp intact', function (): void {
         $bytes = animatedWebp();
+
+        $stream = fopen('php://temp', 'r+');
+        throw_unless(is_resource($stream), RuntimeException::class, 'Temp stream was not created.');
+        fwrite($stream, $bytes);
+        rewind($stream);
+        expect(AnimatedImage::fromStream($stream))->toBeTrue();
+        fclose($stream);
+
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('anim.webp', $bytes),
             'collection_name' => 'default',
