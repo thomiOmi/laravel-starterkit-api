@@ -319,4 +319,83 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         assertProblemResponse($response, 404, 'resource-not-found');
     });
+
+    /**
+     * Persist a media row with arbitrary bytes on the fake disk.
+     */
+    function seedRawMedia(Model $owner, string $mime, string $bytes, string $name): Media
+    {
+        /** @var Media $media */
+        $media = MediaFactory::new()->forModel($owner)->createOne([
+            'mime_type' => $mime,
+            'file_name' => $name,
+        ]);
+        Storage::disk($media->disk)->put($media->getPath() ?? '', $bytes);
+
+        return $media;
+    }
+
+    function animatedGifBytes(): string
+    {
+        $base64 = 'R0lGODlhIAAgAPcfMQAAACQAAEgAAGwAAJAAALQAANgAAPwAAAAkACQkAEgkAGwkAJAkALQkANgkAPwkAABIACRIAEhIAGxIAJBIALRIANhIAPxIAABsACRsAEhsAGxsAJBsALRsANhsAPxsAACQACSQAEiQAGyQAJCQALSQANiQAPyQAAC0ACS0AEi0AGy0AJC0ALS0ANi0APy0AADYACTYAEjYAGzYAJDYALTYANjYAPzYAAD8ACT8AEj8AGz8AJD8ALT8ANj8APz8AAAAVSQAVUgAVWwAVZAAVbQAVdgAVfwAVQAkVSQkVUgkVWwkVZAkVbQkVdgkVfwkVQBIVSRIVUhIVWxIVZBIVbRIVdhIVfxIVQBsVSRsVUhsVWxsVZBsVbRsVdhsVfxsVQCQVSSQVUiQVWyQVZCQVbSQVdiQVfyQVQC0VSS0VUi0VWy0VZC0VbS0Vdi0Vfy0VQDYVSTYVUjYVWzYVZDYVbTYVdjYVfzYVQD8VST8VUj8VWz8VZD8VbT8Vdj8Vfz8VQAAqiQAqkgAqmwAqpAAqrQAqtgAqvwAqgAkqiQkqkgkqmwkqpAkqrQkqtgkqvwkqgBIqiRIqkhIqmxIqpBIqrRIqthIqvxIqgBsqiRsqkhsqmxsqpBsqrRsqthsqvxsqgCQqiSQqkiQqmyQqpCQqrSQqtiQqvyQqgC0qiS0qki0qmy0qpC0qrS0qti0qvy0qgDYqiTYqkjYqmzYqpDYqrTYqtjYqvzYqgD8qiT8qkj8qmz8qpD8qrT8qtj8qvz8qgAA/yQA/0gA/2wA/5AA/7QA/9gA//wA/wAk/yQk/0gk/2wk/5Ak/7Qk/9gk//wk/wBI/yRI/0hI/2xI/5BI/7RI/9hI//xI/wBs/yRs/0hs/2xs/5Bs/7Rs/9hs//xs/wCQ/ySQ/0iQ/2yQ/5CQ/7SQ/9iQ//yQ/wC0/yS0/0i0/2y0/5C0/7S0/9i0//y0/wDY/yTY/0jY/2zY/5DY/7TY/9jY//zY/wD8/yT8/0j8/2z8/5D8/7T8/9j8//z8/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQEBAAfACwAAAAAIAAgAAAIWQAPCBxIsKDBgwgTKlzIsGFBAwchGpT40KHFixgzakRIkWDHgR8FhtxIsqTJiCgnpjzJsqVLkCs9xnxJsybHmSJx2tzJs6LKnz57Cn05sqjOoUhdGgUqU2BAACH5BAUEAAAALB8AHwABAAEAAAgEAAEEBAAh+QQFBAAAACwfAB8AAQABAAAIBAABBAQAIfkEBQQAAAAsAAAAACAAIAAACFgAAQEbSBCYwIIDDyJUiLChw4cQI0qcSLEiRIYEMSZ0qNGix48gQz7sSJKjyJMoU54s2ZClypcwUbosODOmzZsha25sibOnT55AF5r8SbQozaFCgxpdmjIgACH5BAUEAAAALB8AHwABAAEAAAgEAAEEBAAh+QQFBAAAACwfAB8AAQABAAAIBAABBAQAOw==';
+
+        return base64_decode($base64, true);
+    }
+
+    function animatedPngBytes(): string
+    {
+        $png = (string) UploadedFile::fake()->image('anim.png', 32, 32)->getContent();
+        $unpacked = unpack('N', substr($png, 8, 4));
+        $length = is_array($unpacked) ? ($unpacked[1] ?? null) : null;
+        throw_unless(is_int($length), RuntimeException::class, 'IHDR length missing.');
+
+        $data = pack('NNN', 2, 0, 0);
+        $chunk = pack('N', strlen($data)).'acTL'.$data.pack('N', crc32('acTL'.$data));
+
+        return substr($png, 0, 20 + $length).$chunk.substr($png, 20 + $length);
+    }
+
+    function brokenAnimatedWebpBytes(): string
+    {
+        $base64 = 'UklGRuQAAABXRUJQVlA4WAoAAAASAAAAHwAAHwAAQU5JTQYAAAD/////AABBTk1GWAAAAAAAAAAAAB8AAB8AACgAAABWUDggQAAAAFADAJ0BKiAAIAA+kUKcSiWjoqGoCACwEgllAMaqgABAURwAAP7u09/+47A3Xi3/+5wP+5wP+5wP42ykJ2cKAABBTk1GWAAAAAAAAAAAAB8AAB8AACgAAABWUDggQAAAAFADAJ0BKiAAIAA+kUKcSiWjoqGoCACwEgllAMaqgABAURwAAP7u09/+47A3Xi3/+5wP+5wP+5wP42ykJ2cKAAA=';
+        $bytes = base64_decode($base64, true);
+
+        return substr($bytes, 0, 120);
+    }
+
+    it('returns 422 for images that cannot be decoded', function (string $mime, string $kind, string $bytes): void {
+        $user = loginAsUser();
+        $media = seedRawMedia($user, $mime, $bytes, $kind.'.bin');
+        $url = "/api/v1/media/{$media->id}/s/w_32";
+
+        $response = $this->getJson($url);
+
+        assertProblemResponse($response, 422);
+        expect($response->json('errors.media.0'))->toBe(__('validation.media_not_transformable'))
+            ->and(Storage::disk($media->conversions_disk ?? $media->disk)->files($media->getDerivedConversionsDirectory()))->toBeEmpty();
+
+        // The derived lock must be released after the failed attempt.
+        $startedAt = microtime(true);
+        $this->getJson($url)->assertUnprocessable();
+        expect(microtime(true) - $startedAt)->toBeLessThan(5.0);
+    })->with([
+        'heic' => ['image/heic', 'heic', 'raw heic bytes'],
+        'heif' => ['image/heif', 'heif', 'raw heif bytes'],
+        'animated webp' => ['image/webp', 'webp', brokenAnimatedWebpBytes()],
+        'truncated png' => ['image/png', 'png', substr((string) UploadedFile::fake()->image('broken.png', 32, 32)->getContent(), 0, 40)],
+    ]);
+
+    it('keeps animated gif and apng modifiers working', function (string $mime, string $bytes): void {
+        $user = loginAsUser();
+        $media = seedRawMedia($user, $mime, $bytes, 'animated.bin');
+
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
+
+        $response->assertOk();
+
+        expect($response->headers->get('Content-Type'))->toContain('image/webp');
+    })->with([
+        'animated gif' => ['image/gif', animatedGifBytes()],
+        'animated png' => ['image/png', animatedPngBytes()],
+    ]);
 });

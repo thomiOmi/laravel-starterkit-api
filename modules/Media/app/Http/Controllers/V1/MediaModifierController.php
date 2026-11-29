@@ -8,6 +8,7 @@ use App\Contracts\Identity;
 use App\Http\Controllers\Controller;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Image\ImageException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Image;
@@ -84,7 +85,11 @@ final readonly class MediaModifierController extends Controller
 
         try {
             if (! $this->conversionExists($media, $conversionPath)) {
-                $this->conversionAction->handle($media, $parsed, $conversionPath);
+                try {
+                    $this->conversionAction->handle($media, $parsed, $conversionPath);
+                } catch (ImageException) {
+                    throw ValidationException::withMessages(['media' => __('validation.media_not_transformable')]);
+                }
             }
         } finally {
             $lock->release();
