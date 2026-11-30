@@ -25,7 +25,8 @@ describe('POST /api/v1/roles', function (): void {
 
         assertSuccessResponse($response, 201);
         expect($response->json('data.name'))->toBe('editor')
-            ->and($response->json('data.description'))->toBe('Can edit content');
+            ->and($response->json('data.description'))->toBe('Can edit content')
+            ->and(Role::query()->where('name', 'editor')->firstOrFail()->guard_name)->toBe('sanctum');
     });
 
     it('rejects duplicate role names', function (): void {
