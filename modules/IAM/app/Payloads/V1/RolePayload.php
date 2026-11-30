@@ -52,6 +52,7 @@ final readonly class RolePayload
         return [
             'name' => $this->name,
             'description' => $this->description,
+            'guard_name' => 'sanctum',
         ];
     }
 }

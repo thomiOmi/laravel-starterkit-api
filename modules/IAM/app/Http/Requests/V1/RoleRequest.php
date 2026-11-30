@@ -6,10 +6,13 @@ namespace Modules\IAM\Http\Requests\V1;
 
 use App\Contracts\Identity;
 use App\Enums\PermissionEnum;
+use App\Enums\RoleEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
+use Modules\IAM\Models\Role;
 use Modules\IAM\Payloads\V1\RolePayload;
 
 /**
@@ -59,22 +62,52 @@ final class RoleRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, array<int, string|Unique>> The validation rules.
+     * @return array<string, array<int, In|string|Unique>> The validation rules.
      */
     public function rules(): array
     {
         $roleId = $this->route('role');
+        $currentName = null;
+
+        if ($roleId instanceof Model) {
+            /** @var Role $role */
+            $role = $roleId;
+            $currentName = $role->name;
+        } elseif (is_string($roleId)) {
+            /** @var class-string<Model> $roleModel */
+            $roleModel = config()->string('permission.models.role');
+            /** @var Role|null $role */
+            $role = $roleModel::query()->find($roleId);
+            $currentName = $role?->name;
+        }
+
+        $nameRules = [
+            'required',
+            'string',
+            'max:255',
+            Rule::unique('roles', 'name')->ignore($roleId),
+        ];
+
+        // Canonical names are code contracts; keep the current name but reject any rename.
+        if (is_string($currentName) && RoleEnum::tryFrom($currentName) !== null) {
+            $nameRules[] = Rule::in([$currentName]);
+        }
 
         return [
-            'name' => [
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('roles', 'name')->ignore($roleId),
-            ],
+            'name' => $nameRules,
             'permissions' => ['nullable', 'array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
             'description' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'name.in' => __('general.canonical_name_immutable'),
         ];
     }
 
