@@ -249,6 +249,8 @@ php artisan tinker
 
 Envelope: `SuccessResponse {status,title,detail,data,meta}` / `ProblemResponse` RFC 9457 — see `docs/api-standard.md`.
 
+Canonical names from `RoleEnum` (`super-admin`, `admin`, `user`) and `PermissionEnum` (16 cases) are code contracts, not editable content. Renaming a canonical role or permission via `PUT` returns 422 on the `name` field; sending the current name is still accepted. Deleting a canonical role or permission via `DELETE` returns 403 for every actor, including super-admin. Bulk role delete skips every canonical role while still deleting custom roles. Permission assignment to roles (`permissions` on `PUT /roles/{role}`) and role descriptions remain editable. Roles created through the API use `guard_name = sanctum`; updating a role never changes its guard. Bulk role delete flushes the Spatie permission cache so removed roles disappear from cached permission relations.
+
 ## cURL Examples
 
 ```bash
