@@ -59,9 +59,13 @@ describe('role management guards', function (): void {
         expect(Role::query()->whereKey($role->id)->value('description'))->toBe('Renamed description');
     });
 
-    it('blocks deleting canonical roles and permits deleting custom roles', function (): void {
-        $actor = loginAsUser();
-        $actor->givePermissionTo(PermissionEnum::RoleDelete->value);
+    it('blocks deleting canonical roles and permits deleting custom roles', function (string $actorRole): void {
+        $actor = match ($actorRole) {
+            RoleEnum::SuperAdmin->value => loginAsSuperAdmin(),
+            RoleEnum::Admin->value => loginAsAdmin(),
+            default => loginAsUserRole(),
+        };
+        $actor->givePermissionTo(PermissionEnum::RoleDelete);
 
         foreach (RoleEnum::cases() as $case) {
             $role = Role::query()->where('name', $case->value)->firstOrFail();
@@ -74,7 +78,11 @@ describe('role management guards', function (): void {
 
         assertSuccessResponse($this->deleteJson("/api/v1/roles/{$custom->id}"), 200);
         expect(Role::query()->whereKey($custom->id)->exists())->toBeFalse();
-    });
+    })->with([
+        'super-admin' => [RoleEnum::SuperAdmin->value],
+        'admin' => [RoleEnum::Admin->value],
+        'user' => [RoleEnum::User->value],
+    ]);
 });
 
 describe('canonical role names are immutable', function (): void {
