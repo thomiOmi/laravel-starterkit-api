@@ -8,8 +8,7 @@
     "nightwatch": false,
     "packages": [
         "pestphp/pest-plugin-agent",
-        "spatie/laravel-permission",
-        "dedoc/scramble"
+        "spatie/laravel-permission"
     ],
     "sail": false,
     "skills": [
@@ -18,7 +17,6 @@
         "testing-best-practices",
         "pennant-development",
         "socialite-development",
-        "scramble-development",
         "laravel-permission-development",
         "pest-plugin-agent",
         "create-adr",
