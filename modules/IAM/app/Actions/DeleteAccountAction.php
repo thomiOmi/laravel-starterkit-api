@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Modules\IAM\Models\User;
 use Modules\IAM\Payloads\V1\DeleteAccountPayload;
+use Modules\IAM\Support\ActiveSuperAdminGuard;
 use Throwable;
 
 final readonly class DeleteAccountAction
@@ -26,6 +27,8 @@ final readonly class DeleteAccountAction
                 'password' => [__('iam::auth.password_invalid')],
             ]);
         }
+
+        ActiveSuperAdminGuard::assertRemaining([$user->id]);
 
         DB::transaction(function () use ($user): void {
             $user->tokens()->delete();

@@ -10,6 +10,7 @@ use Illuminate\Contracts\Auth\Guard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\IAM\Models\User;
+use Modules\IAM\Support\ActiveSuperAdminGuard;
 use Spatie\Permission\Models\Role;
 
 final readonly class BulkDeleteUsersAction
@@ -47,6 +48,15 @@ final readonly class BulkDeleteUsersAction
             if ($userIds->isEmpty()) {
                 return 0;
             }
+
+            $targetIds = [];
+            foreach ($userIds as $id) {
+                if (is_string($id) || is_int($id)) {
+                    $targetIds[] = $id;
+                }
+            }
+
+            ActiveSuperAdminGuard::assertRemaining($targetIds);
 
             PersonalAccessToken::query()
                 ->where('tokenable_type', (new User)->getMorphClass())
