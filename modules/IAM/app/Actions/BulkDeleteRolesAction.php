@@ -6,6 +6,7 @@ namespace Modules\IAM\Actions;
 
 use App\Enums\RoleEnum;
 use Modules\IAM\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 final readonly class BulkDeleteRolesAction
 {
@@ -16,8 +17,11 @@ final readonly class BulkDeleteRolesAction
     {
         /** @var int $count */
         $count = Role::query()->whereIn('id', $ids)
-            ->where('name', '!=', RoleEnum::SuperAdmin->value)
+            ->whereNotIn('name', array_map(static fn (RoleEnum $role): string => $role->value, RoleEnum::cases()))
             ->delete();
+
+        // Query-builder deletes bypass the model events that clear Spatie's cache.
+        resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return $count;
     }

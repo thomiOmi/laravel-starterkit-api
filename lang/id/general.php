@@ -14,6 +14,7 @@ return [
 
     'action_forbidden' => 'Anda tidak memiliki izin untuk melakukan tindakan ini',
     'self_delete_forbidden' => 'Anda tidak dapat menghapus akun Anda sendiri',
+    'canonical_name_immutable' => 'Nama ini merupakan bagian dari kontrak aplikasi dan tidak dapat diubah.',
 
     'roles_assigned' => 'Peran berhasil ditetapkan',
 

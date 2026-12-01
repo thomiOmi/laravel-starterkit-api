@@ -14,6 +14,7 @@ return [
 
     'action_forbidden' => 'You are not authorized to perform this action',
     'self_delete_forbidden' => 'You cannot delete your own account',
+    'canonical_name_immutable' => 'This name is part of the application contract and cannot be changed.',
 
     'roles_assigned' => 'Roles assigned successfully',
 

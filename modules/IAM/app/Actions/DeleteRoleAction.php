@@ -11,7 +11,7 @@ final readonly class DeleteRoleAction
 {
     public function handle(Role $role): bool
     {
-        if ($role->name === RoleEnum::SuperAdmin->value) {
+        if (RoleEnum::tryFrom($role->name) !== null) {
             return false;
         }
 

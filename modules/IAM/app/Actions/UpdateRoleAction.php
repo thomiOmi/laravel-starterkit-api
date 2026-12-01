@@ -11,7 +11,10 @@ final readonly class UpdateRoleAction
 {
     public function handle(Role $role, RolePayload $payload): Role
     {
-        $role->update($payload->toArray());
+        $attributes = $payload->toArray();
+        unset($attributes['guard_name']);
+
+        $role->update($attributes);
 
         if ($payload->permissions !== []) {
             $role->syncPermissions($payload->permissions);
