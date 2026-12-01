@@ -1,6 +1,6 @@
 # ADR-0043: Scramble Generates the OpenAPI Document
 
-- Status: Accepted
+- Status: Superseded by ADR-0048
 - Date: 2026-10-19
 
 ## Context

@@ -46,11 +46,12 @@ This directory records architecture decisions (ADR) for the Laravel Starterkit A
 | [0040](0040-media-path-generator-owns-derivative-directories.md) | MediaPathGenerator Owns Derivative Directories | Accepted | 2026-10-13 |
 | [0041](0041-upload-original-writes-through-path-generator.md) | Upload Original Writes Resolve Through the Path Generator | Accepted | 2026-10-13 |
 | [0042](0042-tenancy-deferred-organization-module-removed.md) | Tenancy Deferred: Organization Module Removed | Accepted | 2026-10-19 |
-| [0043](0043-scramble-generates-the-openapi-document.md) | Scramble Generates the OpenAPI Document | Accepted | 2026-10-19 |
+| [0043](0043-scramble-generates-the-openapi-document.md) | Scramble Generates the OpenAPI Document | Superseded by ADR-0048 | 2026-10-19 |
 | [0044](0044-adopter-target-and-customization-points.md) | Adopter Target and Customization Points | Proposed | 2026-10-26 |
 | [0045](0045-module-boundaries.md) | Module Boundaries | Accepted | 2026-11-07 |
 | [0046](0046-wrapper-classification.md) | First-Party Wrapper Classification (G2) | Accepted | 2026-11-23 |
 | [0047](0047-media-readiness-decisions.md) | Media Readiness Decisions for 1.0.0 | Accepted | 2026-11-25 |
+| [0048](0048-remove-scramble.md) | Remove Scramble for 1.0.0 | Accepted | 2026-12-02 |
 
 ## Process
 
