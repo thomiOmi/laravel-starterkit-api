@@ -16,7 +16,7 @@ No test or CI job depends on Scramble, and no frontend consumes the generated do
 
 ## Decision
 
-Remove `dedoc/scramble` from the 1.0.0 dependency set. Generated OpenAPI documentation is deferred to 1.x; the contract is documented by `docs/api-standard.md`, route conventions, and module READMEs. This supersedes ADR-0043 and leaves ADR-0019 superseded as recorded in the ADR index.
+Remove `dedoc/scramble` from the 1.0.0 dependency set. Generated OpenAPI documentation is deferred to 1.x; the contract is documented by `docs/api-standard.md`, route conventions, and module READMEs. This supersedes ADR-0043 and effectively restores the ADR-0019 position of skipping generated OpenAPI documentation, now with measured evidence and explicit re-adoption criteria. ADR-0019 keeps its recorded status because its own supersession by ADR-0043 happened historically.
 
 ## Consequences
 
