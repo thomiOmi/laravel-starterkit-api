@@ -18,11 +18,11 @@ Structured Pest tests with typed helpers; module tests self-contained in `module
 2. Groups: shared tests are grouped in `tests/Pest.php` (`app`, `feature`, `unit`, `arch`); module tests inherit the `feature`/`unit` group from `tests/Pest.php`; use smoke/slow/integration tags sparingly. Filter with `vendor/bin/pest --group=app` (shared only) or `--group=feature` (all feature tests). See https://pestphp.com/docs/grouping-tests
 3. Use typed helpers from `tests/Helpers.php` (`assertSuccessResponse`, `assertProblemResponse`, `assertPaginatedResponse`, `loginAsUser`, `loginAsRole`, `responseData`, `artisanCommand`) instead of inline `getData()`/`artisan()`
 4. Shared tests MAY import module classes directly (models, factories, seeders, contracts, enums) - ArchitectureTest allows `Tests` to use `Modules\*\*`. `tests/Helpers.php` stays as a convenience seam for shared helpers, not a hard boundary. Module tests stay self-contained in `modules/*/tests/` and may import their own module plus other modules' public API seam (models, contracts)
-5. Behavior changes require tests; pure copy, styling, and layout-only changes do not. Supported suites today: unit, feature, profanity; coverage runs locally via `composer test:coverage` and CI has no coverage, mutation, or type-coverage gates. Quality flow: `composer rector` (rector) -> `composer lint` (pint) -> `composer types:check` (phpstan) -> `composer test` (pest) -> `composer test:profanity`; `composer ci:check` runs all in order
+5. Behavior changes require tests; pure copy, styling, and layout-only changes do not. Suites are `Architecture`, `Unit`, `Feature`, and `Modules` (`phpunit.xml`); `test:profanity` is a separate script, not a suite. Coverage runs locally via `composer test:coverage`; CI has no coverage, mutation, or type-coverage gates. Local quality flow: `composer rector` -> `composer lint` -> `composer types:check` -> `composer test` -> `composer test:profanity`. `composer ci:check` uses the non-mutating equivalents in this order: `rector:dry` -> `lint:check` -> `types:check` -> `test` -> `test:profanity`
 6. RefreshDatabase for feature tests; the global `beforeEach` configures null logging, restores default module paths, and clears the permission cache; seed roles and create users per test; reusable helpers go to `tests/Helpers.php` (3+ files), named datasets to `tests/Datasets/{Name}.php` (2+ uses)
 7. ArchitectureTest (tests/Architecture/ArchitectureTest.php) is the single source of truth for conventions; assertion changes require human approval (report first, do not auto-fix)
 8. Asserting a literal config value: always pass the default argument. `config('modules.modules.iam.active', false)` is inferred by larastan as `bool`, so `expect(...)->toBeTrue()` is fine. Omitting the default (`config('modules.modules.iam.active')`) lets larastan resolve the exact literal from `config/modules.php`, and phpstan flags `pest.expectation.redundant` ("assertion is redundant" on `Expectation<true>`). Also avoid asserting an already-known literal directly (`expect(true)->toBeTrue()` is redundant). Because rector loads `phpstan.neon` but ignores its extensions (larastan is not loaded), rector will happily rewrite `$this->assertTrue(...)` to `expect(...)` even when phpstan considers the result redundant - so write the chained `expect()` form with default args from the start. See https://getrector.com/documentation/config-configuration#content-phpstan-integration.
-9. Writing style follows the pest-testing skill, applied inline here:
+9. Writing style follows the `testing-best-practices` skill, applied inline here:
    - Create tests with `php artisan make:test --pest {Name}`; never include the suite directory in the name (`SomeFeatureTest`, not `Feature/SomeFeatureTest` - the latter doubles the path)
    - Feature tests before unit tests; factories over manual model creation; datasets to avoid duplication (inline when used once, named in `tests/Datasets/` when reused)
    - Specific assertions over `assertStatus`: `assertSuccessful()` not `assertStatus(200)`, `assertNotFound()` not `assertStatus(404)`, `assertForbidden()` not `assertStatus(403)`
@@ -40,13 +40,20 @@ Structured Pest tests with typed helpers; module tests self-contained in `module
 ```php
 describe('register', function () {
     it('creates a user', function () {
-        $response = $this->postJson('/api/v1/iam/register', [
-            'name' => 'John Doe',
-            'email' => 'john@example.com',
-            'password' => 'password',
+        config()->set('iam.features.self-registration', true);
+        \Modules\IAM\Models\Role::query()->firstOrCreate([
+            'name' => \App\Enums\RoleEnum::User->value,
+            'guard_name' => 'sanctum',
         ]);
 
-        assertSuccessResponse($response);
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'John Doe',
+            'email' => 'john@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+        ]);
+
+        assertSuccessResponse($response, 201);
     });
 });
 ```
