@@ -8,7 +8,8 @@
     "nightwatch": false,
     "packages": [
         "pestphp/pest-plugin-agent",
-        "spatie/laravel-permission"
+        "spatie/laravel-permission",
+        "nwidart/laravel-modules"
     ],
     "sail": false,
     "skills": [
@@ -17,12 +18,12 @@
         "testing-best-practices",
         "pennant-development",
         "socialite-development",
+        "laravel-modules-development",
         "laravel-permission-development",
         "pest-plugin-agent",
         "create-adr",
         "create-prd",
         "laravel-attributes",
-        "laravel-modules-development",
         "modular-architecture"
     ]
 }
