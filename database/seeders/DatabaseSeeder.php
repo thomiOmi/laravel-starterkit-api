@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
+use LogicException;
 use Nwidart\Modules\Contracts\RepositoryInterface;
+use Nwidart\Modules\Module;
 
 class DatabaseSeeder extends Seeder
 {
@@ -17,6 +19,61 @@ class DatabaseSeeder extends Seeder
         foreach ($this->activeModuleSeeders() as $seeder) {
             $this->call($seeder);
         }
+    }
+
+    /**
+     * Order enabled modules by their declared requires graph, then by name.
+     *
+     * Dependencies that are not enabled are ignored; cycle validation belongs
+     * to module:check-dependencies, so a cycle fails here rather than seeding
+     * in an undefined order.
+     *
+     * @return list<Module>
+     */
+    private function orderedModules(): array
+    {
+        /** @var array<string, Module> $modules */
+        $modules = [];
+        foreach (resolve(RepositoryInterface::class)->allEnabled() as $module) {
+            $modules[strtolower($module->getStudlyName())] = $module;
+        }
+
+        $names = array_keys($modules);
+        sort($names);
+
+        $visited = [];
+        $visiting = [];
+        /** @var list<Module> $ordered */
+        $ordered = [];
+
+        $visit = function (string $name) use (&$visit, &$visited, &$visiting, &$ordered, $modules): void {
+            if (isset($visited[$name])) {
+                return;
+            }
+
+            if (isset($visiting[$name])) {
+                throw new LogicException('Circular module dependency: '.implode(' -> ', [...array_keys($visiting), $name]));
+            }
+
+            $visiting[$name] = true;
+            $requires = $modules[$name]->get('requires', []);
+
+            foreach (is_array($requires) ? $requires : [] as $dependency) {
+                if (is_string($dependency) && isset($modules[strtolower($dependency)])) {
+                    $visit(strtolower($dependency));
+                }
+            }
+
+            unset($visiting[$name]);
+            $visited[$name] = true;
+            $ordered[] = $modules[$name];
+        };
+
+        foreach ($names as $name) {
+            $visit($name);
+        }
+
+        return $ordered;
     }
 
     /**
@@ -32,7 +89,7 @@ class DatabaseSeeder extends Seeder
     {
         $seeders = [];
 
-        foreach (resolve(RepositoryInterface::class)->allEnabled() as $module) {
+        foreach ($this->orderedModules() as $module) {
             $studly = $module->getStudlyName();
             $prefix = sprintf('Modules\\%s\\Database\\Seeders\\%s', $studly, $studly);
 
