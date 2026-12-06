@@ -9,15 +9,15 @@ paths:
 
 ## Goal
 
-Errors are communicated via exceptions and mapped to `ProblemResponse` (RFC 9457) by the handler in `bootstrap/app.php`. Laravel `abort*`/`throw*` helpers are used per layer to avoid try/catch boilerplate.
+Exceptions are rendered as RFC 9457 `ProblemResponse` by the handler in `bootstrap/app.php`.
 
 ## Rules
 
-1. HTTP layer (controllers, middleware, requests): `abort`/`abort_if`/`abort_unless` for HTTP conditions (403, 404, 409); status follows the handler mapping
-2. Domain layer (Action, Payload, Support): `throw_if`/`throw_unless` + domain exceptions: `InvalidArgumentException` (mapped to 422), `ModelNotFoundException` (mapped to 404, for ownership checks), custom exceptions in `Exceptions/` when a special status/type is needed
-3. Exception-to-ProblemResponse mapping only in the handler; controllers do not write manual error responses
-4. Error messages via translation keys `__()`, not hardcoded strings
-5. Required lookups use `findOrFail`/`firstOrFail`/`valueOrFail` (throws ModelNotFoundException to 404); do not use `updateOrFail`/`deleteOrFail`/`saveOrFail` as lookup replacements (all return false silently when the model does not exist)
+1. HTTP layer (controllers, middleware, requests): `abort`/`abort_if`/`abort_unless` for HTTP conditions (403, 404, 409); the handler preserves the exception status.
+2. Domain layer (Action, Payload, Support): `throw_if`/`throw_unless` with framework exceptions. `InvalidArgumentException` renders as 400, `ModelNotFoundException` as 404, and `ConflictHttpException` as 409 (see `bootstrap/app.php`). Do not use `abort*` in this layer.
+3. Exception-to-ProblemResponse mapping only in the handler; controllers do not write manual error responses.
+4. Error messages via translation keys `__()`, not hardcoded strings.
+5. `findOrFail`, `firstOrFail`, and `valueOrFail` are Builder methods (`vendor/laravel/framework/src/Illuminate/Database/Eloquent/Builder.php`), callable from a model through magic forwarding. They throw `ModelNotFoundException` when no row matches. `updateOrFail` and `deleteOrFail` return `false` when `exists` is false (`Model.php`), while `saveOrFail` has no such guard and runs `save()` in a transaction (`Model.php`). None of the three model methods is a lookup.
 
 ## Forbidden
 

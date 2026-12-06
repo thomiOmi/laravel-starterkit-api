@@ -1,10 +1,9 @@
 ---
 name: laravel-modules-development
-description: "Use for any task or question involving nWidart/laravel-modules. Activate if the user mentions modules, module:make, module commands, or a modules/ directory structure."
+description: "Use for any task or question involving nWidart/laravel-modules. Activate if the user mentions modules, module:make, module commands, or a Modules/ directory structure."
 license: MIT
 metadata:
   author: nWidart
-  version: "1.1"
 ---
 
 # Laravel Modules Development
@@ -18,44 +17,58 @@ Use `search-docs` for detailed laravel-modules patterns and documentation.
 ### Creating a Module
 
 ```bash
-php artisan module:make Blog --no-interaction
+php artisan module:make Blog
 ```
 
 ### Enabling / Disabling a Module
 
 ```bash
-php artisan module:enable Blog --no-interaction
-php artisan module:disable Blog --no-interaction
+php artisan module:enable Blog
+php artisan module:disable Blog
 ```
 
 ### Listing Modules
 
 ```bash
-php artisan module:list --no-interaction
+php artisan module:list
 ```
+
+### Reading Modules Over HTTP
+
+With `nwidart/laravel-actuator` 1.1.0 or later installed, the `modules` actuator endpoint is registered. It is read-only and not exposed by default: publish the actuator config (`php artisan vendor:publish --tag=actuator-config`) and add `modules` to `actuator.exposure.include` in `config/actuator.php`.
+
+- `GET /actuator/modules`: the package version and every module (`name`, `enabled`, `version`, `description`, `priority`, `providers`).
+- `GET /actuator/modules/{name}`: one module. The name is case-insensitive (`blog-post` finds `BlogPost`).
+
+Protect it outside local development: set `actuator.modules.middleware` in `config/actuator.php`.
 
 ## Module Structure
 
-A generated module lives under `modules/Blog/` and contains:
+A generated module lives under `Modules/Blog/` and contains:
 
-```text
-modules/Blog/
+```
+Modules/Blog/
   app/
     Http/Controllers/
-    Models/
     Providers/
   config/
   database/
+    factories/
     migrations/
     seeders/
   resources/
+    assets/
     views/
   routes/
     web.php
     api.php
   tests/
-  module.json
+    Feature/
+    Unit/
   composer.json
+  module.json
+  package.json
+  vite.config.js
 ```
 
 ## Generating Module Components
@@ -63,174 +76,173 @@ modules/Blog/
 ### Controller
 
 ```bash
-php artisan module:make-controller BlogController Blog --no-interaction
-php artisan module:make-controller BlogController Blog --api --no-interaction
+php artisan module:make-controller BlogController Blog
+php artisan module:make-controller BlogController Blog --api
 ```
 
 ### Model
 
 ```bash
-php artisan module:make-model Post Blog --no-interaction
-php artisan module:make-model Post Blog --migration --no-interaction
-php artisan module:make-model Post Blog --attributes --fillable=title,slug --no-interaction
+php artisan module:make-model Post Blog
+php artisan module:make-model Post Blog --migration
+php artisan module:make-model Post Blog --attributes --fillable=title,slug
 ```
 
 ### Migration
 
 ```bash
-php artisan module:make-migration create_posts_table Blog --no-interaction
+php artisan module:make-migration create_posts_table Blog
 ```
 
 ### Seeder
 
 ```bash
-php artisan module:make-seed PostDatabaseSeeder Blog --no-interaction
+php artisan module:make-seed PostDatabaseSeeder Blog
 ```
 
 ### Request
 
 ```bash
-php artisan module:make-request StorePostRequest Blog --no-interaction
+php artisan module:make-request StorePostRequest Blog
 ```
 
 ### Provider
 
 ```bash
-php artisan module:make-provider BlogServiceProvider Blog --no-interaction
+php artisan module:make-provider BlogServiceProvider Blog
 ```
 
-### Event and Listener
+### Event & Listener
 
 ```bash
-php artisan module:make-event PostCreated Blog --no-interaction
-php artisan module:make-listener SendPostNotification Blog --no-interaction
+php artisan module:make-event PostCreated Blog
+php artisan module:make-listener SendPostNotification Blog
 ```
 
 #### Event discovery
 
-Laravel's event discovery finds listeners inside modules, but the package adds
-no discovery paths. Add the module listener directories in `bootstrap/app.php`:
+Laravel's event discovery finds listeners inside modules, but the package adds no discovery paths. Add the module listener directories in `bootstrap/app.php`:
 
 ```php
 ->withEvents(discover: [
     __DIR__.'/../app/Listeners',
-    __DIR__.'/../modules/*/app/Listeners',
+    __DIR__.'/../Modules/*/app/Listeners',
 ])
 ```
 
 - Check the result with `php artisan event:list`.
-- In production, `php artisan event:cache` (or `optimize`) caches discovery,
-  so nothing is scanned per request.
-- The glob also matches disabled modules. Their listeners are still discovered
-  and run if the class autoloads.
-- `$shouldDiscoverEvents` in a module `EventServiceProvider` does not discover
-  anything. Laravel discovers only from its base `EventServiceProvider`, so use
-  `withEvents` paths.
-- The package maps files under `modules.paths.modules` to module classes.
-  A `DiscoverEvents::guessClassNamesUsing()` call made later, for example in
-  `AppServiceProvider`, replaces this mapping.
+- In production, `php artisan event:cache` (or `optimize`) caches discovery, so nothing is scanned per request.
+- The glob also matches disabled modules. Their listeners are still discovered and run if the class autoloads.
+- A module `EventServiceProvider` registers only the listeners in its `$listen` array. It does not discover listeners. Use `withEvents` paths for discovery.
+- The package maps files under `modules.paths.modules` to module classes (`Modules/Blog/app/Listeners/X.php` becomes `Modules\Blog\Listeners\X`). A `DiscoverEvents::guessClassNamesUsing()` call you make later, for example in `AppServiceProvider`, replaces this mapping.
 
 ### Job
 
 ```bash
-php artisan module:make-job ProcessPost Blog --no-interaction
-php artisan module:make-job-middleware RateLimited Blog --no-interaction
+php artisan module:make-job ProcessPost Blog
+php artisan module:make-job-middleware RateLimited Blog
 ```
 
-Job middleware lands in `modules/Blog/app/Jobs/Middleware` with the namespace
-`Modules\Blog\Jobs\Middleware`.
+Job middleware lands in `Modules/Blog/app/Jobs/Middleware` (namespace `Modules\Blog\Jobs\Middleware`).
 
 ### Middleware
 
 ```bash
-php artisan module:make-middleware EnsureUserIsAdmin Blog --no-interaction
+php artisan module:make-middleware EnsureUserIsAdmin Blog
 ```
 
 ### Command
 
 ```bash
-php artisan module:make-command SyncPosts Blog --no-interaction
+php artisan module:make-command SyncPosts Blog
 ```
 
 ### Policy
 
 ```bash
-php artisan module:make-policy PostPolicy Blog --no-interaction
+php artisan module:make-policy PostPolicy Blog
 ```
 
 ### Resource
 
 ```bash
 # Generate a resource
-php artisan module:make-resource PostResource Blog --no-interaction
+php artisan module:make-resource PostResource Blog
 
-# Generate a resource collection
-php artisan module:make-resource PostCollection Blog --no-interaction
-php artisan module:make-resource Posts Blog --collection --no-interaction
+# Generate a resource collection (--collection, or a name ending in "Collection")
+php artisan module:make-resource PostCollection Blog
+php artisan module:make-resource Posts Blog --collection
 
 # Generate a JSON:API resource (Laravel 13+; --collection wins over --json-api)
-php artisan module:make-resource PostResource Blog --json-api --no-interaction
+php artisan module:make-resource PostResource Blog --json-api
 ```
 
 ### Config
 
 ```bash
-php artisan module:make-config stripe Blog --no-interaction
+php artisan module:make-config stripe Blog
 ```
 
-Creates `modules/Blog/config/stripe.php`, read as `config('blog.stripe.key')`.
-Nested names work: `services/stripe` becomes `config('blog.services.stripe')`.
+Creates `Modules/Blog/config/stripe.php`, read as `config('blog.stripe.key')`. Nested names work: `services/stripe` becomes `config('blog.services.stripe')`.
+
+### Health indicator
+
+```bash
+php artisan module:make-health-indicator PaymentsHealthIndicator Blog
+```
+
+Creates `Modules/Blog/app/Health/PaymentsHealthIndicator.php`. It needs `nwidart/laravel-actuator` (`composer require nwidart/laravel-actuator`). Register it in the module service provider; the command prints the line:
+
+```php
+protected array $healthIndicators = [
+    'payments' => \Modules\Blog\Health\PaymentsHealthIndicator::class,
+];
+```
+
+- The component name is `module:{lowercase module}:{key}` (`module:blog:payments`).
+- A value is a class name or `[class, [constructor arguments]]`.
+- The package registers a `modules` indicator too. `modules.actuator.enabled` set to `false` turns off both the `modules` indicator and the module indicators. It does not affect the `modules` actuator endpoint.
+- With a cached config, run `php artisan config:cache` again after changing `$healthIndicators`.
 
 ## Running Module Migrations
 
 ```bash
-php artisan module:migrate Blog --no-interaction
-php artisan module:migrate-rollback Blog --no-interaction
-php artisan module:migrate-refresh Blog --no-interaction
-php artisan module:migrate-reset Blog --no-interaction
+php artisan module:migrate Blog
+php artisan module:migrate-fresh Blog
+php artisan module:migrate-rollback Blog
+php artisan module:migrate-refresh Blog
+php artisan module:migrate-reset Blog
+php artisan module:migrate-status Blog
+php artisan module:seed Blog
 ```
 
 ## Inertia Support
 
-When using Inertia.js inside a module:
+When using Inertia.js inside a module (the stubs target Inertia v3; pass at most one of `--vue`, `--react` and `--svelte`, otherwise the command fails):
 
 ```bash
-# Generate an Inertia-powered module
-php artisan module:make Blog --inertia --no-interaction
+# Generate an Inertia-powered module (--inertia flag)
+php artisan module:make Blog --inertia
 
 # Generate an Inertia page inside a module
-php artisan module:make-inertia-page Index Blog --no-interaction
-php artisan module:make-inertia-page Index Blog --react --no-interaction
-php artisan module:make-inertia-page Index Blog --vue --no-interaction
-php artisan module:make-inertia-page Index Blog --svelte --no-interaction
+php artisan module:make-inertia-page Index Blog
+php artisan module:make-inertia-page Index Blog --react
+php artisan module:make-inertia-page Index Blog --vue
+php artisan module:make-inertia-page Index Blog --svelte
 
 # Generate an Inertia component inside a module
-php artisan module:make-inertia-component Button Blog --no-interaction
+php artisan module:make-inertia-component Button Blog
 
 # Publish the Inertia app.js entry point
-php artisan module:publish-inertia --no-interaction
+php artisan module:publish-inertia
 ```
 
 ## Key Conventions
 
-- Module classes are namespaced as `Modules\{ModuleName}`.
-- Module routes are loaded from `modules/{Name}/routes/web.php` and `api.php`.
-- Module views are referenced as `{lowercase-name}::{view}`.
-- Module configs live in `modules/{Name}/config/{name}.php` and are merged at
-  `{name}`.
-- Module service providers are auto-discovered from `module.json` `providers`.
-- Keep business logic inside the module; avoid coupling modules together and
-  use events/listeners instead.
-- Use `module:publish-config`, `module:publish-migration`, or
-  `module:publish-translation` to publish module assets to the host app.
-
-## Repository-specific conventions
-
-- Follow the `modular-architecture` skill for this project's DDD layers,
-  API versioning, response types, and module dependency rules.
-- The project uses lowercase `modules/`, not the package documentation's
-  default uppercase `Modules/` directory.
-- Run `php artisan module:check-dependencies --no-interaction` after changing
-  `module.json` dependency declarations.
-- Do not edit files under `vendor/`; fix application configuration,
-  providers, tests, or module manifests instead.
+- Module classes are namespaced as `Modules\{ModuleName}` (e.g. `Modules\Blog\Http\Controllers\PostController`).
+- Module routes are loaded from `Modules/{Name}/routes/web.php` and `api.php`.
+- Module views are referenced as `{lowercase-name}::{view}` (e.g. `blog::index`).
+- Module configs live in `Modules/{Name}/config/config.php` and are merged at `{name}`. A copy published with `module:publish-config` (`config/{name}.php`) overrides the module's values.
+- Module service providers are auto-discovered from `module.json` `providers` key.
+- Keep business logic inside the module; avoid coupling modules together — use events/listeners instead.
+- Publish module files to the host application with `module:publish` (static assets), `module:publish-config` (configuration), `module:publish-migration` (migrations), or `module:publish-translation` (translations).
