@@ -19,7 +19,8 @@ return [
     |--------------------------------------------------------------------------
     |
     | List of active API versions. Each version must have a matching route
-    | file at modules/ModuleName/Routes/{Version}.php.
+    | file at modules/{Module}/routes/{Version}.php, loaded by that module's
+    | RouteServiceProvider (see ADR-0029).
     |
     */
 
