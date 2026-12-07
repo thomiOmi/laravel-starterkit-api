@@ -38,6 +38,8 @@ modules/{Module}/
 
 All generated PHP files carry `declare(strict_types=1)`. The generated `RouteServiceProvider` guards both route files with `file_exists`, iterates `apiroute.supported_versions`, and mounts api routes on `prefix('api/{version}')` with `name('api.{version}.{alias}.')`, producing the uniform contract: URL `api/v1/{path}`, route name `api.{version}.{module}.{name}`.
 
+Frontend scaffolding is intentionally off in this backend-only kit: the frontend entries in `config/modules.php` are commented out and their kit stubs have been removed. Opening those comments makes nwidart fall back to its built-in frontend stubs, not to kit stubs; the matching `stubs.replacements` keys must be added back before enabling them.
+
 ## Layer commands
 
 Layer make commands write convention-compliant files into the module (paths + namespaces from `config/modules.php` `paths.generator`):
