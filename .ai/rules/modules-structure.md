@@ -25,7 +25,7 @@ On-demand layers (Jobs, Events, Listeners, Mail, Rules, Exceptions, Lang, Observ
 1. Created only if they contain at least 1 file (empty folders forbidden)
 2. `lang/` at the module root is loaded by the nwidart base `ModuleServiceProvider` while the module is active
 3. Detailed rules just follow Laravel conventions; no separate rule file per folder
-4. Module listeners are NOT auto-discovered (bootstrap only scans `app/Listeners`); register listeners explicitly in `boot()` via `Event::listen`/`Event::subscribe`
+4. The kit ships no listener directories and adds no `withEvents` discovery paths in `bootstrap/app.php`; module `EventServiceProvider` overrides keep the framework email verification listener. Register a listener explicitly only when a module actually needs one.
 
 ## Forbidden
 
