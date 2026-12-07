@@ -57,6 +57,10 @@ describe('module:make command', function (): void {
             expect(file_exists($modulePath.'/'.$file))->toBeFalse();
         }
 
+        foreach (['vite.stub', 'package.stub', 'views/index.stub', 'views/master.stub'] as $stub) {
+            expect(base_path('stubs/module-generator/'.$stub))->not->toBeFile();
+        }
+
         $provider = file_get_contents($modulePath.'/app/Providers/BlogServiceProvider.php');
         expect($provider)->toContain('declare(strict_types=1)')
             ->toContain('extends ModuleServiceProvider')

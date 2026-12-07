@@ -174,6 +174,12 @@ Area-specific conventions (testing, controllers, actions, models, routes, respon
 | `.ai/skills/` | You (survives `boost:update`) | Edit directly — Boost-managed agent skills |
 | `.agents/` | AI agent's skill/rules system | **DO NOT** edit directly — let the AI agent manage it |
 
+=== .ai/modules-kit rules ===
+
+# Modules Kit Conventions
+
+Kit conventions override the generic nwidart Boost guideline when they differ. Use the lowercase `modules/` directory and keep generated modules backend-only, with routes in `routes/V1.php`. The kit ships no listener directories and adds no `withEvents` discovery paths in `bootstrap/app.php`; module `EventServiceProvider` overrides keep the framework email verification listener. For the anatomy and layer rules, follow `.ai/rules/modules-structure.md`.
+
 === foundation rules ===
 
 # Laravel Boost Guidelines
@@ -341,6 +347,7 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Always place module-specific logic inside the module directory, not in the application's `app/` folder.
 - With `nwidart/laravel-actuator` installed, a module registers health indicators in the `$healthIndicators` property of its service provider. They appear as `module:{lowercase module}:{key}`. Generate one with `module:make-health-indicator`.
 - With `nwidart/laravel-actuator` 1.1.0+ installed, the package also registers the read-only `modules` actuator endpoint (`GET /actuator/modules`, `GET /actuator/modules/{name}`); add `modules` to `actuator.exposure.include` to expose it.
+- With `nwidart/laravel-actuator` 1.5+ installed, tasks a module schedules carry a `module` tag on the `scheduledtasks` endpoint.
 
 === pestphp/pest-plugin-agent/core rules ===
 

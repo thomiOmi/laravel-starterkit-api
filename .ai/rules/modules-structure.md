@@ -25,7 +25,7 @@ On-demand layers (Jobs, Events, Listeners, Mail, Rules, Exceptions, Lang, Observ
 1. Created only if they contain at least 1 file (empty folders forbidden)
 2. `lang/` at the module root is loaded by the nwidart base `ModuleServiceProvider` while the module is active
 3. Detailed rules just follow Laravel conventions; no separate rule file per folder
-4. Module listeners are NOT auto-discovered (bootstrap only scans `app/Listeners`); register listeners explicitly in `boot()` via `Event::listen`/`Event::subscribe`
+4. The kit ships no listener directories and adds no `withEvents` discovery paths in `bootstrap/app.php`; module `EventServiceProvider` overrides keep the framework email verification listener. Register a listener explicitly only when a module actually needs one.
 
 ## Forbidden
 
@@ -37,7 +37,7 @@ On-demand layers (Jobs, Events, Listeners, Mail, Rules, Exceptions, Lang, Observ
 1. `php artisan module:make {Name}` scaffolds a backend-only module: `module.json`, `composer.json`, `config/config.php`, `routes/V1.php`, `app/Providers/{Module}ServiceProvider.php` + `EventServiceProvider.php` + `RouteServiceProvider.php`, `app/Http/Controllers/{Module}Controller.php`, `database/seeders/{Module}DatabaseSeeder.php`, `tests/`
 2. Options: `--api` (generates API routes/controller), `--disabled` (module.json disabled), `--plain` (no scaffolding)
 3. Stubs must stay in sync with the module conventions: final readonly resource controllers returning `SuccessResponse` (no create), `declare(strict_types=1)` in every PHP stub, attribute-based models (`#[Fillable]`, `#[Hidden]`, `#[UseFactory]`) and commands (`#[Signature]`, `#[Description]`), `file_exists` guards in RouteServiceProvider, route name `api.{version}.{module}.` prefix (see console-commands rule)
-4. New kit layers require a matching stub so the generator produces convention-compliant files
+4. New kit layers require a matching stub so the generator produces convention-compliant files. Frontend scaffolding is intentionally off: the frontend entries in `config/modules.php` are commented out and their kit stubs were removed; enabling them uses nwidart's built-in stubs and requires restoring the matching `stubs.replacements` keys
 5. Generator path mapping (config/modules.php `paths.generator`): interfaces -> `app/Contracts` (namespace `Contracts`), emails -> `app/Mail` (namespace `Mail`), resource -> `app/Http/Resources` (namespace `Http/Resources`), command -> `app/Console/Commands` (namespace `Console/Commands`), lang -> `lang`, helpers -> `app/Support` (namespace `Support`); scopes generate into `app/Models/Scopes` (nwidart derives the namespace from the model path - do NOT move the path). Casts, channels, classes, traits, component-class, and replacement stay at the vendor default (outside the anatomy)
 
 ## Declare inter-module dependencies in module.json requires
