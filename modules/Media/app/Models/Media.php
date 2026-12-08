@@ -22,11 +22,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Modules\Media\Builders\MediaBuilder;
+use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
+use Modules\Media\Support\MediaCollection;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 
@@ -396,6 +398,34 @@ class Media extends Model
     public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
     {
         return $this->url($conversion) ?? $fallback;
+    }
+
+    /**
+     * Determine whether the owning collection opted into responsive images.
+     */
+    public function wantsResponsiveImages(): bool
+    {
+        if (! str_starts_with($this->mime_type, 'image/')) {
+            return false;
+        }
+
+        $modelClass = $this->model_type;
+        $modelId = $this->model_id;
+
+        if ($modelClass === null || $modelId === null || $modelClass === '' || ! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
+            return false;
+        }
+
+        /** @var class-string<Model> $modelClass */
+        $model = $modelClass::query()->whereKey($modelId)->first();
+
+        if (! $model instanceof HasMedia) {
+            return false;
+        }
+
+        $collection = $model->getMediaCollection($this->collection_name);
+
+        return $collection instanceof MediaCollection && $collection->generateResponsiveImages;
     }
 
     /**

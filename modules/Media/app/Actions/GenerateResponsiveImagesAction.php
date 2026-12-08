@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Modules\Media\Actions;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\MediaCollection;
 use Modules\Media\Support\StorageOptions;
 use Throwable;
 
@@ -25,37 +22,6 @@ use Throwable;
  */
 final readonly class GenerateResponsiveImagesAction
 {
-    /**
-     * Determine whether the owning collection opted into responsive images.
-     */
-    public static function wantsResponsive(Media $media): bool
-    {
-        if (! str_starts_with($media->mime_type, 'image/')) {
-            return false;
-        }
-
-        if ($media->model_type === null || $media->model_id === null) {
-            return false;
-        }
-
-        $modelClass = $media->model_type;
-
-        if ($modelClass === '' || ! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
-            return false;
-        }
-
-        /** @var class-string<Model> $modelClass */
-        $model = $modelClass::query()->whereKey($media->model_id)->first();
-
-        if (! $model instanceof HasMedia) {
-            return false;
-        }
-
-        $collection = $model->getMediaCollection($media->collection_name);
-
-        return $collection instanceof MediaCollection && $collection->generateResponsiveImages;
-    }
-
     /**
      * @return array<int, array{path: string, size: int|null}>
      */
