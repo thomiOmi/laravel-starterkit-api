@@ -45,7 +45,7 @@ composer ci:check
 
 This repository uses Conventional Commits:
 
-- Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `perf`, `ci`, `style`.
+- Types: `feat`, `fix`, `build`, `chore`, `ci`, `docs`, `perf`, `refactor`, `revert`, `style`, `test`.
 - Optional scope matching the touched area, e.g. `feat(iam)`, `docs(adr)`, `chore(github)`.
 - Keep the message lowercase and concise, describing the change, not the intent.
 
