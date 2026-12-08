@@ -1,6 +1,6 @@
 # ADR-0006: Module Policies Live in Modules, Registered via Gate::policy
 
-- Status: Accepted
+- Status: Superseded by ADR-0049
 - Date: 2026-08-08
 
 ## Context

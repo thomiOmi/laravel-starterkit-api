@@ -11,7 +11,7 @@ This directory records architecture decisions (ADR) for the Laravel Starterkit A
 | [0003](0003-no-ip-user-agent-encryption.md) | No IP / User-Agent Encryption | Accepted | 2026-08-03 |
 | [0004](0004-identity-contract.md) | Identity Contract for User Type-Hinting | Superseded by ADR-0045 | 2026-08-03 |
 | [0005](0005-app-shared-vocabulary.md) | `app/` Is Shared Vocabulary and Contract | Superseded by ADR-0045 | 2026-08-07 |
-| [0006](0006-module-policies-gate-policy.md) | Module Policies via `Gate::policy` | Accepted | 2026-08-08 |
+| [0006](0006-module-policies-gate-policy.md) | Module Policies via `Gate::policy` | Superseded by ADR-0049 | 2026-08-08 |
 | [0007](0007-iam-enums-in-app.md) | IAM Enums Stay in `app/Enums` | Accepted | 2026-08-07 |
 | [0008](0008-single-route-discovery.md) | Single Route Discovery via RouteServiceProvider | Superseded by ADR-0029 | 2026-08-08 |
 | [0009](0009-plain-abstract-readonly-controller.md) | Plain Abstract Readonly Controller Base | Accepted | 2026-08-08 |
@@ -40,8 +40,8 @@ This directory records architecture decisions (ADR) for the Laravel Starterkit A
 | [0032](0032-signed-media-events-cached-variants.md) | Signed Media URLs, Media Events, and Cached Variants | Accepted | 2026-08-26 |
 | [0035](0035-variant-query-removed.md) | Remove Variant Query Endpoint in Favor of Path Modifiers | Accepted | 2026-09-03 |
 | [0036](0036-media-polymorphic-squash.md) | Media Polymorphic Squash, Trait, Conversions and Single-File Avatars | Accepted | 2026-08-30 |
-| [0037](0037-media-opsi-b-collection-filename-structure.md) | Media Option B Full Replacement ULID collection/file_name + Structure Cleanup | Accepted | 2026-09-03 |
-| [0038](0038-responsive-images.md) | Responsive Images Generation Design | Accepted | 2026-09-04 |
+| [0037](0037-media-opsi-b-collection-filename-structure.md) | Media Option B Full Replacement ULID collection/file_name + Structure Cleanup | Partially superseded by ADR-0039 (path generation) | 2026-09-03 |
+| [0038](0038-responsive-images.md) | Responsive Images Generation Design | Partially superseded by ADR-0039 (path generation) | 2026-09-04 |
 | [0039](0039-media-path-generator-owns-original-path-only.md) | MediaPathGenerator Owns Only the Original Path, MediaPrefix Owns Every Path | Superseded by ADR-0040 | 2026-10-05 |
 | [0040](0040-media-path-generator-owns-derivative-directories.md) | MediaPathGenerator Owns Derivative Directories | Accepted | 2026-10-13 |
 | [0041](0041-upload-original-writes-through-path-generator.md) | Upload Original Writes Resolve Through the Path Generator | Accepted | 2026-10-13 |
@@ -52,6 +52,7 @@ This directory records architecture decisions (ADR) for the Laravel Starterkit A
 | [0046](0046-wrapper-classification.md) | First-Party Wrapper Classification (G2) | Accepted | 2026-11-23 |
 | [0047](0047-media-readiness-decisions.md) | Media Readiness Decisions for 1.0.0 | Accepted | 2026-11-25 |
 | [0048](0048-remove-scramble.md) | Remove Scramble for 1.0.0 | Accepted | 2026-12-02 |
+| [0049](0049-module-policies-use-policy-attribute.md) | Module Policies Bound with `#[UsePolicy]` | Accepted | 2026-12-08 |
 
 ## Process
 
