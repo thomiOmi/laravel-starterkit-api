@@ -378,7 +378,7 @@ final readonly class CreateUserAction
 
 ### 5.2 Controllers
 
-**Definition:** `final readonly` controllers in `modules/{Module}/app/Http/Controllers/V1/`, one invokable action per controller (`__invoke`). They only handle HTTP concerns: parse the request, call the action, return the response. The `module:make` scaffold currently generates a multi-method resource controller (`index`, `store`, `show`, `update`, `destroy`) as a starting point; split it into single-action controllers before shipping.
+**Definition:** `final readonly` controllers in `modules/{Module}/app/Http/Controllers/V1/`, one invokable action per controller (`__invoke`). They only handle HTTP concerns: parse the request, call the action, return the response. The `module:make` scaffold currently generates a multi-method resource controller (`index`, `store`, `show`, `update`, `destroy`) as a starting point.
 
 **Rules and forbidden items:** see [.ai/rules/controllers.md](../.ai/rules/controllers.md).
 

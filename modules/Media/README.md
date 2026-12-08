@@ -72,7 +72,7 @@ Permissions are `media.view`, `media.create`, `media.delete` (`PermissionEnum`),
 - Access to another user's media returns 403, not 404, for show, delete and modifier. This distinction is part of the 1.0.0 contract.
 - The `/api/v1/media/{media}/file` route is governed by the signed middleware: a valid signature is the credential, so it is not gated by ownership (ADR-0032).
 - Animated GIF, APNG and WebP uploads are stored byte-for-byte without re-encoding. Registered eager conversions (for example a thumbnail) are not created for them. The on-demand modifier route `/api/v1/media/{media}/s/{modifiers}` returns a static WebP derivative of the first frame for animated GIF and APNG where the installed image driver can decode them, but returns 422 for images that cannot be decoded, such as HEIC/HEIF and animated WebP on a GD installation. Metadata, including EXIF and location, is **not** stripped from these raw files, unlike static images that go through the WebP re-encode path.
-- GIF animation detection walks at most `AnimatedImage::MAX_SCAN_BYTES`. If `media.max_size_by_type.image` is raised above that scan budget, an animated GIF whose first frame exceeds it will be treated as static and re-encoded, losing its animation.
+- GIF animation detection walks at most `AnimatedImage::MAX_SCAN_BYTES` (2 MiB). If `media.max_size_by_type.image` is raised above the default 2048 KB, an animated GIF whose first frame exceeds the scan budget will be treated as static and re-encoded, losing its animation.
 
 ## Commands and queue
 
