@@ -536,7 +536,13 @@ function abortHelperCalls(string $path): array
     $calls = [];
 
     foreach ($significant as $index => $token) {
-        if (! is_array($token) || $token[0] !== T_STRING || ! in_array($token[1], ['abort', 'abort_if', 'abort_unless'], true)) {
+        if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true)) {
+            continue;
+        }
+
+        $name = ltrim($token[1], '\\');
+
+        if (! in_array($name, ['abort', 'abort_if', 'abort_unless'], true)) {
             continue;
         }
 
@@ -546,15 +552,11 @@ function abortHelperCalls(string $path): array
 
         $previous = $significant[$index - 1] ?? null;
 
-        if (is_array($previous) && in_array($previous[0], [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true)) {
+        if (is_array($previous) && in_array($previous[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true)) {
             continue;
         }
 
-        if ($previous === '->' || $previous === '::') {
-            continue;
-        }
-
-        $calls[] = ['name' => $token[1], 'line' => $token[2]];
+        $calls[] = ['name' => $name, 'line' => $token[2]];
     }
 
     return $calls;
@@ -590,7 +592,7 @@ it('module actions should not use abort helpers', function () use ($architecture
         }
     }
 
-    expect($violations)->toBeEmpty();
+    expect($violations)->toBeEmpty(implode(', ', $violations));
 });
 
 /*
