@@ -46,6 +46,8 @@ php artisan migrate --seed
 php artisan serve
 ```
 
+For the full walkthrough - first module, dependencies, seeding, permissions, events, and private modules - see [docs/getting-started.md](docs/getting-started.md).
+
 ## Modules
 
 | Module | Description | Docs |
@@ -117,6 +119,7 @@ tests/                   # Shared tests / global test helpers
 | Document | Purpose |
 |----------|---------|
 | [docs/](docs/README.md) | Document map and index |
+| [docs/getting-started.md](docs/getting-started.md) | Adopter guide: install, first module, dependencies, seeding, permissions, events, private modules |
 | [docs/prd/](docs/prd/README.md) | Product requirements (PRD, v1 scope) |
 | [docs/adr/](docs/adr/README.md) | Architecture Decision Records (Nygard format) |
 | [docs/api-standard.md](docs/api-standard.md) | API response contract and envelope shapes |
