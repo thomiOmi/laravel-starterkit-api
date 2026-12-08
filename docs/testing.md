@@ -143,7 +143,7 @@ Shared, app-wide behavior is covered in dedicated files so every global pipeline
 | File | Covers |
 |---|---|
 | `tests/Unit/Concerns/HasDefaultBehaviorTest.php` | Model default behavior: ULID keys, string key type, `Y-m-d H:i:s` date serialization |
-| `tests/Unit/Http/Exceptions/ExceptionHandlerTest.php` | All 8 exception handler render rules (validation, auth, forbidden, not found, rate limit, bad request, generic HTTP, internal error) — `smoke` group |
+| `tests/Unit/Http/Exceptions/ExceptionHandlerTest.php` | Exception handler render rules for validation, auth, forbidden, not found, rate limit, bad request, generic HTTP, and internal error - `smoke` group. The 409 conflict rule is covered by `tests/Feature/Http/Middleware/HandleIdempotentRequestsTest.php` |
 | `tests/Feature/Http/Middleware/GlobalApiMiddlewareTest.php` | Global API pipeline: 404 problem responses, `X-Trace-ID`, security headers on error responses — `smoke` group |
 
 Exception responses are decorated with `X-Trace-ID` and security headers via `$exceptions->respond(...)` in `bootstrap/app.php`, because middleware that sets headers after `$next()` never runs when a request throws.

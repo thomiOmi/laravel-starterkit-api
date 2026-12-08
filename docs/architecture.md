@@ -337,7 +337,9 @@ Database rules and forbidden items: see [.ai/rules/database.md](../.ai/rules/dat
 | Layer | Helper | Exception / status |
 |---|---|---|
 | HTTP (controller, middleware, request) | `abort`/`abort_if`/`abort_unless` | HTTP conditions (403, 404, 409) |
-| Domain (Action, Payload, Support) | `throw_if`/`throw_unless` | `InvalidArgumentException` (422), `ModelNotFoundException` (404, ownership checks), custom exceptions in `Exceptions/` when a specific status/type is needed |
+| Domain (Action, Payload, Support) | `throw_if`/`throw_unless` | `InvalidArgumentException` (400, `bad_request`), `ModelNotFoundException` (404, ownership checks), custom exceptions in `Exceptions/` when a specific status/type is needed |
+
+`ValidationException` from form requests is the only 422 source (`validation` / `validation-failed`).
 
 **Rules and forbidden items:** see [.ai/rules/error-handling.md](../.ai/rules/error-handling.md).
 

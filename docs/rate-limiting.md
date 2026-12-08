@@ -7,7 +7,7 @@ Tiered rate limiting configured in `config/rate-limiting.php` and `AppServicePro
 | Limiter | Default Limit | Applied To | Key |
 |---------|--------------|------------|-----|
 | `auth` | 5/min per email + 10/min per IP | Register, Login, Forgot/Reset Password | Separate per-email (trimmed + lowercased) and per-IP buckets; both must pass |
-| `authenticated` | 120/min | Authenticated routes (me, devices, logout) | User ID or IP |
+| `authenticated` | 120/min | Routes in the `auth:sanctum` + `throttle:authenticated` group | User ID or IP |
 | `api` | 60/min | General API (CRUD, verify email, social) | User ID or IP |
 
 The `auth` limiter normalizes the email key with trim + lowercase, so case and whitespace variants of one address share a single per-email bucket.
@@ -29,9 +29,12 @@ When rate limited, returns a `ProblemResponse` (RFC 9457) with status 429:
 
 ```json
 {
-    "type": "http://localhost/rate-limited",
+    "type": "http://localhost/problems/rate-limit-exceeded",
     "title": "Too Many Requests",
     "status": 429,
-    "detail": "You have exceeded the allowed number of requests. Please try again later."
+    "detail": "You have exceeded the request rate limit. Please try again later.",
+    "timestamp": "2026-01-01T00:00:00.000000Z"
 }
 ```
+
+The `type` member is `{errors.docs_url}/{slug}` (see `docs/api-standard.md`). The response also carries `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, and `X-RateLimit-Reset` headers, asserted in `tests/Feature/RateLimitHeadersTest.php`.
