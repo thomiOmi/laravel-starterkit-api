@@ -114,14 +114,14 @@ flowchart TD
     A["POST /auth/register"] --> B{"self-registration enabled?"}
     B -- "No" --> B1["403 Problem"]
     B -- "Yes" --> C["Validate + Create User status=pending"]
-    C --> D["Send VerifyEmail signed URL via APP_FRONTEND_URL"]
+    C --> D["Send VerifyEmail signed URL via FRONTEND_URL"]
     E["GET /auth/email/verify/{id}/{hash}?signature=&expires"] --> F{"Valid signed URL?"}
     F -- "No" --> F1["403"]
     F -- "Yes" --> G["Mark email_verified_at, UserObserver -> only Pending becomes Active"]
     H["POST /auth/login"] --> H1["Validate credentials"]
     H1 --> H2["LoginAction -> Sanctum token abilities='*'"]
     H2 --> H3["Return Bearer token"]
-    I["POST /auth/forgot-password"] --> I1["Send ResetPassword link via APP_FRONTEND_URL"]
+    I["POST /auth/forgot-password"] --> I1["Send ResetPassword link via FRONTEND_URL"]
     J["POST /auth/reset-password + token"] --> J1["Reset password"]
     S1["GET /auth/social/{provider}/redirect"] --> S2["SocialRedirectAction -> Socialite URL"]
     S2 --> S3["Browser -> Provider OAuth"]
@@ -177,7 +177,7 @@ classDiagram
 
 ## Endpoints
 
-Base URL: `http://localhost:8000` — all routes prefixed `api/v1` via `RouteServiceProvider` (`api.v1.iam.*`).
+Base URL: `APP_URL` (see `.env.example`) - all routes prefixed `api/v1` via `RouteServiceProvider` (`api.v1.iam.*`).
 
 ### Auth (`/api/v1/auth`)
 
