@@ -21,7 +21,7 @@ Option A, the scripted path:
 composer run setup
 ```
 
-The script in `composer.json` runs `composer install`, copies `.env.example` to `.env` only when `.env` is missing, generates the app key, and runs `php artisan migrate --force`. It does **not** seed demo data. It was not executed here because it rewrites an existing `.env` and migrates the configured database; its steps were read from `composer.json`.
+The script in `composer.json` runs `composer install`, copies `.env.example` to `.env` only when `.env` is missing, generates the app key, and runs `php artisan migrate --force`. It does **not** seed demo data.
 
 Option B, the manual path (same as the README):
 
@@ -33,7 +33,7 @@ php artisan migrate --seed
 php artisan serve
 ```
 
-The migrate and seed steps were verified against a temporary SQLite database outside the repository: all migrations ran and the module seeders executed in dependency order (Media before IAM).
+`php artisan migrate --seed` runs every migration and then the enabled module seeders in dependency order (Media before IAM).
 
 Demo data comes from `Modules\IAM\Database\Seeders\IAMSeeder`:
 
@@ -68,7 +68,7 @@ The status lives in `modules_statuses.json` (nwidart FileActivator). A module th
 
 Controller convention: the built-in modules use single-action invokable controllers (`.ai/rules/controllers.md`). The `module:make` scaffold currently generates a multi-method resource controller (`index`, `store`, `show`, `update`, `destroy`) as a starting point.
 
-The generated scaffold is not quality-gate clean in this checkout: PHPStan reports missing `SuccessResponse` generic types on the generated controller, Rector and Pint propose changes to the generated files, and the generated test contains a redundant expectation. Run `composer lint`, annotate the response generics, and rerun `composer ci:check` after you start editing the module.
+Known limitation: the generated scaffold is not quality-gate clean. PHPStan reports missing `SuccessResponse` generic types on the generated controller, Rector and Pint propose changes to the generated files, and the generated test contains a redundant expectation. Run `composer lint`, annotate the response generics, and rerun `composer ci:check` after you start editing the module.
 
 ## 4. Declaring dependencies
 
@@ -96,7 +96,7 @@ The command checks every module on disk (including disabled ones): each dependen
 - Preferred class: `Modules\{Module}\Database\Seeders\{Module}Seeder`.
 - Fallback class: `Modules\{Module}\Database\Seeders\{Module}DatabaseSeeder` (what `module:make` generates, see [ADR-0020](adr/0020-single-iam-seeder.md)).
 
-Enabled modules are ordered by their `requires` graph first and then by name, so a dependency seeds before its consumer. Disabled modules are ignored, and a `requires` entry that points to a disabled module is ignored for seeding. A cycle throws `LogicException`; with two scratch modules that require each other the message was `Circular module dependency: scratchblog -> scratchdep -> scratchblog`.
+Enabled modules are ordered by their `requires` graph first and then by name, so a dependency seeds before its consumer. Disabled modules are ignored, and a `requires` entry that points to a disabled module is ignored for seeding. A cycle throws `LogicException`, for example `Circular module dependency: alpha -> beta -> alpha`.
 
 Use the root seeder:
 
@@ -124,31 +124,29 @@ Shared vocabulary lives in `app/` ([ADR-0007](adr/0007-iam-enums-in-app.md), [AD
 3. Protect the route with the `permission:{name}` middleware.
 4. Bind the policy with `#[UsePolicy]` on the model ([ADR-0049](adr/0049-module-policies-use-policy-attribute.md)).
 
-This flow was read from the enum, the seeder, and the route files; no scratch module was built for it.
-
 ## 7. Events
 
 Modules do not use Laravel event auto-discovery. The generated `EventServiceProvider` sets `$shouldDiscoverEvents = true`, but that has no effect: `Illuminate\Foundation\Support\Providers\EventServiceProvider::shouldDiscoverEvents()` only returns true when the provider class is the framework's own base class. Register listeners explicitly.
 
-Two explicit mechanisms were verified in a scratch module with `php artisan event:list`:
+Two explicit mechanisms work:
 
 - `$listen` on the module `EventServiceProvider`.
 - `Event::listen(...)` in the module provider's `boot()` method.
 
-Both made the listener appear in `event:list`. Pick one and keep it consistent; do not rely on discovery.
+Both register the listener, visible in `event:list`. Pick one and keep it consistent; do not rely on discovery.
 
 ## 8. Private modules
 
-A private module is kept on disk, added to `.gitignore`, and left disabled in `modules_statuses.json` ([architecture.md](architecture.md), [README](../README.md)). Git ignores it, but the kit tools scan the filesystem. Verified with a disabled scratch module on disk:
+A private module is kept on disk, added to `.gitignore`, and left disabled in `modules_statuses.json` ([architecture.md](architecture.md), [README](../README.md)). Git ignores it, but the kit tools scan the filesystem. Behavior with a disabled module on disk:
 
 | Tool | Behavior with a disabled, gitignored module |
 |---|---|
-| Pest | Its tests still run: the `Modules` suite globs `modules/*/tests` (`--list-tests` showed the file). |
-| ArchitectureTest | Path-based tests scan it (an illegal cross-module import was reported). Namespace-wildcard `arch()` rules such as `Modules\*\Services` resolve to no files at all, because the autoloader registers per-module PSR-4 prefixes and no `Modules\` prefix, so they catch nothing in any module. |
+| Pest | Its tests still run: the `Modules` suite globs `modules/*/tests`. |
+| ArchitectureTest | Path-based tests scan it; an illegal cross-module import is reported. |
 | PHPStan | It is analyzed; errors inside it are reported. |
 | Rector | Dry-run proposes changes inside it. |
 | Pint | Its files are checked and reported. |
-| `php artisan migrate` | Its migrations do **not** run while it is disabled; they ran after `module:enable`. Disabling a module does not roll back tables. |
+| `php artisan migrate` | Its migrations do **not** run while it is disabled; enabling the module runs them. Disabling a module does not roll back tables. |
 | `php artisan route:list` | Its routes are not loaded while it is disabled. |
 | Composer autoload | Its classes are still loadable (the merge plugin registers its PSR-4 prefixes). |
 | `module:check-dependencies` | Its `requires` are still validated, and dependencies must be enabled. |
