@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-09-04
+- Partially superseded by ADR-0039 (path generation)
 
 ## Context
 
