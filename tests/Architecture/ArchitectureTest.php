@@ -21,16 +21,45 @@ use PHPUnit\Framework\Assert;
 
 /*
 |--------------------------------------------------------------------------
+| Module list
+|--------------------------------------------------------------------------
+|
+| Resolved at collection time from the modules directory itself:
+| base_path() is not available yet, and config('modules.paths.modules') is
+| overridden to tests/Fixtures by module tooling tests. Modules that are on
+| disk but disabled (for example a private module) are included on purpose,
+| because the kit's static tools scan them too.
+|
+*/
+
+$architectureModules = array_map(
+    static fn (string $path): string => basename(dirname($path)),
+    glob(dirname(__DIR__, 2).'/modules/*/module.json') ?: [],
+);
+
+$architectureModuleNamespaces = array_map(
+    static fn (string $module): string => "Modules\\{$module}",
+    $architectureModules,
+);
+
+it('architecture module list is resolved', function () use ($architectureModules): void {
+    expect($architectureModules)->not->toBeEmpty()
+        ->toContain('IAM')
+        ->toContain('Media');
+});
+
+/*
+|--------------------------------------------------------------------------
 | Strictness
 |--------------------------------------------------------------------------
 */
 
 arch('app uses strict types')
-    ->expect(['App', 'Modules', 'Tests'])
+    ->expect(['App', ...$architectureModuleNamespaces, 'Tests'])
     ->toUseStrictTypes();
 
 arch('app uses strict equality')
-    ->expect(['App', 'Modules', 'Tests'])
+    ->expect(['App', ...$architectureModuleNamespaces, 'Tests'])
     ->toUseStrictEquality();
 
 /*
@@ -45,7 +74,7 @@ arch('avoid insecure functions')
 
 arch('avoid sha1 and parse_str outside app')
     ->expect(['sha1', 'parse_str'])
-    ->not->toBeUsedIn(['Modules', 'Database', 'Routes', 'Bootstrap', 'Tests']);
+    ->not->toBeUsedIn([...$architectureModuleNamespaces, 'Database', 'Routes', 'Bootstrap', 'Tests']);
 
 arch('avoid insecure random functions')
     ->expect(['rand', 'mt_rand'])
@@ -81,7 +110,7 @@ arch('avoid sleep in application code')
 
 arch('env should only be used in config')
     ->expect('env')
-    ->not->toBeUsedIn(['App', 'Modules', 'Database', 'Routes', 'Bootstrap', 'Tests']);
+    ->not->toBeUsedIn(['App', ...$architectureModuleNamespaces, 'Database', 'Routes', 'Bootstrap', 'Tests']);
 
 arch('tests should not use PHPUnit assertions')
     ->expect('Tests')
@@ -164,7 +193,7 @@ arch('app attributes should be contextual attributes')
 
 arch('app http should only be used in allowed layers')
     ->expect('App\Http')
-    ->toOnlyBeUsedIn(['App\Http', 'App\Providers', 'Modules', 'Tests']);
+    ->toOnlyBeUsedIn(['App\Http', 'App\Providers', ...$architectureModuleNamespaces, 'Tests']);
 
 arch('app http controllers should have Controller suffix')
     ->expect('App\Http\Controllers')
@@ -245,7 +274,7 @@ arch('app providers should not be used')
     ->expect('App\Providers')
     ->classes()
     ->not->toBeUsed()
-    ->ignoring('Modules');
+    ->ignoring($architectureModuleNamespaces);
 
 /*
 |--------------------------------------------------------------------------
@@ -310,38 +339,54 @@ arch('app ServiceProvider suffix should only be used in App\Providers')
 |--------------------------------------------------------------------------
 */
 
-arch('module actions are final and readonly')
-    ->expect('Modules\*\Actions')
-    ->classes()
-    ->toBeFinal()
-    ->toBeReadonly();
+/*
+|--------------------------------------------------------------------------
+| Module rules run per module
+|--------------------------------------------------------------------------
+|
+| Every rule below uses a concrete module namespace. `Modules\*` resolves to
+| no file: Pest matches namespace prefixes against Composer's PSR-4 map, and
+| the kit registers one prefix per module (Modules\IAM\, Modules\Media\, ...),
+| never a bare Modules\.
+|
+*/
 
-arch('module controllers are final and readonly')
-    ->expect('Modules\*\Http\Controllers')
-    ->classes()
-    ->toBeFinal()
-    ->toBeReadonly();
+foreach ($architectureModules as $module) {
+    $namespace = "Modules\\{$module}";
 
-arch('module payloads are final and readonly')
-    ->expect('Modules\*\Payloads')
-    ->classes()
-    ->toBeFinal()
-    ->toBeReadonly();
+    arch("module actions are final and readonly [{$module}]")
+        ->expect("{$namespace}\\Actions")
+        ->classes()
+        ->toBeFinal()
+        ->toBeReadonly();
 
-arch('module services are final and readonly')
-    ->expect('Modules\*\Services')
-    ->classes()
-    ->toBeFinal()
-    ->toBeReadonly();
+    arch("module controllers are final and readonly [{$module}]")
+        ->expect("{$namespace}\\Http\\Controllers")
+        ->classes()
+        ->toBeFinal()
+        ->toBeReadonly();
 
-arch('module policies should have Policy suffix')
-    ->expect('Modules\*\Policies')
-    ->toHaveSuffix('Policy');
+    arch("module payloads are final and readonly [{$module}]")
+        ->expect("{$namespace}\\Payloads")
+        ->classes()
+        ->toBeFinal()
+        ->toBeReadonly();
 
-arch('module policies should be final')
-    ->expect('Modules\*\Policies')
-    ->classes()
-    ->toBeFinal();
+    arch("module services are final and readonly [{$module}]")
+        ->expect("{$namespace}\\Services")
+        ->classes()
+        ->toBeFinal()
+        ->toBeReadonly();
+
+    arch("module policies should have Policy suffix [{$module}]")
+        ->expect("{$namespace}\\Policies")
+        ->toHaveSuffix('Policy');
+
+    arch("module policies should be final [{$module}]")
+        ->expect("{$namespace}\\Policies")
+        ->classes()
+        ->toBeFinal();
+}
 
 it('module scaffolds follow the kit folder structure', function (): void {
     $requiredFolders = [
@@ -380,23 +425,34 @@ it('module scaffolds follow the kit folder structure', function (): void {
 |--------------------------------------------------------------------------
 */
 
-arch('module models should extend Eloquent Model')
-    ->expect('Modules\*\Models')
-    ->classes()
-    ->toExtend(Model::class);
+foreach ($architectureModules as $module) {
+    arch("module models should extend Eloquent Model [{$module}]")
+        ->expect("Modules\\{$module}\\Models")
+        ->classes()
+        ->toExtend(Model::class);
+}
+
+$moduleModelNamespaces = array_map(
+    static fn (string $module): string => "Modules\\{$module}\\Models",
+    $architectureModules,
+);
 
 arch('models should not be final')
-    ->expect(['App\Models', 'Modules\*\Models'])
+    ->expect(['App\Models', ...$moduleModelNamespaces])
     ->classes()
     ->not->toBeFinal();
 
-arch('module models should not be used in form requests')
-    ->expect('Modules\*\Models')
-    ->not->toBeUsedIn('Modules\*\Http\Requests');
+foreach ($architectureModules as $consumer) {
+    foreach ($architectureModules as $producer) {
+        arch("module models should not be used in form requests [{$producer} -> {$consumer}]")
+            ->expect("Modules\\{$producer}\\Models")
+            ->not->toBeUsedIn("Modules\\{$consumer}\\Http\\Requests");
 
-arch('module models should not be used in payloads')
-    ->expect('Modules\*\Models')
-    ->not->toBeUsedIn('Modules\*\Payloads');
+        arch("module models should not be used in payloads [{$producer} -> {$consumer}]")
+            ->expect("Modules\\{$producer}\\Models")
+            ->not->toBeUsedIn("Modules\\{$consumer}\\Payloads");
+    }
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -409,14 +465,19 @@ arch('module models should not be used in payloads')
 |
 */
 
-arch('module controllers should not use Model')
-    ->expect('Modules\*\Http\Controllers')
-    ->classes()
-    ->not->toUse(Model::class);
+foreach ($architectureModules as $module) {
+    arch("module controllers should not use Model [{$module}]")
+        ->expect("Modules\\{$module}\\Http\\Controllers")
+        ->classes()
+        ->not->toUse(Model::class)
+        // These controllers use instanceof Model as a guard for the authenticated user.
+        ->ignoring('Modules\Media\Http\Controllers\V1\MediaUploadController')
+        ->ignoring('Modules\Media\Http\Controllers\V1\MediaListController');
 
-arch('module controllers should have Controller suffix')
-    ->expect('Modules\*\Http\Controllers')
-    ->toHaveSuffix('Controller');
+    arch("module controllers should have Controller suffix [{$module}]")
+        ->expect("Modules\\{$module}\\Http\\Controllers")
+        ->toHaveSuffix('Controller');
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -424,27 +485,113 @@ arch('module controllers should have Controller suffix')
 |--------------------------------------------------------------------------
 */
 
-arch('module actions should have handle method')
-    ->expect('Modules\*\Actions')
-    ->classes()
-    ->toHaveMethod('handle');
+foreach ($architectureModules as $module) {
+    arch("module actions should have handle method [{$module}]")
+        ->expect("Modules\\{$module}\\Actions")
+        ->classes()
+        ->toHaveMethod('handle');
 
-arch('module actions should have Action suffix')
-    ->expect('Modules\*\Actions')
-    ->toHaveSuffix('Action');
+    arch("module actions should have Action suffix [{$module}]")
+        ->expect("Modules\\{$module}\\Actions")
+        ->toHaveSuffix('Action');
 
-arch('module actions should only have construct and handle')
-    ->expect('Modules\*\Actions')
-    ->classes()
-    ->not->toHavePublicMethodsBesides(['__construct', 'handle']);
+    arch("module actions should only have construct and handle [{$module}]")
+        ->expect("Modules\\{$module}\\Actions")
+        ->classes()
+        ->not->toHavePublicMethodsBesides(['__construct', 'handle']);
 
-arch('module actions should not use HTTP Request')
-    ->expect(Request::class)
-    ->not->toBeUsedIn('Modules\*\Actions');
+    arch("module actions should not use HTTP Request [{$module}]")
+        ->expect(Request::class)
+        ->not->toBeUsedIn("Modules\\{$module}\\Actions");
+}
 
-arch('module actions should not use abort helpers')
-    ->expect(['abort', 'abort_if', 'abort_unless'])
-    ->not->toBeUsedIn('Modules\*\Actions');
+/*
+|--------------------------------------------------------------------------
+| Abort helpers in actions
+|--------------------------------------------------------------------------
+|
+| The arch() assertion did not detect an abort() call inside an action, so
+| this rule is enforced with a tokenizer scan instead.
+|
+*/
+
+/**
+ * Find calls to the abort helpers in a PHP file.
+ *
+ * @return list<array{name: string, line: int}>
+ */
+function abortHelperCalls(string $path): array
+{
+    $tokens = token_get_all((string) file_get_contents($path));
+    $significant = [];
+
+    foreach ($tokens as $token) {
+        if (is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+            continue;
+        }
+
+        $significant[] = $token;
+    }
+
+    $calls = [];
+
+    foreach ($significant as $index => $token) {
+        if (! is_array($token) || $token[0] !== T_STRING || ! in_array($token[1], ['abort', 'abort_if', 'abort_unless'], true)) {
+            continue;
+        }
+
+        if (($significant[$index + 1] ?? null) !== '(') {
+            continue;
+        }
+
+        $previous = $significant[$index - 1] ?? null;
+
+        if (is_array($previous) && in_array($previous[0], [T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true)) {
+            continue;
+        }
+
+        if ($previous === '->' || $previous === '::') {
+            continue;
+        }
+
+        $calls[] = ['name' => $token[1], 'line' => $token[2]];
+    }
+
+    return $calls;
+}
+
+it('module actions should not use abort helpers', function () use ($architectureModules): void {
+    $violations = [];
+
+    foreach ($architectureModules as $module) {
+        $directory = dirname(__DIR__, 2)."/modules/{$module}/app/Actions";
+
+        if (! is_dir($directory)) {
+            continue;
+        }
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
+        );
+
+        foreach ($iterator as $file) {
+            if (! $file instanceof SplFileInfo || ! $file->isFile() || $file->getExtension() !== 'php') {
+                continue;
+            }
+
+            foreach (abortHelperCalls($file->getPathname()) as $call) {
+                $violations[] = sprintf(
+                    '%s:%d calls %s()',
+                    str_replace(dirname(__DIR__, 2).DIRECTORY_SEPARATOR, '', $file->getPathname()),
+                    $call['line'],
+                    $call['name']
+                );
+            }
+        }
+    }
+
+    expect($violations)->toBeEmpty();
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -472,13 +619,15 @@ it('module list requests extend PaginationRequest', function (): void {
 |--------------------------------------------------------------------------
 */
 
-arch('module services should have Service suffix')
-    ->expect('Modules\*\Services')
-    ->toHaveSuffix('Service');
+foreach ($architectureModules as $module) {
+    arch("module services should have Service suffix [{$module}]")
+        ->expect("Modules\\{$module}\\Services")
+        ->toHaveSuffix('Service');
 
-arch('module services should not use HTTP Request')
-    ->expect(Request::class)
-    ->not->toBeUsedIn('Modules\*\Services');
+    arch("module services should not use HTTP Request [{$module}]")
+        ->expect(Request::class)
+        ->not->toBeUsedIn("Modules\\{$module}\\Services");
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -486,14 +635,18 @@ arch('module services should not use HTTP Request')
 |--------------------------------------------------------------------------
 */
 
-arch('module payloads should have Payload suffix')
-    ->expect('Modules\*\Payloads')
-    ->toHaveSuffix('Payload');
+foreach ($architectureModules as $module) {
+    arch("module payloads should have Payload suffix [{$module}]")
+        ->expect("Modules\\{$module}\\Payloads")
+        ->toHaveSuffix('Payload');
 
-arch('module payloads should have toArray method')
-    ->expect('Modules\*\Payloads')
-    ->classes()
-    ->toHaveMethod('toArray');
+    arch("module payloads should have toArray method [{$module}]")
+        ->expect("Modules\\{$module}\\Payloads")
+        ->classes()
+        ->toHaveMethod('toArray')
+        // MediaUploadPayload is consumed field by field, not mass-assigned.
+        ->ignoring('Modules\Media\Payloads\V1\MediaUploadPayload');
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -501,15 +654,17 @@ arch('module payloads should have toArray method')
 |--------------------------------------------------------------------------
 */
 
-arch('module requests should extend FormRequest and have rules')
-    ->expect('Modules\*\Http\Requests')
-    ->classes()
-    ->toExtend(FormRequest::class)
-    ->toHaveMethod('rules');
+foreach ($architectureModules as $module) {
+    arch("module requests should extend FormRequest and have rules [{$module}]")
+        ->expect("Modules\\{$module}\\Http\\Requests")
+        ->classes()
+        ->toExtend(FormRequest::class)
+        ->toHaveMethod('rules');
 
-arch('module requests should have Request suffix')
-    ->expect('Modules\*\Http\Requests')
-    ->toHaveSuffix('Request');
+    arch("module requests should have Request suffix [{$module}]")
+        ->expect("Modules\\{$module}\\Http\\Requests")
+        ->toHaveSuffix('Request');
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -517,25 +672,27 @@ arch('module requests should have Request suffix')
 |--------------------------------------------------------------------------
 */
 
-arch('module resources should extend JsonResource')
-    ->expect('Modules\*\Http\Resources')
-    ->classes()
-    ->toExtend(JsonResource::class);
+foreach ($architectureModules as $module) {
+    arch("module resources should extend JsonResource [{$module}]")
+        ->expect("Modules\\{$module}\\Http\\Resources")
+        ->classes()
+        ->toExtend(JsonResource::class);
 
-arch('module builders should extend BaseQueryBuilder')
-    ->expect('Modules\*\Builders')
-    ->classes()
-    ->toExtend(BaseQueryBuilder::class);
+    arch("module builders should extend BaseQueryBuilder [{$module}]")
+        ->expect("Modules\\{$module}\\Builders")
+        ->classes()
+        ->toExtend(BaseQueryBuilder::class);
 
-arch('module providers should extend ServiceProvider')
-    ->expect('Modules\*\Providers')
-    ->classes()
-    ->toExtend(ServiceProvider::class);
+    arch("module providers should extend ServiceProvider [{$module}]")
+        ->expect("Modules\\{$module}\\Providers")
+        ->classes()
+        ->toExtend(ServiceProvider::class);
 
-arch('module seeders should have run method')
-    ->expect('Modules\*\Database\Seeders')
-    ->classes()
-    ->toHaveMethod('run');
+    arch("module seeders should have run method [{$module}]")
+        ->expect("Modules\\{$module}\\Database\\Seeders")
+        ->classes()
+        ->toHaveMethod('run');
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -543,15 +700,50 @@ arch('module seeders should have run method')
 |--------------------------------------------------------------------------
 */
 
-arch('module factories should extend Factory')
-    ->expect('Modules\*\Database\Factories')
-    ->classes()
-    ->toExtend(Factory::class);
+foreach ($architectureModules as $module) {
+    arch("module factories should extend Factory [{$module}]")
+        ->expect("Modules\\{$module}\\Database\\Factories")
+        ->classes()
+        ->toExtend(Factory::class);
+}
 
-arch('module factories should have definition method')
-    ->expect('Modules\*\Database\Factories')
-    ->classes()
-    ->toHaveMethod('definition');
+/*
+|--------------------------------------------------------------------------
+| Factory definition method
+|--------------------------------------------------------------------------
+|
+| toHaveMethod() is satisfied by Factory's abstract definition(), so the
+| check asserts that each factory declares the method itself.
+|
+*/
+
+it('module factories should have definition method', function () use ($architectureModules): void {
+    $violations = [];
+
+    foreach ($architectureModules as $module) {
+        $directory = dirname(__DIR__, 2)."/modules/{$module}/database/factories";
+
+        if (! is_dir($directory)) {
+            continue;
+        }
+
+        foreach (glob($directory.'/*.php') ?: [] as $file) {
+            $class = "Modules\\{$module}\\Database\\Factories\\".basename($file, '.php');
+
+            if (! class_exists($class)) {
+                continue;
+            }
+
+            $declaringClass = (new ReflectionMethod($class, 'definition'))->getDeclaringClass()->getName();
+
+            if ($declaringClass !== $class) {
+                $violations[] = "{$class} does not declare definition()";
+            }
+        }
+    }
+
+    expect($violations)->toBeEmpty();
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -570,18 +762,45 @@ arch('seeders should have run method')
 |--------------------------------------------------------------------------
 */
 
-arch('modules should be isolated')
-    ->expect('Modules\*\*')
-    ->toOnlyBeUsedIn([
-        'Modules\*\*',
-        'App\Providers',
-        'App\Console',
-        'App\Builders',
-        'Tests',
-        'Database\Seeders',
-        'Database\Factories',
-        'Modules\*\Database',
-    ]);
+/*
+|--------------------------------------------------------------------------
+| Module isolation
+|--------------------------------------------------------------------------
+|
+| A module may only use another module's public seams (Contracts, Models,
+| Traits, Rules, see ADR-0045). The internal layers are read from the real
+| directory structure so the list does not go stale.
+|
+*/
+
+$moduleInternalNamespaces = [];
+
+foreach ($architectureModules as $module) {
+    foreach (glob(dirname(__DIR__, 2)."/modules/{$module}/app/*", GLOB_ONLYDIR) ?: [] as $directory) {
+        $layer = basename($directory);
+
+        if (in_array($layer, ['Contracts', 'Models', 'Traits', 'Rules'], true)) {
+            continue;
+        }
+
+        $moduleInternalNamespaces[] = "Modules\\{$module}\\{$layer}";
+    }
+}
+
+foreach ($architectureModules as $module) {
+    $otherModuleInternals = array_values(array_filter(
+        $moduleInternalNamespaces,
+        static fn (string $namespace): bool => ! str_starts_with($namespace, "Modules\\{$module}\\")
+    ));
+
+    arch("modules should be isolated [{$module}]")
+        ->expect("Modules\\{$module}\\*")
+        ->not->toUse($otherModuleInternals);
+}
+
+arch('app should not use module internals')
+    ->expect('App')
+    ->not->toUse($moduleInternalNamespaces);
 
 /*
 |--------------------------------------------------------------------------
