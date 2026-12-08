@@ -184,7 +184,7 @@ project/
 │   ├── Builders/                # BaseQueryBuilder (filter/sort/search/include whitelist)
 │   ├── Concerns/                # Shared traits (HasDefaultBehavior, FormatDate, etc.)
 │   ├── Console/
-│   │   └── Commands/            # Global Artisan commands (module:make, security:check)
+│   │   └── Commands/            # Global Artisan commands (security:check, module:check-dependencies)
 │   ├── Contracts/               # Cross-module interfaces (Identity)
 │   ├── Enums/                   # Shared vocabulary enums (RoleEnum, PermissionEnum)
 │   ├── Events/                  # Cross-module events (module A dispatches, module B listens)
@@ -211,7 +211,7 @@ project/
 │       ├── composer.json        # nWidart scaffold (package metadata)
 │       ├── app/                 # Mirrors app/: all module PHP code here
 │       │   ├── Http/            # All HTTP layers here
-│       │   │   ├── Controllers/ # V1/, V2/ for API versioning (invokable single-action)
+│       │   │   ├── Controllers/ # V1/ for API versioning (V2 deferred; invokable single-action)
 │       │   │   ├── Middleware/  # Module-specific middleware
 │       │   │   ├── Requests/    # V1/ (FormRequest validation)
 │       │   │   └── Resources/   # API resource transformers
@@ -240,10 +240,9 @@ project/
 │       ├── config/              # Kit-specific: config.php (merged by base provider)
 │       ├── database/            # Kit-specific: factories, migrations, seeders
 │       ├── lang/                # {locale}/ (module translations, loaded when active)
-│       ├── routes/              # (required) V1.php, V2.php (loaded by module RouteServiceProvider)
+│       ├── routes/              # (required) V1.php (V2 deferred), loaded by module RouteServiceProvider
 │       └── tests/               # (required) Module feature and unit tests
 ├── routes/
-│   ├── api.php                  # Reserved; API routes registered by modules (routes/V1.php)
 │   ├── console.php              # Console routes
 │   └── web.php                  # Web routes
 └── tests/                       # Global app tests
@@ -339,7 +338,7 @@ Database rules and forbidden items: see [.ai/rules/database.md](../.ai/rules/dat
 | HTTP (controller, middleware, request) | `abort`/`abort_if`/`abort_unless` | HTTP conditions (403, 404, 409) |
 | Domain (Action, Payload, Support) | `throw_if`/`throw_unless` | `InvalidArgumentException` (400, `bad_request`), `ModelNotFoundException` (404, ownership checks), custom exceptions in `Exceptions/` when a specific status/type is needed |
 
-`ValidationException` from form requests is the only 422 source (`validation` / `validation-failed`).
+`ValidationException` is the only exception mapped to 422 (`validation` / `validation-failed`). It is thrown by form requests, but also by middleware and application code such as the idempotency middleware (Idempotency-Key is not a UUID) and several IAM actions.
 
 **Rules and forbidden items:** see [.ai/rules/error-handling.md](../.ai/rules/error-handling.md).
 
@@ -379,7 +378,7 @@ final readonly class CreateUserAction
 
 ### 5.2 Controllers
 
-**Definition:** `final readonly` invokable single-action classes in `modules/{Module}/app/Http/Controllers/V1/`. They only handle HTTP concerns: parse the request, call the action, return the response.
+**Definition:** `final readonly` controllers in `modules/{Module}/app/Http/Controllers/V1/`, one invokable action per controller (`__invoke`). They only handle HTTP concerns: parse the request, call the action, return the response. The `module:make` scaffold currently generates a multi-method resource controller (`index`, `store`, `show`, `update`, `destroy`) as a starting point; split it into single-action controllers before shipping.
 
 **Rules and forbidden items:** see [.ai/rules/controllers.md](../.ai/rules/controllers.md).
 
@@ -623,6 +622,8 @@ flowchart TB
 | Feature (runtime) | Pennant flags (classes in `app/Features/`) + EnsureFeatureIsActive | Runtime, per-user | beta flag, gradual rollout |
 
 ### 7.2 Draft code: module config
+
+The snippets below are illustrative: Media currently has no `features` array and no `MediaFeatures`/`MediaUpload` class. The real build-time example is IAM's `features.self-registration` in `modules/IAM/config/config.php`; the Pennant example is `app/Features/BetaFeature.php`.
 
 ```php
 // modules/Media/config/config.php

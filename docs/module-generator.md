@@ -11,7 +11,7 @@ php artisan module:make {name} [options]
 | Flag | Description |
 |------|-------------|
 | `--api` | Generate API scaffolding (routes + controller) |
-| `--disabled` | Create the module with `module.json` marked disabled (not booted until `module:enable`) |
+| `--disabled` | Create the module without enabling it (its `modules_statuses.json` entry stays false; not booted until `module:enable`) |
 | `--plain` | Skip scaffolding (empty module skeleton) |
 
 Related lifecycle commands: `php artisan module:enable {name}`, `php artisan module:disable {name}`, `php artisan module:delete {name} --force`, `php artisan module:list`.
@@ -48,9 +48,9 @@ Layer make commands write convention-compliant files into the module (paths + na
 |---|---|---|
 | `module:make-model {Name}` | `app/Models/` | Attribute-based stub (`#[Fillable]`, `#[Hidden]`, `#[UseFactory]`), non-final |
 | `module:make-scope {Name}` | `app/Models/Scopes/` | nwidart derives the namespace from the model path |
-| `module:make-action` / `--invoke` | `app/Actions/` | `final readonly` |
-| `module:make-service` / `--invoke` | `app/Services/` | `final readonly` |
-| `module:make-helper` / `--invoke` | `app/Support/` | Final static-utility class (helpers = Support layer) |
+| `module:make-action` / `--invokable` | `app/Actions/` | `final readonly` |
+| `module:make-service` | `app/Services/` | `final readonly` |
+| `module:make-helper` | `app/Support/` | Final static-utility class (helpers = Support layer) |
 | `module:make-interface {Name}` | `app/Contracts/` | |
 | `module:make-resource` / `--collection` | `app/Http/Resources/` | |
 | `module:make-request {Name}` | `app/Http/Requests/` | |
@@ -59,9 +59,9 @@ Layer make commands write convention-compliant files into the module (paths + na
 | `module:make-mail {Name}` | `app/Mail/` | |
 | `module:make-factory` | `database/factories/` | |
 | `module:make-migration` | `database/migrations/` | |
-| `module:make-seeder` | `database/seeders/` | |
+| `module:make-seed` | `database/seeders/` | |
 
-Layer commands follow Laravel conventions for the rest (policy, observer, enum, exception, job, event, listener, rule, notification). Repository (`module:make-repository`) stays on-demand; casts, channels, classes, traits, component-class, and replacement remain nwidart defaults (outside the anatomy).
+Layer commands follow Laravel conventions for the rest (policy, observer, enum, exception, job, event, listener, rule, notification). Traits generate into `app/Traits` (the public cross-module seam, ADR-0045); repository (`module:make-repository`) stays on-demand; casts, channels, classes, component-class, and replacement remain nwidart defaults (outside the anatomy).
 
 ## Activation
 
