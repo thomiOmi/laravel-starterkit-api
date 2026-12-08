@@ -17,7 +17,7 @@
 - Actions: `final readonly` with `handle()` method -- single responsibility
 - Models in `modules/{Module}/app/Models/`. Use `HasDefaultBehavior` (ULID and date format); add `SoftDeletes` on models that need it
 - No repositories: Use Eloquent directly within actions
-- Payloads: `final readonly` DTOs with `fromRequest()` factory and `toArray()`
+- Payloads: `final readonly` DTOs with a `fromRequest()` factory; `toArray()` is used for mass-assignment to models (IAM convention), so payloads that are not mass-assigned (for example `MediaUploadPayload`) do not need it
 
 ## API
 - All responses: `SuccessResponse` or `ProblemResponse` (RFC 9457) -- `{status, title?, detail?, data, meta?}`

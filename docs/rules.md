@@ -4,6 +4,8 @@ The short list of rules that keep this kit safe and coherent.
 
 Layers: tests and tools are the enforcement truth, `.ai/rules/*` holds the rule text, and ADRs hold the reasoning; this page only links to them and does not restate the rules.
 
+Architecture rules for module code run per module, from the module list in `glob(modules/*/module.json)`, so each rule uses a concrete namespace such as `Modules\IAM\Actions` and a failure names the module.
+
 ## Enforced
 
 This section is maintained by the tests automatically; the part to read carefully is Convention only.
