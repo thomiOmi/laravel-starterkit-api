@@ -101,7 +101,7 @@ Each helper takes a `TestResponse` and returns it, so assertions can be chained:
 $response = $this->postJson('/api/v1/users', $payload);
 
 assertSuccessResponse($response, 201);
-assertProblemResponse($response, 422, 'validation-error');
+assertProblemResponse($response, 422, 'validation-failed');
 ```
 
 ## Helpers (`tests/Helpers.php`)
@@ -112,7 +112,7 @@ Global helper functions for authentication and API responses.
 |---|---|---|
 | `loginAsUser(?User $user, array $abilities)` | `User` | Authenticate with Sanctum (verified user). Default abilities: `['*']` |
 | `loginAsUnverifiedUser(?User $user, array $abilities)` | `User` | Authenticate with Sanctum (unverified user). Default abilities: `['*']` |
-| `loginAsRole(RoleEnum $role, ?User $user, array $abilities)` | `User` | Authenticate a verified user and assign a role. Requires the role to exist (seed `RoleSeeder` in the test) |
+| `loginAsRole(RoleEnum $role, ?User $user, array $abilities)` | `User` | Authenticate a verified user and assign a role. Requires the role to exist (seed `IAMSeeder` in the test) |
 | `loginAsSuperAdmin(?User $user, array $abilities)` | `User` | Authenticate a verified user with the `super-admin` role |
 | `loginAsAdmin(?User $user, array $abilities)` | `User` | Authenticate a verified user with the `admin` role |
 | `loginAsUserRole(?User $user, array $abilities)` | `User` | Authenticate a verified user with the basic `user` role |
@@ -152,10 +152,10 @@ Exception responses are decorated with `X-Trace-ID` and security headers via `$e
 
 Named datasets used via `->with('name')`. Created with `php artisan pest:dataset {Name}`.
 
-| File | Rows | Used by |
+| File | Contents | Used by |
 |---|---|---|
-| `FilterOperators.php` | 8 (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in`) | `BaseQueryBuilderTest` |
-| `SecurityFailCases.php` | 14 (`APP_DEBUG`, `APP_ENV`, `APP_URL`, etc.) | `ProductionSecurityCheckTest` |
+| `FilterOperators.php` | Filter operators (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `like`, `in`) | `BaseQueryBuilderTest` |
+| `SecurityFailCases.php` | Failing security-related config cases (`APP_DEBUG`, `APP_ENV`, `APP_URL`, etc.) | `ProductionSecurityCheckTest` |
 
 ### Adding a new dataset
 
@@ -279,10 +279,10 @@ php artisan test          # always a full run
 ## Optimizing Tests
 
 - **Parallel, in two phases**: `composer test` runs `Unit`, `Feature`, and `Modules` with `--parallel` (one process per CPU core), then runs the `Architecture` suite on its own. Each parallel worker gets its own SQLite `:memory:` database, so database state stays isolated.
-- **Why Architecture runs separately**: `arch()` scans the whole `Tests\` namespace, whose PSR-4 root is `tests/`. Meanwhile several feature tests write and delete fixture modules under `tests/Fixtures/` (`ModuleMakeCommandTest`, `ModuleLayerMakeCommandsTest`). In the same parallel run, a worker could delete a fixture file while the architecture worker was reading it, producing `file_get_contents ... No such file or directory`. Splitting the suite removes the race without giving up parallel speed on the other tests.
+- **Why Architecture runs separately**: `arch()` scans the whole `Tests\` namespace, whose PSR-4 root is `tests/`. Meanwhile several feature tests write and delete fixture modules under `tests/Fixtures/` (`ModuleMakeCommandTest`, `ModuleDependencyCheckCommandTest`). In the same parallel run, a worker could delete a fixture file while the architecture worker was reading it, producing `file_get_contents ... No such file or directory`. Splitting the suite removes the race without giving up parallel speed on the other tests.
 - **Do not rely on shared files between tests.** Database isolation is handled per worker, but the filesystem is genuinely shared. A test that writes into `tests/` must clean up in `afterEach`, and anything it leaves behind will be visible to the architecture scan. Under `--parallel`, a test that needs to write fixtures must use a per-worker root (see `dependencyCheckFixtureRoot()` in `tests/Helpers.php`, derived from `UNIQUE_TEST_TOKEN`, falling back to `TEST_TOKEN` or the process id) instead of one shared static path.
 - **Verify the split adds no coverage gap**: `Unit,Feature,Modules` plus `Architecture` must total the full suite count.
-- **Compact printer**: `--compact` is used only in CI (`composer ci:check` via `test`), not in `tests/Pest.php`, so local runs keep the full per-test output. It prints only failures and reduces I/O.
+- **Compact printer**: `--compact` is not configured in `tests/Pest.php` or in the composer scripts, so it only applies when passed explicitly. It prints only failures and reduces I/O.
 - **Profiling**: `composer test:profile` runs `vendor/bin/pest --profile` to list the slowest tests — use it before optimizing specific tests.
 
 ## Test Placement & Isolation

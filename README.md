@@ -9,7 +9,7 @@ Opinionated Laravel 13 starter kit for building scalable APIs. Modular architect
 ## Features
 
 - Modular architecture: self-contained modules under `modules/{Module}/` with their own routes, controllers, actions, payloads, models, and tests
-- API versioning (`V1/`, `V2/`), RFC 9457 problem responses, uniform `SuccessResponse` / `ProblemResponse` envelopes
+- API versioning (`V1/`; V2 is deferred), RFC 9457 problem responses, uniform `SuccessResponse` / `ProblemResponse` envelopes
 - Sanctum bearer-token auth, email verification, password reset, social auth (Google, GitHub)
 - Role-based access control via Spatie `laravel-permission`
 - Feature flags via Laravel Pennant
@@ -72,9 +72,9 @@ modules/
 ├── {Module}/
 │   ├── app/               # Mirrors the Laravel app/ skeleton
 │   │   ├── Actions/       # Single-purpose use cases
-│   │   ├── Builders/      # Query string filtering (extends BaseBuilder)
+│   │   ├── Builders/      # Query string filtering (extends BaseQueryBuilder)
 │   │   ├── Http/
-│   │   │   ├── Controllers/   # V1/, V2/ for API versioning
+│   │   │   ├── Controllers/   # V1/ for API versioning (V2 deferred)
 │   │   │   ├── Requests/      # Form request validation
 │   │   │   └── Resources/     # API resources
 │   │   ├── Models/
@@ -86,7 +86,7 @@ modules/
 │   │   ├── factories/
 │   │   ├── migrations/
 │   │   └── seeders/
-│   ├── routes/            # V1.php, V2.php
+│   ├── routes/            # V1.php (V2 deferred)
 │   ├── tests/             # Feature and unit tests
 │   ├── composer.json      # Per-module package metadata (nwidart)
 │   └── module.json        # nwidart module manifest
@@ -95,7 +95,7 @@ app/                     # Shared application code
 ├── Concerns/            # Traits (FormatDate, HasDefaultBehavior, etc.)
 ├── Contracts/           # Interfaces (Identity)
 ├── Http/
-│   ├── Middleware/      # Sunset, TraceId, SetLocale, PlanFeature, SecurityHeaders
+│   ├── Middleware/      # AddDeprecationHeaders, AddTraceId, SetLocale, EnsureFeatureIsActive, AddSecurityHeaders
 │   └── Responses/       # SuccessResponse, ProblemResponse (RFC 9457)
 ├── Providers/           # AppServiceProvider
 └── Notifications/       # Shared notifications (VerifyEmail, ResetPassword)
@@ -105,10 +105,9 @@ database/
 ├── migrations/          # Shared migrations
 └── seeders/             # Shared seeders
 routes/
-├── api.php              # (reserved for future use -- module routes load via each module's RouteServiceProvider)
 └── console.php
 tests/                   # Shared tests / global test helpers
-├── Architecture/        # Architecture tests (N+1, module isolation, etc.)
+├── Architecture/        # Architecture tests (module isolation, layering, conventions, etc.)
 ├── Feature/             # Infrastructure tests (middleware, responses, etc.)
 └── Unit/
 ```

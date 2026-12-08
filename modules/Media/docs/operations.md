@@ -10,7 +10,8 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 |-------|---------|--------------|--------|
 | info | `Media processing completed.` | `media_id`, `duration_ms` | `ProcessMediaJob` |
 | info | `Media processing skipped: media not found.` | `media_id` | `ProcessMediaJob` |
-| error | `Media processing failed.` | `media_id`, `duration_ms`, `error` | `ProcessMediaJob` |
+| warning | `Media processing failed.` | `media_id`, `duration_ms`, `error` | `ProcessMediaJob` (a configured conversion failed; no retry) |
+| error | `Media processing failed.` | `media_id`, `duration_ms`, `error` | `ProcessMediaJob` (unexpected exception; the job is re-thrown for retry) |
 | warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `MediaConversionService` |
 | warning | `Media conversions failed.` | `media_id`, `error` | `UploadMediaAction` (sync path) |
 | warning | `Media responsive images failed.` | `media_id`, `error` | `UploadMediaAction` (sync path) |
