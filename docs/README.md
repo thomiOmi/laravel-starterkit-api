@@ -10,6 +10,7 @@ Canonical documentation for the Laravel Starterkit API. This directory is the so
 | [adr/](adr/README.md) | Architecture Decision Records with rationale (Nygard format) |
 | [api-standard.md](api-standard.md) | API response contract and envelope shapes |
 | [architecture.md](architecture.md) | Module structure and architecture patterns |
+| [getting-started.md](getting-started.md) | Adopter guide: install and first run, first module, dependencies, seeding, permissions, events, private modules |
 | [coding-standards.md](coding-standards.md) | Code style and language conventions |
 | [../modules/Media/docs/operations.md](../modules/Media/docs/operations.md) | Media operations runbook: structured logs, queue retries, scheduled cleanup, failure paths |
 | [module-generator.md](module-generator.md) | `module:make` usage and module scaffolding |
