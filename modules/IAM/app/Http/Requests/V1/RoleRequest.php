@@ -12,7 +12,6 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
-use Modules\IAM\Models\Role;
 use Modules\IAM\Payloads\V1\RolePayload;
 
 /**
@@ -70,15 +69,11 @@ final class RoleRequest extends FormRequest
         $currentName = null;
 
         if ($roleId instanceof Model) {
-            /** @var Role $role */
-            $role = $roleId;
-            $currentName = $role->name;
+            $currentName = $roleId->getAttribute('name');
         } elseif (is_string($roleId)) {
             /** @var class-string<Model> $roleModel */
             $roleModel = config()->string('permission.models.role');
-            /** @var Role|null $role */
-            $role = $roleModel::query()->find($roleId);
-            $currentName = $role?->name;
+            $currentName = $roleModel::query()->find($roleId)?->getAttribute('name');
         }
 
         $nameRules = [

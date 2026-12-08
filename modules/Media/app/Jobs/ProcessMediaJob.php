@@ -59,7 +59,7 @@ final class ProcessMediaJob implements ShouldQueue
             $media->markProcessing();
             $generated = $service->generate($media);
 
-            if (GenerateResponsiveImagesAction::wantsResponsive($media)) {
+            if ($media->wantsResponsiveImages()) {
                 $responsive->handle($media);
             }
 

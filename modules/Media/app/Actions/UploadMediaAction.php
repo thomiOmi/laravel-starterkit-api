@@ -133,7 +133,7 @@ final readonly class UploadMediaAction
             }
         }
 
-        $wantsResponsive = GenerateResponsiveImagesAction::wantsResponsive($media);
+        $wantsResponsive = $media->wantsResponsiveImages();
 
         if ($modelConversions !== null || $wantsResponsive || $queue !== null) {
             $queueName = $queue ?? (config()->boolean('media.queue', false) ? 'default' : null);

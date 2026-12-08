@@ -11,7 +11,6 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\In;
 use Illuminate\Validation\Rules\Unique;
-use Modules\IAM\Models\Permission;
 use Modules\IAM\Payloads\V1\PermissionPayload;
 
 final class PermissionRequest extends FormRequest
@@ -62,15 +61,11 @@ final class PermissionRequest extends FormRequest
         $currentName = null;
 
         if ($permissionId instanceof Model) {
-            /** @var Permission $permission */
-            $permission = $permissionId;
-            $currentName = $permission->name;
+            $currentName = $permissionId->getAttribute('name');
         } elseif (is_string($permissionId)) {
             /** @var class-string<Model> $permissionModel */
             $permissionModel = config()->string('permission.models.permission');
-            /** @var Permission|null $permission */
-            $permission = $permissionModel::query()->find($permissionId);
-            $currentName = $permission?->name;
+            $currentName = $permissionModel::query()->find($permissionId)?->getAttribute('name');
         }
 
         $nameRules = [
