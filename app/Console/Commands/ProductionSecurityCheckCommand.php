@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
 
 #[Signature('security:check')]
 #[Description('Validate production environment configuration.')]
-#[Help('Check application logs, database, mail, queue, cache, routes, schedule, and SSL for common production misconfigurations.')]
+#[Help('Check production environment configuration values: debug mode, URLs, trusted hosts, app key, cache, session, queue, mail, and logging.')]
 #[Usage('security:check')]
 class ProductionSecurityCheckCommand extends Command
 {

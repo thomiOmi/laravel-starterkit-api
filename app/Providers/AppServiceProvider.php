@@ -30,6 +30,7 @@ use Illuminate\Support\Uri;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
+use Throwable;
 
 /**
  * Central application configuration hub.
@@ -295,7 +296,8 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Log warnings for any production security misconfiguration.
      *
-     * Does not abort — the app continues serving traffic. Use
+     * Never aborts: a failing check, including a typed config value with the
+     * wrong type, is logged and the application keeps serving traffic. Use
      * the `security:check` Artisan command as a CI/CD gate.
      */
     protected function monitorProductionSecurity(): void
@@ -304,15 +306,37 @@ class AppServiceProvider extends ServiceProvider
             return;
         }
 
-        $check = new ProductionSecurityCheck;
+        try {
+            $check = new ProductionSecurityCheck;
 
-        foreach ($check() as $result) {
-            if ($result['status'] === 'fail') {
-                Log::warning("Production security check failed: {$result['check']}", [
-                    'check' => $result['check'],
-                    'detail' => $result['detail'],
-                ]);
+            foreach ($check() as $result) {
+                if ($result['status'] === 'fail') {
+                    Log::warning("Production security check failed: {$result['check']}", [
+                        'check' => $result['check'],
+                        'detail' => $result['detail'],
+                    ]);
+                }
             }
+        } catch (Throwable $throwable) {
+            $this->reportProductionSecurityFailure($throwable);
+        }
+    }
+
+    /**
+     * Report a monitor failure without letting logging take the app down.
+     *
+     * The log channel itself may be the broken configuration (for example an
+     * invalid LOG_CHANNEL), so a second failure while logging is swallowed.
+     */
+    protected function reportProductionSecurityFailure(Throwable $exception): void
+    {
+        try {
+            Log::error('Production security monitor failed.', [
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+        } catch (Throwable) {
+            // Never let observability failures break the request lifecycle.
         }
     }
 }
