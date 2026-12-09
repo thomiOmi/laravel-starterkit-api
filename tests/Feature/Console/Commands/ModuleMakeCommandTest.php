@@ -63,10 +63,12 @@ describe('module:make command', function (): void {
 
         $provider = file_get_contents($modulePath.'/app/Providers/BlogServiceProvider.php');
         expect($provider)->toContain('declare(strict_types=1)')
+            ->toContain('use Illuminate\Console\Command;')
             ->toContain('extends ModuleServiceProvider')
             ->toContain("protected string \$name = 'Blog'")
             ->toContain('EventServiceProvider::class')
             ->toContain('RouteServiceProvider::class')
+            ->toContain('@var class-string<Command>[]')
             ->toContain('protected array $commands = [];');
 
         $routeProvider = file_get_contents($modulePath.'/app/Providers/RouteServiceProvider.php');
@@ -78,6 +80,7 @@ describe('module:make command', function (): void {
 
         $routes = file_get_contents($modulePath.'/routes/V1.php');
         expect($routes)->toContain("'auth:sanctum'")
+            ->toContain('function (): void')
             ->toContain('apiResource')
             ->not->toContain("->prefix('v1')")
             ->not->toContain("->names('blog')");
@@ -88,6 +91,7 @@ describe('module:make command', function (): void {
         $controller = file_get_contents($modulePath.'/app/Http/Controllers/BlogController.php');
         expect($controller)->toContain('final readonly class BlogController extends Controller')
             ->toContain('use App\Http\Responses\SuccessResponse;')
+            ->toContain('@return SuccessResponse<array<int, mixed>>')
             ->toContain('return new SuccessResponse(data: []);')
             ->toContain('status: Response::HTTP_CREATED')
             ->toContain('public function index')
