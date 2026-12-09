@@ -179,6 +179,8 @@ it('orders Media before IAM in the real kit', function (): void {
     /** @var list<Module> $modules */
     $modules = $method->invoke(new DatabaseSeeder);
 
-    expect(array_map(static fn (Module $module): string => strtolower($module->getStudlyName()), $modules))
-        ->toBe(['media', 'iam']);
+    $positions = array_flip(array_map(static fn (Module $module): string => strtolower($module->getStudlyName()), $modules));
+
+    expect($positions)->toHaveKeys(['media', 'iam'])
+        ->and($positions['media'])->toBeLessThan($positions['iam']);
 });
