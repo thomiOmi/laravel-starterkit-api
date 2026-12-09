@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Providers\AppServiceProvider;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
-use Illuminate\View\FileViewFinder;
 
 describe('production security monitor', function (): void {
     it('does not stop the boot when a monitored value has the wrong type', function (): void {
@@ -25,6 +24,26 @@ describe('production security monitor', function (): void {
         expect($error)->toBeInstanceOf(MessageLogged::class)
             ->and($error?->message)->toBe('Production security monitor failed.')
             ->and($error?->context['exception'] ?? null)->toBe(InvalidArgumentException::class);
+    });
+
+    it('logs a warning for a failed check without stopping the boot', function (): void {
+        app()->detectEnvironment(fn (): string => 'production');
+        config()->set('app.debug', true);
+
+        $records = [];
+        Log::listen(function (MessageLogged $event) use (&$records): void {
+            $records[] = $event;
+        });
+
+        expect(fn () => new AppServiceProvider($this->app)->boot())
+            ->not->toThrow(Throwable::class);
+
+        $warning = array_find($records, fn (MessageLogged $event): bool => $event->level === 'warning');
+
+        expect($warning)->toBeInstanceOf(MessageLogged::class)
+            ->and($warning?->message)->toStartWith('Production security check failed:')
+            ->and($warning?->context)->toHaveKey('check')
+            ->and($warning?->context)->toHaveKey('detail');
     });
 
     it('keeps the existing pass and warning behavior when every value is valid', function (): void {
@@ -54,26 +73,5 @@ describe('production security monitor', function (): void {
         new AppServiceProvider($this->app)->boot();
 
         expect($records)->toBeEmpty();
-    });
-});
-
-describe('view paths', function (): void {
-    it('only keeps registered view paths that exist', function (): void {
-        $finder = view()->getFinder();
-
-        throw_unless($finder instanceof FileViewFinder, RuntimeException::class, 'Expected the file view finder.');
-
-        $paths = $finder->getPaths();
-
-        foreach ($finder->getHints() as $hints) {
-            foreach ($hints as $hint) {
-                if (is_string($hint)) {
-                    $paths[] = $hint;
-                }
-            }
-        }
-
-        expect($paths)->not->toBeEmpty()
-            ->and(array_values(array_filter($paths, fn (string $path): bool => ! is_dir($path))))->toBeEmpty();
     });
 });

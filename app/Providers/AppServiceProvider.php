@@ -28,7 +28,6 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Support\Uri;
 use Illuminate\Validation\Rules\Password;
-use Illuminate\View\FileViewFinder;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
 use Throwable;
@@ -60,8 +59,6 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDevCommands();
 
         $this->configureTrustedProxies();
-
-        $this->pruneMissingViewPaths();
 
         $this->configureDefaults();
 
@@ -122,41 +119,6 @@ class AppServiceProvider extends ServiceProvider
         $proxies = config()->array('app.trusted_proxies', []);
 
         TrustProxies::at(in_array('*', $proxies, true) ? '*' : $proxies);
-    }
-
-    /**
-     * Drop registered view paths whose directory does not exist.
-     *
-     * nwidart registers a view path for every active module even when the
-     * module has no resources/views directory, and `view:cache` aborts on the
-     * first missing directory. Removing missing paths keeps rendering
-     * unchanged while letting the standard optimize command succeed.
-     */
-    protected function pruneMissingViewPaths(): void
-    {
-        if (! $this->app->runningInConsole()) {
-            return;
-        }
-
-        $finder = view()->getFinder();
-
-        if (! $finder instanceof FileViewFinder) {
-            return;
-        }
-
-        $finder->setPaths(array_values(array_filter($finder->getPaths(), is_dir(...))));
-
-        foreach ($finder->getHints() as $namespace => $hints) {
-            $existingHints = [];
-
-            foreach ($hints as $hint) {
-                if (is_string($hint) && is_dir($hint)) {
-                    $existingHints[] = $hint;
-                }
-            }
-
-            $finder->replaceNamespace($namespace, $existingHints);
-        }
     }
 
     /**
