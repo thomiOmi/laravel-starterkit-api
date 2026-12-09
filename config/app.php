@@ -102,6 +102,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted Proxies
+    |--------------------------------------------------------------------------
+    |
+    | Reverse proxies whose X-Forwarded-* headers are trusted. Empty (the
+    | default) trusts no proxy, so the client IP and scheme come from the
+    | connection itself. A single "*" entry trusts every proxy and must only
+    | be used when the application is never reachable except through a proxy.
+    | Otherwise list proxy IP addresses or CIDR ranges, comma-separated.
+    | Applied by AppServiceProvider::configureTrustedProxies().
+    |
+    */
+
+    'trusted_proxies' => array_values(array_filter(
+        array_map(trim(...), explode(',', (string) env('TRUSTED_PROXIES', ''))),
+        fn (string $proxy): bool => $proxy !== ''
+    )),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |
