@@ -68,8 +68,6 @@ The status lives in `modules_statuses.json` (nwidart FileActivator). A module th
 
 Controller convention: the built-in modules use single-action invokable controllers (`.ai/rules/controllers.md`). The `module:make` scaffold currently generates a multi-method resource controller (`index`, `store`, `show`, `update`, `destroy`) as a starting point.
 
-Known limitation: the generated scaffold is not quality-gate clean. PHPStan reports missing `SuccessResponse` generic types on the generated controller, Rector and Pint propose changes to the generated files, and the generated test contains a redundant expectation. Run `composer lint`, annotate the response generics, and rerun `composer ci:check` after you start editing the module.
-
 ## 4. Declaring dependencies
 
 A module declares its dependencies in `module.json`:
