@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Providers\AppServiceProvider;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
+use Illuminate\View\FileViewFinder;
 
 describe('production security monitor', function (): void {
     it('does not stop the boot when a monitored value has the wrong type', function (): void {
@@ -60,10 +61,17 @@ describe('view paths', function (): void {
     it('only keeps registered view paths that exist', function (): void {
         $finder = view()->getFinder();
 
-        $paths = [
-            ...$finder->getPaths(),
-            ...array_merge(...array_values($finder->getHints())),
-        ];
+        throw_unless($finder instanceof FileViewFinder, RuntimeException::class, 'Expected the file view finder.');
+
+        $paths = $finder->getPaths();
+
+        foreach ($finder->getHints() as $hints) {
+            foreach ($hints as $hint) {
+                if (is_string($hint)) {
+                    $paths[] = $hint;
+                }
+            }
+        }
 
         expect($paths)->not->toBeEmpty()
             ->and(array_values(array_filter($paths, fn (string $path): bool => ! is_dir($path))))->toBeEmpty();
