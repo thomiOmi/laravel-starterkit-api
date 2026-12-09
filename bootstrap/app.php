@@ -66,6 +66,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return $hosts;
         });
+
+        // Trusted proxies are applied in AppServiceProvider::boot(): this
+        // callback runs before the configuration is loaded, so
+        // TrustProxies::at() cannot read config('app.trusted_proxies') here.
         // $middleware->throttleApi(); // We will define custom throttle in routes
     })
     ->withExceptions(function (Exceptions $exceptions): void {
