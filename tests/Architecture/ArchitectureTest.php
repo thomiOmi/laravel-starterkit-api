@@ -335,12 +335,6 @@ arch('app ServiceProvider suffix should only be used in App\Providers')
 
 /*
 |--------------------------------------------------------------------------
-| Module core structure
-|--------------------------------------------------------------------------
-*/
-
-/*
-|--------------------------------------------------------------------------
 | Module rules run per module
 |--------------------------------------------------------------------------
 |
@@ -762,12 +756,6 @@ arch('seeders should have run method')
 |--------------------------------------------------------------------------
 | Module isolation
 |--------------------------------------------------------------------------
-*/
-
-/*
-|--------------------------------------------------------------------------
-| Module isolation
-|--------------------------------------------------------------------------
 |
 | A module may only use another module's public seams (Contracts, Models,
 | Traits, Rules, see ADR-0045). The internal layers are read from the real
@@ -796,7 +784,7 @@ foreach ($architectureModules as $module) {
     ));
 
     arch("modules should be isolated [{$module}]")
-        ->expect("Modules\\{$module}\\*")
+        ->expect("Modules\\{$module}")
         ->not->toUse($otherModuleInternals);
 }
 
@@ -809,21 +797,13 @@ arch('app should not use module internals')
 | Module communication (public API seam)
 |--------------------------------------------------------------------------
 |
-| The rules below are manual it() tests, not arch() assertions, because a
-| single arch() assertion cannot express them:
+| The rules below are manual it() tests, not arch() assertions. The
+| per-module "modules should be isolated" rules above already cover
+| class-level imports of another module's internal layers; these scans are
+| kept because they also catch references in non-class files (Routes,
+| config-style arrays), validate the "requires" declarations in
+| module.json, and are easier to audit.
 |
-| - "Not used by OTHER modules" needs per-module self-exclusion. The arch()
-|   toOnlyBeUsedIn()/toBeUsedIn() wildcards match every module, including
-|   the owning one (the pattern regex is unanchored, `*` = one segment),
-|   and ignoring() filters both sides of the check, so a cross-module
-|   internal import would pass the "modules should be isolated" test
-|   above. This enforces the module communication rule: models + contracts
-|   are the public API seam of a module; Actions, Services, Payloads,
-|   Support, Builders, Enums are internal layers that must not be imported
-|   by another module. A per-module arch() loop could express this, but
-|   the file-level scan below is kept because it also catches references
-|   in non-class files (Routes, config-style arrays) and is easier to
-|   audit.
 | - File-level checks (seeder cross-calls, ListRequest extension) iterate
 |   directories because not every module has every folder, and the arch()
 |   pattern "*ListRequest" crashes the Symfony Finder on missing
