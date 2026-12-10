@@ -80,10 +80,10 @@ Start from `.env.example`, then set production values. `php artisan security:che
 | `APP_TIMEZONE` | optional | `UTC` | |
 | `APP_LOCALE`, `APP_FALLBACK_LOCALE` | optional | `en` | Must exist under `lang/`. |
 | `CORS_ALLOWED_ORIGINS` | yes for browser clients | your frontend origin(s) | Comma-separated. Defaults only cover localhost ports. |
-| `RATE_LIMIT_API`, `RATE_LIMIT_AUTH_PER_EMAIL`, `RATE_LIMIT_AUTH_PER_IP`, `RATE_LIMIT_AUTHENTICATED` | optional | defaults in `config/rate-limiting.php` | Cast to integers; use whole numbers only. |
+| `RATE_LIMIT_API`, `RATE_LIMIT_AUTH_PER_EMAIL`, `RATE_LIMIT_AUTH_PER_IP`, `RATE_LIMIT_AUTHENTICATED` | optional | defaults in `config/rate-limiting.php` | Positive integers only. Invalid values (text, empty, `0`, negative) fall back to the defaults and fail `security:check`. |
 | `ERROR_DOCS_URL` | optional | `https://api.example.com/problems` | Defaults to `APP_URL/problems`. |
 | `LOG_CHANNEL` | yes | `stack` | |
-| `LOG_STACK` | yes | `daily` | `single` never rotates. The security check only inspects `LOG_CHANNEL`, so a stack containing `single` passes while still not rotating. |
+| `LOG_STACK` | yes | `daily` | `single` never rotates; `security:check` fails when the stack contains `single`. |
 | `LOG_LEVEL` | yes | `info` or `warning` | `debug` is noisy in production. |
 | `CACHE_STORE` | yes | `database` or `redis` | `array` is rejected by the security check. See [Cache and rate limiting](#cache-and-rate-limiting). |
 | `QUEUE_CONNECTION` | yes | `database` or `redis` | `sync` is rejected by the security check; a worker is required. |
