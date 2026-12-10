@@ -5,28 +5,37 @@ declare(strict_types=1);
 namespace Modules\IAM\Actions;
 
 use App\Enums\UserStatusEnum;
+use Illuminate\Support\Facades\DB;
 use Modules\IAM\Models\User;
 use Modules\IAM\Payloads\V1\UserPayload;
 use Modules\IAM\Support\ActiveSuperAdminGuard;
+use Throwable;
 
 final readonly class UpdateUserAction
 {
+    /**
+     * @throws Throwable When the update transaction fails.
+     */
     public function handle(User $user, UserPayload $payload): User
     {
-        if ($payload->status instanceof UserStatusEnum && $payload->status !== UserStatusEnum::Active) {
-            ActiveSuperAdminGuard::assertRemaining([$user->id]);
-        }
-
         $emailChanged = $payload->email !== $user->email;
 
-        $user->fill($payload->toArray());
+        DB::transaction(function () use ($user, $payload, $emailChanged): void {
+            if ($payload->status instanceof UserStatusEnum && $payload->status !== UserStatusEnum::Active) {
+                ActiveSuperAdminGuard::assertRemaining([$user->id]);
+            }
 
-        if ($emailChanged) {
-            $user->email_verified_at = null;
-        }
+            $user->fill($payload->toArray());
 
-        $user->save();
+            if ($emailChanged) {
+                $user->email_verified_at = null;
+            }
 
+            $user->save();
+        });
+
+        // Sent after the transaction commits so a rolled-back update never
+        // sends a verification mail.
         if ($emailChanged) {
             $user->sendEmailVerificationNotification();
         }

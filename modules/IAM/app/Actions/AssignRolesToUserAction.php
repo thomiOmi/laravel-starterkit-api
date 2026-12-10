@@ -19,11 +19,13 @@ final readonly class AssignRolesToUserAction
      */
     public function handle(User $user, array $roles): User
     {
-        if (! in_array(RoleEnum::SuperAdmin->value, $roles, true)) {
-            ActiveSuperAdminGuard::assertRemaining([$user->id]);
-        }
+        DB::transaction(function () use ($user, $roles): void {
+            if (! in_array(RoleEnum::SuperAdmin->value, $roles, true)) {
+                ActiveSuperAdminGuard::assertRemaining([$user->id]);
+            }
 
-        DB::transaction(fn (): User => $user->syncRoles($roles));
+            $user->syncRoles($roles);
+        });
 
         return $user;
     }
