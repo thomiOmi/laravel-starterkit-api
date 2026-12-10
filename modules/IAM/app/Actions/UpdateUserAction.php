@@ -21,7 +21,10 @@ final readonly class UpdateUserAction
         $emailChanged = $payload->email !== $user->email;
 
         DB::transaction(function () use ($user, $payload, $emailChanged): void {
-            if ($payload->status instanceof UserStatusEnum && $payload->status !== UserStatusEnum::Active) {
+            $statusRemovesAccess = $payload->status instanceof UserStatusEnum
+                && $payload->status !== UserStatusEnum::Active;
+
+            if ($emailChanged || $statusRemovesAccess) {
                 ActiveSuperAdminGuard::assertRemaining([$user->id]);
             }
 

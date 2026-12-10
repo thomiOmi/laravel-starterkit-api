@@ -68,6 +68,7 @@ final readonly class ActiveSuperAdminGuard
     {
         return User::query()
             ->where('status', UserStatusEnum::Active)
+            ->whereNotNull('email_verified_at')
             ->whereHas('roles', function (Builder $query): void {
                 /** @var Builder<Role> $query */
                 $query->where('name', RoleEnum::SuperAdmin->value);

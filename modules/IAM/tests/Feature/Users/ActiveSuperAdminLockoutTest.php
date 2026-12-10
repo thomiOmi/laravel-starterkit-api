@@ -206,3 +206,59 @@ it('keeps non-super-admin behavior unchanged', function (): void {
         'status' => UserStatusEnum::Banned->value,
     ]), 422, 'validation');
 });
+
+describe('verified super-admin set', function (): void {
+    it('rejects changing the email of the only verified super-admin', function (): void {
+        $actor = loginAsSuperAdmin();
+
+        assertProblemResponse($this->putJson("/api/v1/users/{$actor->id}", [
+            'name' => $actor->name,
+            'email' => 'new-root@example.com',
+        ]), 409, 'conflict');
+
+        $fresh = User::query()->whereKey($actor->id)->firstOrFail();
+        expect($fresh->email)->toBe($actor->email)
+            ->and($fresh->email_verified_at)->not->toBeNull();
+    });
+
+    it('allows changing the email when another verified super-admin remains', function (): void {
+        Notification::fake();
+        $actor = loginAsSuperAdmin();
+        UserFactory::new()->superAdmin()->createOne();
+
+        assertSuccessResponse($this->putJson("/api/v1/users/{$actor->id}", [
+            'name' => $actor->name,
+            'email' => 'new-root@example.com',
+        ]), 200);
+
+        expect(User::query()->whereKey($actor->id)->firstOrFail()->email_verified_at)->toBeNull();
+    });
+
+    it('rejects demoting the only verified super-admin when another is unverified', function (): void {
+        $actor = loginAsSuperAdmin();
+        UserFactory::new()->unverified()->superAdmin()->createOne();
+
+        assertProblemResponse($this->putJson("/api/v1/users/{$actor->id}/roles", [
+            'roles' => [RoleEnum::User->value],
+        ]), 409, 'conflict');
+    });
+
+    it('rejects deleting the only verified super-admin account when another is unverified', function (): void {
+        $user = UserFactory::new()->superAdmin()->createOne(['password' => bcrypt('audit-password')]);
+        UserFactory::new()->unverified()->superAdmin()->createOne();
+        loginAsSuperAdmin($user);
+
+        assertProblemResponse($this->deleteJson('/api/v1/auth/account', [
+            'password' => 'audit-password',
+        ]), 409, 'conflict');
+    });
+
+    it('does not affect a non-super-admin email change', function (): void {
+        $user = loginAsUser();
+
+        assertSuccessResponse($this->putJson("/api/v1/users/{$user->id}", [
+            'name' => $user->name,
+            'email' => 'plain-new@example.com',
+        ]), 200);
+    });
+});
