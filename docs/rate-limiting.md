@@ -23,6 +23,12 @@ RATE_LIMIT_AUTHENTICATED=120
 
 All rate limits use a 1-minute decay window.
 
+## Invalid values
+
+Values are validated when a limiter runs (`App\Support\RateLimit`). Anything that is not a positive integer - non-numeric text, an empty value, `0` or a negative number - is ignored and the limiter uses the default from `config/rate-limiting.php`.
+
+`0` does not disable throttling: with a zero limit the first request in a window passes and every following request gets `429` until the window resets. The same happens with a negative limit. In production, `php artisan security:check` reports each invalid value as a failure, and the boot-time monitor logs a warning.
+
 ## Response Format
 
 When rate limited, returns a `ProblemResponse` (RFC 9457) with status 429:

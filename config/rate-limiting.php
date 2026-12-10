@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Support\RateLimit;
+
 return [
 
     /*
@@ -12,10 +14,14 @@ return [
     | Default rate limit for all API routes. This applies to general API
     | endpoints that do not have their own specific rate limiters.
     |
+    | Values stay raw: App\Support\RateLimit validates them when a limiter
+    | runs and falls back to the default below when the value is not a
+    | positive integer. security:check reports invalid values.
+    |
     */
 
     'api' => [
-        'limit' => (int) env('RATE_LIMIT_API', 60),
+        'limit' => env('RATE_LIMIT_API', RateLimit::API),
     ],
 
     /*
@@ -30,8 +36,8 @@ return [
     */
 
     'auth' => [
-        'limit_per_email' => (int) env('RATE_LIMIT_AUTH_PER_EMAIL', 5),
-        'limit_per_ip' => (int) env('RATE_LIMIT_AUTH_PER_IP', 10),
+        'limit_per_email' => env('RATE_LIMIT_AUTH_PER_EMAIL', RateLimit::AUTH_PER_EMAIL),
+        'limit_per_ip' => env('RATE_LIMIT_AUTH_PER_IP', RateLimit::AUTH_PER_IP),
     ],
 
     /*
@@ -46,6 +52,6 @@ return [
     */
 
     'authenticated' => [
-        'limit' => (int) env('RATE_LIMIT_AUTHENTICATED', 120),
+        'limit' => env('RATE_LIMIT_AUTHENTICATED', RateLimit::AUTHENTICATED),
     ],
 ];

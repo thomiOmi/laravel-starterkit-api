@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support\Production;
 
+use App\Support\RateLimit;
+
 /**
  * Validate environment configuration for production safety.
  *
@@ -31,6 +33,7 @@ final readonly class ProductionSecurityCheck
             $this->checkSessionSameSite(),
             $this->checkMailMailer(),
             $this->checkLogChannel(),
+            ...$this->checkRateLimits(),
             $this->checkMailFromAddress(),
         ];
     }
@@ -263,13 +266,58 @@ final readonly class ProductionSecurityCheck
     {
         $channel = config()->string('logging.default', 'stack');
 
+        $stack = $channel === 'stack'
+            ? config()->array('logging.channels.stack.channels', [])
+            : [];
+
+        $singleInStack = in_array('single', $stack, true);
+
         return [
             'check' => 'LOG_CHANNEL',
-            'status' => $channel !== 'single' ? 'pass' : 'fail',
-            'detail' => $channel !== 'single'
-                ? "LOG_CHANNEL is '$channel'"
-                : "LOG_CHANNEL is 'single', use 'daily' or 'stack' in production to prevent unbounded log files",
+            'status' => $channel !== 'single' && ! $singleInStack ? 'pass' : 'fail',
+            'detail' => match (true) {
+                $channel === 'single' => "LOG_CHANNEL is 'single', use 'daily' or 'stack' in production to prevent unbounded log files",
+                $singleInStack => "LOG_CHANNEL stack contains 'single', use 'daily' in production to prevent unbounded log files",
+                default => "LOG_CHANNEL is '$channel'",
+            },
         ];
+    }
+
+    /**
+     * Validate the RATE_LIMIT_* values.
+     *
+     * The limiters fall back to the defaults for invalid values, so a
+     * mistyped limit must fail here instead of silently changing the limit.
+     *
+     * @return array<int, array{check: string, status: string, detail: string}>
+     */
+    private function checkRateLimits(): array
+    {
+        $configured = [
+            'RATE_LIMIT_API' => config('rate-limiting.api.limit'),
+            'RATE_LIMIT_AUTH_PER_EMAIL' => config('rate-limiting.auth.limit_per_email'),
+            'RATE_LIMIT_AUTH_PER_IP' => config('rate-limiting.auth.limit_per_ip'),
+            'RATE_LIMIT_AUTHENTICATED' => config('rate-limiting.authenticated.limit'),
+        ];
+
+        $results = [];
+
+        foreach ($configured as $variable => $value) {
+            $limit = RateLimit::parse($value);
+
+            $shown = json_encode($value);
+            $shown = $shown === false ? gettype($value) : $shown;
+
+            $results[] = [
+                'check' => $variable,
+                'status' => $limit === null ? 'fail' : 'pass',
+                'detail' => $limit === null
+                    ? sprintf('%s must be a positive integer, got %s', $variable, $shown)
+                    : sprintf('%s is %d', $variable, $limit),
+            ];
+        }
+
+        return $results;
     }
 
     /**

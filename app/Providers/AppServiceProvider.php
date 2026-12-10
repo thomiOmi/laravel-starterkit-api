@@ -8,6 +8,7 @@ use App\Contracts\Identity;
 use App\Enums\RoleEnum;
 use App\Models\Sanctum\PersonalAccessToken;
 use App\Support\Production\ProductionSecurityCheck;
+use App\Support\RateLimit;
 use Carbon\CarbonImmutable;
 use Composer\InstalledVersions;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -149,19 +150,23 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * Define API rate limiters for the api, auth, and authenticated routes.
+     *
+     * Configured limits are validated here: an invalid value falls back to
+     * the default instead of turning into a zero limit, which would reject
+     * every request after the first one in each window.
      */
     protected function configureRateLimiting(): void
     {
         RateLimiter::for('api', function (Request $request) {
-            $limit = config()->integer('rate-limiting.api.limit');
+            $limit = RateLimit::resolve(config('rate-limiting.api.limit'), RateLimit::API);
 
             return Limit::perMinute($limit)
                 ->by($request->user()?->id ?: $request->ip());
         });
 
         RateLimiter::for('auth', function (Request $request): array {
-            $perEmail = config()->integer('rate-limiting.auth.limit_per_email');
-            $perIp = config()->integer('rate-limiting.auth.limit_per_ip');
+            $perEmail = RateLimit::resolve(config('rate-limiting.auth.limit_per_email'), RateLimit::AUTH_PER_EMAIL);
+            $perIp = RateLimit::resolve(config('rate-limiting.auth.limit_per_ip'), RateLimit::AUTH_PER_IP);
 
             // Guard against array input: the key must be a string. Normalize it
             // the same way LoginRequest does, so case and whitespace variants
@@ -180,7 +185,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('authenticated', function (Request $request) {
-            $limit = config()->integer('rate-limiting.authenticated.limit');
+            $limit = RateLimit::resolve(config('rate-limiting.authenticated.limit'), RateLimit::AUTHENTICATED);
 
             return Limit::perMinute($limit)
                 ->by($request->user()?->id ?: $request->ip());

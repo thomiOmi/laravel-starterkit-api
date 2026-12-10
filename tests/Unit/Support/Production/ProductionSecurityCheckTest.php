@@ -30,7 +30,7 @@ describe('production config', function (): void {
         $failed = array_filter($result, fn (array $r): bool => $r['status'] === 'fail');
 
         expect($failed)->toBeEmpty()
-            ->and($result)->toHaveCount(14);
+            ->and($result)->toHaveCount(18);
     });
 });
 
@@ -62,6 +62,55 @@ describe('trusted hosts', function (): void {
 
         expect($check['status'])->toBe('fail')
             ->and($check['detail'])->toContain('TRUSTED_HOSTS is empty');
+    });
+});
+
+describe('rate limits', function (): void {
+    it('fails for an invalid rate limit', function (string $key, mixed $value, string $check): void {
+        config()->set($key, $value);
+
+        $result = findCheck((new ProductionSecurityCheck)(), $check);
+
+        expect($result['status'])->toBe('fail')
+            ->and($result['detail'])->toContain($check)
+            ->and($result['detail'])->toContain('positive integer');
+    })->with([
+        'non-numeric' => ['rate-limiting.api.limit', 'sixty', 'RATE_LIMIT_API'],
+        'empty string' => ['rate-limiting.auth.limit_per_email', '', 'RATE_LIMIT_AUTH_PER_EMAIL'],
+        'zero' => ['rate-limiting.auth.limit_per_ip', 0, 'RATE_LIMIT_AUTH_PER_IP'],
+        'negative' => ['rate-limiting.authenticated.limit', -1, 'RATE_LIMIT_AUTHENTICATED'],
+    ]);
+
+    it('passes for valid rate limits', function (): void {
+        $checks = array_values(array_filter(
+            (new ProductionSecurityCheck)(),
+            fn (array $result): bool => str_starts_with($result['check'], 'RATE_LIMIT_'),
+        ));
+
+        expect($checks)->toHaveCount(4);
+
+        foreach ($checks as $check) {
+            expect($check['status'])->toBe('pass');
+        }
+    });
+});
+
+describe('log stack', function (): void {
+    it('fails when the stack contains the single channel', function (): void {
+        config()->set('logging.default', 'stack');
+        config()->set('logging.channels.stack.channels', ['daily', 'single']);
+
+        $check = findCheck((new ProductionSecurityCheck)(), 'LOG_CHANNEL');
+
+        expect($check['status'])->toBe('fail')
+            ->and($check['detail'])->toContain("contains 'single'");
+    });
+
+    it('passes when the stack has no single channel', function (): void {
+        config()->set('logging.default', 'stack');
+        config()->set('logging.channels.stack.channels', ['daily']);
+
+        expect(findCheck((new ProductionSecurityCheck)(), 'LOG_CHANNEL')['status'])->toBe('pass');
     });
 });
 
