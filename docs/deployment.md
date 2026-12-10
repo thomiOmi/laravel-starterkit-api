@@ -61,7 +61,7 @@ php artisan migrate --force
 
 `php artisan migrate --seed` (or `db:seed`) runs `DatabaseSeeder`, which calls every enabled module seeder. `IAMSeeder` creates demo roles, permissions and users, including `superadmin@example.com`, `admin@example.com`, `user@example.com` and an unverified user. Their password is `DEFAULT_USER_PASSWORD` when that variable is set (`.env.example` ships a known development value) and a random password otherwise.
 
-If you seed anyway, set a strong `DEFAULT_USER_PASSWORD` first. The demo accounts cannot be removed through the API while the demo super-admin is the only active super-admin: `ActiveSuperAdminGuard` rejects deleting, blocking or demoting the last active super-admin with a 409 response. The kit does not yet provide a supported procedure for creating the first super-admin in production; the IAM module README describes the roles and permissions involved.
+If you seed anyway, set a strong `DEFAULT_USER_PASSWORD` first. The demo super-admin cannot be removed through the API while it is the only active super-admin: `ActiveSuperAdminGuard` rejects deleting, blocking or demoting the last active super-admin with a 409 response. The kit does not yet provide a supported procedure for creating the first super-admin in production; the IAM module README describes the roles and permissions involved.
 
 ## Production environment
 
@@ -211,7 +211,7 @@ php artisan event:clear
 
 `php artisan optimize:clear` runs `cache:clear` first and stops with an error when the cache store is unavailable, leaving the route and event caches in place. Clear the pieces explicitly.
 
-After caching configuration, `.env` is no longer loaded: `env()` outside `config/*` returns null, so read values with `config()` in application code.
+After caching configuration, `.env` is no longer loaded: `env()` outside `config/*` only sees variables exported by the process environment, so read values with `config()` in application code.
 
 Restart long-running workers after every deploy so they load the new code:
 
@@ -245,8 +245,8 @@ Add one cron entry for the application user:
 
 Defined in `routes/console.php` (the file holds their frequencies):
 
-- `sanctum:prune-expired --hours=24`
-- `queue:prune-failed --hours=168`
+- `sanctum:prune-expired`
+- `queue:prune-failed`
 - `auth:clear-resets`
 - `media:cleanup` (without overlapping; it reports orphan files and only deletes with `--force`)
 
@@ -338,7 +338,7 @@ At boot in production the application also runs the same checks but only writes 
 ## Database notes
 
 - SQLite is the development and test database (`DB_CONNECTION=sqlite`); do not use it in production.
-- The kit's automated tests run on SQLite. MariaDB is supported and manually verified by the maintainers. MySQL 8 and PostgreSQL are not verified by the kit's maintainers.
+- The kit's automated tests run on SQLite, and there is no automated MariaDB coverage. The maintainers have verified MariaDB manually. MySQL 8 and PostgreSQL are not verified by the kit's maintainers.
 - `users.status` is a native `enum` on MySQL/MariaDB. Adding a case to `UserStatusEnum` needs a new migration on those drivers.
 - JSON columns are native JSON on MySQL and `longtext` with a `json_valid` check on MariaDB; Eloquent's `json`/`array` casts work with both.
 - The Spatie permission pivot tables use composite primary keys on ULID columns, which need InnoDB with the 3072-byte index limit (DYNAMIC row format, the default on modern MySQL and MariaDB).
