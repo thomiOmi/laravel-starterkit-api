@@ -161,4 +161,4 @@ Warning: `.gitignore` only affects version control. A private module that is pre
 - [IAM module README](../modules/IAM/README.md) and [Media module README](../modules/Media/README.md) - the two core modules.
 - [ADR index](adr/README.md) - why the conventions exist.
 
-A deployment and operations guide is planned for a later phase ([issue #225](https://github.com/thomiOmi/laravel-starterkit-api/issues/225)); this page stops at local setup and module work.
+For a production deployment on a single server, see [deployment.md](deployment.md); this page stops at local setup and module work.
