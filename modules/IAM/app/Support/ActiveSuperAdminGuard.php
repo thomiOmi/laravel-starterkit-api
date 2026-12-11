@@ -22,9 +22,11 @@ final readonly class ActiveSuperAdminGuard
      * Assert that removing the given users from the active, verified
      * super-admin set still leaves at least one of them.
      *
-     * Must run inside a database transaction: the super-admin role row is
-     * locked so concurrent removals are serialized, and that lock is only
-     * held until the surrounding transaction ends.
+     * Must run inside a database transaction and must be its first read: the
+     * super-admin role row is locked so concurrent removals are serialized,
+     * but an earlier consistent read in the same transaction pins the
+     * REPEATABLE READ snapshot and the lock no longer protects the decision.
+     * The lock is held until the surrounding transaction ends.
      *
      * @param  array<int, string|int>  $userIds
      *

@@ -34,20 +34,24 @@ final readonly class UpdateProfileAction
                 $user->email_verified_at = null;
             }
 
-            if ($payload->avatarFile instanceof UploadedFile) {
-                // Profile avatars deliberately bypass the media.create permission:
-                // owner-only, locked to the avatars collection, guarded by the
-                // collection mime rules in UploadMediaAction. Single-file
-                // replacement removes the previous avatar file.
-                $media = $user->addMedia($payload->avatarFile)->toMediaCollection('avatars');
-
-                $user->avatar = $media->url() ?? throw new InvalidArgumentException(__('validation.avatar_unavailable'));
-            }
-
             $user->save();
 
             return $emailChanged;
         });
+
+        // File IO stays outside the transaction: the guard's role lock must
+        // not be held while storing the avatar or running image conversions.
+        if ($payload->avatarFile instanceof UploadedFile) {
+            // Profile avatars deliberately bypass the media.create permission:
+            // owner-only, locked to the avatars collection, guarded by the
+            // collection mime rules in UploadMediaAction. Single-file
+            // replacement removes the previous avatar file.
+            $media = $user->addMedia($payload->avatarFile)->toMediaCollection('avatars');
+
+            $user->avatar = $media->url() ?? throw new InvalidArgumentException(__('validation.avatar_unavailable'));
+
+            $user->save();
+        }
 
         // Sent after the transaction commits so a rolled-back update never
         // sends a verification mail.
