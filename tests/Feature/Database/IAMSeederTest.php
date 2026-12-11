@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\RoleEnum;
+use App\Enums\UserStatusEnum;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+use Modules\IAM\Database\Factories\UserFactory;
+use Modules\IAM\Database\Seeders\IAMSeeder;
+use Modules\IAM\Models\Role;
+use Modules\IAM\Models\User;
+
+final class InteractiveIamSeeder extends IAMSeeder
+{
+    protected function hasTerminal(): bool
+    {
+        return true;
+    }
+}
+
+it('creates the demo accounts with the factory default password without a terminal', function (): void {
+    artisanCommand($this, 'db:seed')->assertSuccessful();
+
+    $superAdmin = User::query()->where('email', 'superadmin@example.com')->firstOrFail();
+
+    expect(Hash::check(UserFactory::DEFAULT_PASSWORD, $superAdmin->password ?? ''))->toBeTrue()
+        ->and($superAdmin->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
+
+    $this->postJson('/api/v1/auth/login', [
+        'email' => 'superadmin@example.com',
+        'password' => UserFactory::DEFAULT_PASSWORD,
+    ])->assertOk();
+});
+
+it('creates no users in production without a terminal', function (): void {
+    app()->detectEnvironment(fn (): string => 'production');
+
+    artisanCommand($this, 'db:seed', ['--force' => true])
+        ->expectsOutputToContain('No users were created')
+        ->assertSuccessful();
+
+    expect(User::query()->count())->toBe(0)
+        ->and(Role::query()->where('name', RoleEnum::SuperAdmin->value)->exists())->toBeTrue();
+});
+
+it('runs twice without error outside production', function (): void {
+    artisanCommand($this, 'db:seed')->assertSuccessful();
+
+    $count = User::query()->count();
+
+    artisanCommand($this, 'db:seed')->assertSuccessful();
+
+    expect(User::query()->count())->toBe($count);
+});
+
+it('creates the demo accounts with the typed password when interactive', function (): void {
+    $this->app->bind(DatabaseSeeder::class, InteractiveIamSeeder::class);
+
+    artisanCommand($this, 'db:seed')
+        ->expectsQuestion('Password for the demo accounts', 'typed-password')
+        ->assertSuccessful();
+
+    $superAdmin = User::query()->where('email', 'superadmin@example.com')->firstOrFail();
+
+    expect(Hash::check('typed-password', $superAdmin->password ?? ''))->toBeTrue();
+});
+
+describe('interactive production seeding', function (): void {
+    beforeEach(function (): void {
+        app()->detectEnvironment(fn (): string => 'production');
+        $this->app->bind(DatabaseSeeder::class, InteractiveIamSeeder::class);
+    });
+
+    it('creates the first super-admin from prompt answers', function (): void {
+        artisanCommand($this, 'db:seed', ['--force' => true])
+            ->expectsConfirmation('Create the first super-admin now?', 'yes')
+            ->expectsQuestion('Name', 'Root User')
+            ->expectsQuestion('Email', 'root@example.com')
+            ->expectsQuestion('Password', 'Secret-pass1!')
+            ->expectsQuestion('Confirm password', 'Secret-pass1!')
+            ->assertSuccessful();
+
+        $user = User::query()->where('email', 'root@example.com')->firstOrFail();
+
+        expect($user->status)->toBe(UserStatusEnum::Active)
+            ->and($user->email_verified_at)->not->toBeNull()
+            ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
+    });
+
+    it('rejects a duplicate email', function (): void {
+        UserFactory::new()->createOne(['email' => 'taken@example.com']);
+
+        expect(function (): void {
+            artisanCommand($this, 'db:seed', ['--force' => true])
+                ->expectsConfirmation('Create the first super-admin now?', 'yes')
+                ->expectsQuestion('Name', 'Root User')
+                ->expectsQuestion('Email', 'taken@example.com')
+                ->expectsQuestion('Password', 'Secret-pass1!')
+                ->expectsQuestion('Confirm password', 'Secret-pass1!')
+                ->run();
+        })->toThrow(ValidationException::class);
+    });
+
+    it('rejects the email of a soft-deleted user', function (): void {
+        UserFactory::new()->createOne(['email' => 'gone@example.com'])->delete();
+
+        expect(function (): void {
+            artisanCommand($this, 'db:seed', ['--force' => true])
+                ->expectsConfirmation('Create the first super-admin now?', 'yes')
+                ->expectsQuestion('Name', 'Root User')
+                ->expectsQuestion('Email', 'gone@example.com')
+                ->expectsQuestion('Password', 'Secret-pass1!')
+                ->expectsQuestion('Confirm password', 'Secret-pass1!')
+                ->run();
+        })->toThrow(ValidationException::class);
+    });
+
+    it('rejects a password mismatch', function (): void {
+        expect(function (): void {
+            artisanCommand($this, 'db:seed', ['--force' => true])
+                ->expectsConfirmation('Create the first super-admin now?', 'yes')
+                ->expectsQuestion('Name', 'Root User')
+                ->expectsQuestion('Email', 'root@example.com')
+                ->expectsQuestion('Password', 'Secret-pass1!')
+                ->expectsQuestion('Confirm password', 'different-pass1!')
+                ->run();
+        })->toThrow(ValidationException::class);
+    });
+});
