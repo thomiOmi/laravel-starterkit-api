@@ -38,7 +38,7 @@ php artisan serve
 Demo data comes from `Modules\IAM\Database\Seeders\IAMSeeder`:
 
 - `superadmin@example.com`, `admin@example.com`, `user@example.com`, and `unverified@example.com`, plus additional random users.
-- The password is `DEFAULT_USER_PASSWORD` (`auth.default_password`). `.env.example` ships a development default; when the value is empty the seeder uses a random password. Override it in production.
+- When seeding from a terminal, you choose the password for the demo accounts; without a terminal they use the factory default. In production the seeder asks for a super-admin instead and creates no demo accounts.
 
 Useful first checks:
 

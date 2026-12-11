@@ -57,11 +57,21 @@ php artisan migrate --force
 - `php artisan storage:link` creates `public/storage` pointing at `storage/app/public` (configured in `config/filesystems.php`). The Media module stores public files on the `public` disk, so without the link their URLs do not resolve.
 - On Linux, the php-fpm user and the queue worker user must be able to write to `storage/` and `bootstrap/cache/`. Directory permissions are not verified by the kit's maintainers; this is the standard Laravel requirement.
 
-### Do not seed production
+### Seeding and the first super-admin
 
-`php artisan migrate --seed` (or `db:seed`) runs `DatabaseSeeder`, which calls every enabled module seeder. `IAMSeeder` creates demo roles, permissions and users, including `superadmin@example.com`, `admin@example.com`, `user@example.com` and an unverified user. Their password is `DEFAULT_USER_PASSWORD` when that variable is set (`.env.example` ships a known development value) and a random password otherwise.
+`php artisan migrate --seed --force` (or `db:seed`) runs `DatabaseSeeder`, which calls every enabled module seeder. `IAMSeeder` always creates the roles and permissions. User creation depends on the environment and on whether a terminal is available:
 
-If you seed anyway, set a strong `DEFAULT_USER_PASSWORD` first. The demo super-admin cannot be removed through the API while it is the only active, verified super-admin: `ActiveSuperAdminGuard` rejects deleting, blocking, demoting or changing the email of the last active, verified super-admin with a 409 response. The kit does not yet provide a supported procedure for creating the first super-admin in production; the IAM module README describes the roles and permissions involved.
+- With a terminal in production, it asks whether to create the first super-admin (default yes), then for name, email, password and password confirmation. No demo accounts are created.
+- With a terminal outside production, it asks for one password and creates the demo accounts (`superadmin@example.com`, `admin@example.com`, `user@example.com`, an unverified user and random users) with that password.
+- Without a terminal (CI, tests, `--no-interaction`), production creates no users; anywhere else the demo accounts use the factory default password.
+
+To create the first super-admin in production, run the IAM seeder from an interactive terminal:
+
+```bash
+php artisan db:seed --class="Modules\IAM\Database\Seeders\IAMSeeder" --force
+```
+
+Running it again with another email creates an additional super-admin. The demo super-admin cannot be removed through the API while it is the only active, verified super-admin: `ActiveSuperAdminGuard` rejects deleting, blocking, demoting or changing the email of the last one with a 409 response.
 
 ## Production environment
 
@@ -100,7 +110,6 @@ Start from `.env.example`, then set production values. `php artisan security:che
 | `MEDIA_CONVERSIONS_DISK` | optional | unset (same disk as the original) or an S3-like disk | |
 | `MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME` | optional | a number of minutes | Default in `modules/Media/config/config.php`. |
 | `IMAGE_DRIVER` | optional | `gd` (default) or `imagick` | Read by `config/images.php`; not listed in `.env.example`. |
-| `DEFAULT_USER_PASSWORD` | no in production | do not set | Only used by seeders and factories. |
 
 ### APP_TRUSTED_HOSTS format
 
