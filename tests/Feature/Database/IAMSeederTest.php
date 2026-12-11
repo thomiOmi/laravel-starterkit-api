@@ -7,6 +7,7 @@ use App\Enums\UserStatusEnum;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Laravel\Prompts\Prompt;
 use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Database\Seeders\IAMSeeder;
 use Modules\IAM\Models\Role;
@@ -17,6 +18,15 @@ final class InteractiveIamSeeder extends IAMSeeder
     protected function hasTerminal(): bool
     {
         return true;
+    }
+
+    public function run(): void
+    {
+        // Force the console prompt fallbacks so the tests drive the prompts
+        // through expectsQuestion regardless of the platform or terminal.
+        Prompt::fallbackWhen(true);
+
+        parent::run();
     }
 }
 
