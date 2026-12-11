@@ -28,9 +28,9 @@ final readonly class DeleteAccountAction
             ]);
         }
 
-        ActiveSuperAdminGuard::assertRemaining([$user->id]);
-
         DB::transaction(function () use ($user): void {
+            ActiveSuperAdminGuard::assertRemaining([$user->id]);
+
             $user->tokens()->delete();
 
             $user->delete();

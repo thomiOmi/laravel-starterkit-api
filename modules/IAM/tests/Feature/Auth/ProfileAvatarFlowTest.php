@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use App\Enums\RoleEnum;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Http\Controllers\V1\UpdateProfileController;
+use Modules\IAM\Models\Role;
 use Modules\Media\Models\Media;
 
 covers(UpdateProfileController::class);
@@ -126,5 +130,53 @@ describe('avatar end-to-end flow', function (): void {
 
         assertProblemResponse($response, 422, 'validation');
         $response->assertJsonValidationErrors(['avatar']);
+    });
+});
+
+describe('email change together with an avatar upload', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        foreach (RoleEnum::cases() as $role) {
+            Role::query()->firstOrCreate(['name' => $role->value, 'guard_name' => 'sanctum']);
+        }
+    });
+
+    it('stores the avatar when another verified super-admin remains', function (): void {
+        Notification::fake();
+        $actor = loginAsSuperAdmin();
+        UserFactory::new()->superAdmin()->createOne();
+
+        $response = $this->put('/api/v1/auth/me', [
+            'email' => 'new-profile@example.com',
+            'avatar' => UploadedFile::fake()->image('me.png', 32, 32),
+        ]);
+
+        assertSuccessResponse($response, 200);
+
+        $fresh = $actor->fresh();
+
+        expect($fresh?->email)->toBe('new-profile@example.com')
+            ->and($fresh?->email_verified_at)->toBeNull()
+            ->and($fresh?->avatar)->not->toBeNull()
+            ->and(Media::query()->where('model_id', $actor->id)->where('collection_name', 'avatars')->count())->toBe(1);
+    });
+
+    it('does not store the avatar when the guard rejects the email change', function (): void {
+        $actor = loginAsSuperAdmin();
+
+        $response = $this->put('/api/v1/auth/me', [
+            'email' => 'new-profile@example.com',
+            'avatar' => UploadedFile::fake()->image('me.png', 32, 32),
+        ]);
+
+        assertProblemResponse($response, 409, 'conflict');
+
+        expect($actor->fresh()?->email)->toBe($actor->email)
+            ->and($actor->fresh()?->avatar)->toBeNull()
+            ->and(Media::query()->where('model_id', $actor->id)->count())->toBe(0);
+
+        Storage::disk('public')->assertDirectoryEmpty('avatars');
     });
 });

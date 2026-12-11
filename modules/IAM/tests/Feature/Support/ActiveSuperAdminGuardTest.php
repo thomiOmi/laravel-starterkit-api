@@ -36,7 +36,22 @@ it('rejects removing the only active super-admin', function (): void {
     $superAdmin = UserFactory::new()->superAdmin()->createOne();
 
     expect(fn () => ActiveSuperAdminGuard::assertRemaining([$superAdmin->id]))
-        ->toThrow(ConflictHttpException::class, 'At least one active super-admin must remain.');
+        ->toThrow(ConflictHttpException::class, 'At least one active, verified super-admin must remain.');
+});
+
+it('does not count an unverified super-admin', function (): void {
+    $verified = UserFactory::new()->superAdmin()->createOne();
+    UserFactory::new()->unverified()->superAdmin()->createOne();
+
+    expect(fn () => ActiveSuperAdminGuard::assertRemaining([$verified->id]))
+        ->toThrow(ConflictHttpException::class, 'At least one active, verified super-admin must remain.');
+});
+
+it('ignores an unverified target', function (): void {
+    $unverified = UserFactory::new()->unverified()->superAdmin()->createOne();
+
+    expect(fn () => ActiveSuperAdminGuard::assertRemaining([$unverified->id]))
+        ->not->toThrow(ConflictHttpException::class);
 });
 
 it('allows removing one of two active super-admins', function (): void {

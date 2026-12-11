@@ -61,7 +61,7 @@ php artisan migrate --force
 
 `php artisan migrate --seed` (or `db:seed`) runs `DatabaseSeeder`, which calls every enabled module seeder. `IAMSeeder` creates demo roles, permissions and users, including `superadmin@example.com`, `admin@example.com`, `user@example.com` and an unverified user. Their password is `DEFAULT_USER_PASSWORD` when that variable is set (`.env.example` ships a known development value) and a random password otherwise.
 
-If you seed anyway, set a strong `DEFAULT_USER_PASSWORD` first. The demo super-admin cannot be removed through the API while it is the only active super-admin: `ActiveSuperAdminGuard` rejects deleting, blocking or demoting the last active super-admin with a 409 response. The kit does not yet provide a supported procedure for creating the first super-admin in production; the IAM module README describes the roles and permissions involved.
+If you seed anyway, set a strong `DEFAULT_USER_PASSWORD` first. The demo super-admin cannot be removed through the API while it is the only active, verified super-admin: `ActiveSuperAdminGuard` rejects deleting, blocking, demoting or changing the email of the last active, verified super-admin with a 409 response. The kit does not yet provide a supported procedure for creating the first super-admin in production; the IAM module README describes the roles and permissions involved.
 
 ## Production environment
 

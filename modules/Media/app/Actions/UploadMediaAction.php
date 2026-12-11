@@ -140,7 +140,7 @@ final readonly class UploadMediaAction
 
             if ($queueName !== null) {
                 $media->markPending();
-                dispatch(new ProcessMediaJob($media->id))->onQueue($queueName);
+                dispatch(new ProcessMediaJob($media->id))->onQueue($queueName)->afterCommit();
 
                 return;
             }
