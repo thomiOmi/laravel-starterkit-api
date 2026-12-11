@@ -262,3 +262,39 @@ describe('verified super-admin set', function (): void {
         ]), 200);
     });
 });
+
+describe('PUT /api/v1/auth/me', function (): void {
+    it('rejects changing the email of the only verified super-admin', function (): void {
+        $actor = loginAsSuperAdmin();
+
+        assertProblemResponse($this->putJson('/api/v1/auth/me', [
+            'email' => 'new-profile@example.com',
+        ]), 409, 'conflict');
+
+        $fresh = User::query()->whereKey($actor->id)->firstOrFail();
+        expect($fresh->email)->toBe($actor->email)
+            ->and($fresh->email_verified_at)->not->toBeNull();
+    });
+
+    it('allows changing the email when another verified super-admin remains', function (): void {
+        Notification::fake();
+        $actor = loginAsSuperAdmin();
+        UserFactory::new()->superAdmin()->createOne();
+
+        assertSuccessResponse($this->putJson('/api/v1/auth/me', [
+            'email' => 'new-profile@example.com',
+        ]), 200);
+
+        expect(User::query()->whereKey($actor->id)->firstOrFail()->email_verified_at)->toBeNull();
+    });
+
+    it('does not affect a non-super-admin email change', function (): void {
+        $user = loginAsUser();
+
+        assertSuccessResponse($this->putJson('/api/v1/auth/me', [
+            'email' => 'plain-profile@example.com',
+        ]), 200);
+
+        expect(User::query()->whereKey($user->id)->firstOrFail()->email_verified_at)->toBeNull();
+    });
+});

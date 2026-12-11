@@ -14,13 +14,13 @@ use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
- * Keeps at least one active super-admin in the system.
+ * Keeps at least one active, verified super-admin in the system.
  */
 final readonly class ActiveSuperAdminGuard
 {
     /**
-     * Assert that removing the given users from the active super-admin set
-     * still leaves at least one active super-admin.
+     * Assert that removing the given users from the active, verified
+     * super-admin set still leaves at least one of them.
      *
      * Must run inside a database transaction: the super-admin role row is
      * locked so concurrent removals are serialized, and that lock is only
@@ -28,35 +28,39 @@ final readonly class ActiveSuperAdminGuard
      *
      * @param  array<int, string|int>  $userIds
      *
-     * @throws ConflictHttpException When no active super-admin would remain.
+     * @throws ConflictHttpException When no active, verified super-admin would remain.
      * @throws LogicException When called outside a database transaction.
      */
     public static function assertRemaining(array $userIds): void
     {
         throw_if(DB::transactionLevel() === 0, LogicException::class, 'ActiveSuperAdminGuard must be called inside a database transaction.');
 
+        // Lock before any consistent read: REPEATABLE READ pins the snapshot
+        // on the first plain SELECT, so a read before this lock could miss a
+        // removal that commits while the transaction waits for the lock.
+        self::lockSuperAdminRole();
+
         if (! self::query()->whereIn('id', $userIds)->exists()) {
             return;
         }
 
-        self::lockSuperAdminRole();
-
-        // The lock is a current read, but the set is re-read with a locking
-        // read as well: under REPEATABLE READ a plain SELECT would keep the
-        // snapshot taken before the lock and miss a concurrent removal.
-        if (self::query()->whereNotIn('id', $userIds)->lockForUpdate()->first() === null) {
-            throw new ConflictHttpException(__('general.last_active_super_admin'));
+        if (self::query()->whereNotIn('id', $userIds)->exists()) {
+            return;
         }
+
+        throw new ConflictHttpException(__('general.last_active_super_admin'));
     }
 
     /**
      * Lock the super-admin role row for the rest of the transaction.
+     *
+     * The row is selected by name only, matching query(); the kit has a
+     * single super-admin role row (guard "sanctum").
      */
     private static function lockSuperAdminRole(): void
     {
         Role::query()
             ->where('name', RoleEnum::SuperAdmin->value)
-            ->where('guard_name', 'sanctum')
             ->lockForUpdate()
             ->first();
     }

@@ -33,14 +33,24 @@ final readonly class BulkDeleteUsersAction
         /** @var User|null $currentUser */
         $currentUser = $this->auth->user();
 
-        return DB::transaction(function () use ($ids, $currentUser): int {
+        // Resolve the actor's role before the transaction: hasRole() may lazy
+        // load the roles relation, and a read inside the transaction would pin
+        // the snapshot before the guard can lock.
+        $isSuperAdmin = $currentUser !== null && $currentUser->hasRole(RoleEnum::SuperAdmin->value);
+
+        return DB::transaction(function () use ($ids, $isSuperAdmin): int {
             $query = User::query()->whereIn('id', $ids);
 
-            if ($currentUser === null || ! $currentUser->hasRole(RoleEnum::SuperAdmin->value)) {
+            if (! $isSuperAdmin) {
                 $query->whereDoesntHave('roles', function (Builder $q): void {
                     /** @var Builder<Role> $q */
                     $q->where('name', RoleEnum::SuperAdmin->value);
                 });
+            } else {
+                // Guard before any other read in this transaction: it locks
+                // the role row, and an earlier consistent read would pin the
+                // snapshot and hide a concurrent removal.
+                ActiveSuperAdminGuard::assertRemaining($ids);
             }
 
             $userIds = $query->pluck('id');
@@ -48,15 +58,6 @@ final readonly class BulkDeleteUsersAction
             if ($userIds->isEmpty()) {
                 return 0;
             }
-
-            $targetIds = [];
-            foreach ($userIds as $id) {
-                if (is_string($id) || is_int($id)) {
-                    $targetIds[] = $id;
-                }
-            }
-
-            ActiveSuperAdminGuard::assertRemaining($targetIds);
 
             PersonalAccessToken::query()
                 ->where('tokenable_type', (new User)->getMorphClass())
