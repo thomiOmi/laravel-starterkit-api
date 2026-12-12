@@ -124,12 +124,10 @@ final class MediaConversion
             $instance->height((int) $parsed['h']);
         }
 
-        if (isset($parsed['f']) || isset($parsed['format'])) {
-            $format = $parsed['f'] ?? $parsed['format'] ?? null;
-
-            if (is_string($format)) {
-                $instance->format(strtolower($format));
-            }
+        if (isset($parsed['f'])) {
+            $instance->format(strtolower($parsed['f']));
+        } elseif (isset($parsed['format'])) {
+            $instance->format(strtolower($parsed['format']));
         }
 
         if (isset($parsed['q'])) {
@@ -223,6 +221,7 @@ final class MediaConversion
 
         throw_if($modifiers === '', InvalidArgumentException::class, 'Modifiers cannot be empty.');
 
+        /** @var array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int} $result */
         $result = [];
         $isIpxStyle = str_contains($modifiers, ',') || str_contains($modifiers, '_');
 

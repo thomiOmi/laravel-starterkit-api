@@ -60,7 +60,9 @@ final readonly class DefaultDownloader implements MediaDownloader
             throw_if(strlen($content) > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
         }
 
-        throw_if($content === '' || strlen($content) > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+        // The loop throws as soon as the content exceeds the byte limit, so
+        // only the empty-content case is still possible here.
+        throw_if($content === '', InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         $rawPath = parse_url($url, PHP_URL_PATH);
         $path = is_string($rawPath) && $rawPath !== '' ? $rawPath : 'file';
