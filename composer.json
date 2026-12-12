@@ -46,6 +46,10 @@
         "phpstan/phpstan-mockery": "^2.0",
         "rector/rector": "^2.5"
     },
+    "suggest": {
+        "ext-gd": "Image processing driver for the Media module (the default, IMAGE_DRIVER=gd).",
+        "ext-imagick": "Alternative image processing driver for the Media module (set IMAGE_DRIVER=imagick). Not verified by the kit's maintainers."
+    },
     "autoload": {
         "psr-4": {
             "App\\": "app/",
@@ -164,7 +168,7 @@
         "test:profanity": "Check tests for prohibited words",
         "test:profile": "Run the test suite and report the slowest tests",
         "test:snapshot": "Update stored snapshots (tests/.pest/snapshots)",
-        "test:tia": "Re-run only tests affected by your changes (test impact analysis); also enabled automatically on local machines",
+        "test:tia": "Re-run only tests affected by your changes (test impact analysis), replaying the rest from cache",
         "ci:check": "Run the full CI pipeline: rector, pint, phpstan, tests, and profanity",
         "release": "Create a new release changelog",
         "release:dry": "Preview the next release changelog without committing"
