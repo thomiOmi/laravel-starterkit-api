@@ -30,7 +30,7 @@ Extensions:
 | `gd` or `imagick` | Image processing. `config/images.php` defaults to `gd`; set `IMAGE_DRIVER=imagick` when Imagick is installed. Imagick is not verified by the kit's maintainers. |
 | `openssl`, `mbstring` | Required by the framework and its dependencies (`mbstring` may come from the Symfony polyfill). |
 
-`composer.json` only requires `ext-intl` and `ext-pdo`, and `composer check-platform-reqs` cannot prove that `fileinfo` or an image driver is present. Check the others with `php -m` on the server.
+`composer.json` declares `ext-intl` and `ext-pdo` directly. `ext-fileinfo` is also required indirectly: `laravel/framework` requires `league/flysystem`, `league/flysystem` requires `league/mime-type-detection`, and `league/mime-type-detection` requires `ext-fileinfo` (`league/flysystem-local` also requires `ext-fileinfo`). So `composer install` and `composer check-platform-reqs` fail when `ext-fileinfo` is missing. An image driver (`gd` or `imagick`) is not enforced by Composer and is only suggested in `composer.json`, so check it with `php -m` on the server.
 
 Database runtime support is described in [Database notes](#database-notes).
 
