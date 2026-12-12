@@ -383,3 +383,13 @@ php artisan route:clear
 php artisan event:clear
 php artisan queue:restart
 ```
+
+## Not covered
+
+This guide covers a single-server deployment. The kit does not provide, and its maintainers have not verified, procedures for the following topics:
+
+- Backup and restore: backing up and restoring the database and the `storage/` directory, including media files on the `public` and `local` disks.
+- Rollback: returning to a previous release. `php artisan migrate:rollback` is refused in production (see [Preparing the application](#preparing-the-application)), so a migration cannot be undone with it there. Plan your own way back, for example a database backup taken before you run `php artisan migrate --force`. The commands at the end of the [Deploy checklist](#deploy-checklist) only clear configuration caches; they do not roll back code or data.
+- Upgrade steps between kit versions: this guide does not describe how to merge a new kit release into an existing project or how to handle breaking changes between releases.
+- TLS certificates, process manager unit files (Supervisor, systemd), and container deployments, as noted in the sections above.
+- Redis, MySQL 8, PostgreSQL, and Imagick runtime behavior, as noted in the sections above.
