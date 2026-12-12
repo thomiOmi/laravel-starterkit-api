@@ -212,7 +212,7 @@ describe('module layer commands generate convention-compliant files', function (
             ->toContain('final readonly class ProductController extends Controller')
             ->toContain('use App\Http\Responses\SuccessResponse;')
             ->toContain('return new SuccessResponse(data: []);')
-            ->toContain('status: Response::HTTP_CREATED')
+            ->toContain('public function __invoke(Request $request): SuccessResponse')
             ->not->toContain('JsonResponse')
             ->not->toContain('response()->json');
     });

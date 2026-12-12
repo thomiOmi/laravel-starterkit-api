@@ -23,14 +23,14 @@ A created module has:
 ```
 modules/{Module}/
   app/
-    Http/Controllers/     -- Scaffold resource controller (final readonly, no create)
+    Http/Controllers/     -- Scaffold single-action controller (final readonly, __invoke)
     Providers/            -- {Module}ServiceProvider, EventServiceProvider, RouteServiceProvider
   config/
     config.php            -- Merged into config('{alias}.*') by nwidart
   database/
     seeders/              -- {Module}DatabaseSeeder
   routes/
-    V1.php                -- Scaffold routes (auth:sanctum, apiResource)
+    V1.php                -- Scaffold routes (auth:sanctum, one route per controller)
   tests/
   composer.json           -- Per-module package metadata (nwidart)
   module.json             -- nwidart module manifest

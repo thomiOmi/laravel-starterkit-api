@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Controller;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Process;
@@ -81,7 +83,9 @@ describe('module:make command', function (): void {
         $routes = file_get_contents($modulePath.'/routes/V1.php');
         expect($routes)->toContain("'auth:sanctum'")
             ->toContain('function (): void')
-            ->toContain('apiResource')
+            ->toContain('Route::get')
+            ->toContain('BlogController::class')
+            ->not->toContain('apiResource')
             ->not->toContain("->prefix('v1')")
             ->not->toContain("->names('blog')");
 
@@ -93,9 +97,9 @@ describe('module:make command', function (): void {
             ->toContain('use App\Http\Responses\SuccessResponse;')
             ->toContain('@return SuccessResponse<array<int, mixed>>')
             ->toContain('return new SuccessResponse(data: []);')
-            ->toContain('status: Response::HTTP_CREATED')
-            ->toContain('public function index')
-            ->toContain('public function store')
+            ->toContain('public function __invoke')
+            ->not->toContain('public function index')
+            ->not->toContain('public function store')
             ->not->toContain('public function create')
             ->not->toContain('JsonResponse')
             ->not->toContain('response()->json');
@@ -185,5 +189,35 @@ describe('module:make command', function (): void {
         $trait = file_get_contents($traitPath);
         expect($trait)->toContain('namespace Modules\Widget\Traits;')
             ->toContain('trait HasSlug {}');
+    });
+
+    it('generates a controller that meets the controller conventions', function (): void {
+        Process::fake();
+
+        artisanCommand($this, 'module:make', ['name' => ['Probe'], '--disabled' => true])
+            ->assertSuccessful();
+
+        $path = base_path('tests/Fixtures/module-make/modules/Probe/app/Http/Controllers/ProbeController.php');
+
+        expect($path)->toBeFile();
+
+        require_once $path;
+
+        $class = 'Modules\Probe\Http\Controllers\ProbeController';
+
+        expect(class_exists($class))->toBeTrue();
+
+        $ownMethods = array_values(array_diff(
+            get_class_methods($class),
+            get_class_methods(Controller::class),
+        ));
+
+        $source = file_get_contents($path);
+
+        expect(is_subclass_of($class, Controller::class))->toBeTrue()
+            ->and($ownMethods)->toBe(['__invoke'])
+            ->and($source)->toContain('final readonly class ProbeController extends Controller')
+            ->toContain('declare(strict_types=1)')
+            ->not->toContain(Model::class);
     });
 });

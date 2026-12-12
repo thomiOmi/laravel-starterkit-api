@@ -7,56 +7,15 @@ namespace $CLASS_NAMESPACE$;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\SuccessResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 
 final readonly class $CLASS$ extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Handle the incoming request.
      *
      * @return SuccessResponse<array<int, mixed>>
      */
-    public function index(): SuccessResponse
-    {
-        return new SuccessResponse(data: []);
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @return SuccessResponse<array<int, mixed>>
-     */
-    public function store(Request $request): SuccessResponse
-    {
-        return new SuccessResponse(data: [], status: Response::HTTP_CREATED);
-    }
-
-    /**
-     * Display the specified resource.
-     *
-     * @return SuccessResponse<array<int, mixed>>
-     */
-    public function show(string $id): SuccessResponse
-    {
-        return new SuccessResponse(data: []);
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @return SuccessResponse<array<int, mixed>>
-     */
-    public function update(Request $request, string $id): SuccessResponse
-    {
-        return new SuccessResponse(data: []);
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @return SuccessResponse<array<int, mixed>>
-     */
-    public function destroy(string $id): SuccessResponse
+    public function __invoke(Request $request): SuccessResponse
     {
         return new SuccessResponse(data: []);
     }
