@@ -9,11 +9,16 @@ use App\Enums\RoleEnum;
 use Illuminate\Console\Command;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Modules\IAM\Actions\CreateSuperAdminAction;
 use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Models\Permission;
 use Modules\IAM\Models\Role;
 use Modules\IAM\Models\User;
+use Modules\IAM\Payloads\V1\CreateSuperAdminPayload;
+use Modules\IAM\Support\SuperAdminRules;
 use Spatie\Permission\PermissionRegistrar;
 
 use function Laravel\Prompts\confirm;
@@ -179,19 +184,47 @@ class IAMSeeder extends Seeder
             return;
         }
 
+        $rules = SuperAdminRules::rules();
+
         $name = text('Name', required: true);
-        $email = text('Email', required: true);
-        $password = password('Password', required: true);
-        $confirmation = password('Confirm password', required: true);
 
-        resolve(CreateSuperAdminAction::class)->handle([
-            'name' => $name,
-            'email' => $email,
-            'password' => $password,
-            'password_confirmation' => $confirmation,
-        ]);
+        $email = text('Email', required: true, validate: fn (string $value): ?string => $this->ruleError('email', $rules['email'], Str::lower(trim($value))));
 
-        $command?->info("Super-admin {$email} created.");
+        $password = password('Password', required: true, validate: fn (string $value): ?string => $this->ruleError('password', $rules['password'], $value));
+
+        password('Confirm password', required: true, validate: fn (string $value): ?string => $value === $password ? null : 'The password confirmation does not match.');
+
+        try {
+            $user = resolve(CreateSuperAdminAction::class)->handle(new CreateSuperAdminPayload(
+                name: $name,
+                email: $email,
+                password: $password,
+            ));
+        } catch (ValidationException $validationException) {
+            $messages = $validationException->validator->errors()->all();
+
+            throw_if(! $command instanceof Command, $validationException);
+
+            foreach ($messages as $message) {
+                $command->error($message);
+            }
+
+            $command->fail('The super-admin was not created.');
+        }
+
+        $command?->info("Super-admin {$user->email} created.");
+    }
+
+    /**
+     * Validate one prompt answer with the rules shared with the action.
+     *
+     * @param  array<int, mixed>  $rules
+     */
+    private function ruleError(string $field, array $rules, mixed $value): ?string
+    {
+        $validator = Validator::make([$field => $value], [$field => $rules]);
+
+        return $validator->errors()->first($field) ?: null;
     }
 
     /**

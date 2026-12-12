@@ -6,13 +6,14 @@ namespace Modules\IAM\Actions;
 
 use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Modules\IAM\Models\User;
+use Modules\IAM\Payloads\V1\CreateSuperAdminPayload;
+use Modules\IAM\Support\SuperAdminRules;
 
 /**
  * Create the first super-admin from operator input.
@@ -23,35 +24,32 @@ use Modules\IAM\Models\User;
 final readonly class CreateSuperAdminAction
 {
     /**
-     * @param  array{name: string, email: string, password: string, password_confirmation: string}  $input
-     *
      * @throws ValidationException When the input is invalid.
      */
-    public function handle(array $input): User
+    public function handle(CreateSuperAdminPayload $payload): User
     {
+        $input = $payload->toArray();
         $input['email'] = Str::lower(trim($input['email']));
 
-        $validator = Validator::make($input, [
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
-            'password' => ['required', 'string', 'max:255', 'confirmed', Password::defaults()],
-        ]);
+        $validator = Validator::make($input, SuperAdminRules::rules());
 
         /** @var array{name: string, email: string, password: string} $validated */
         $validated = $validator->validate();
 
-        $user = new User;
-        $user->forceFill([
-            'name' => $validated['name'],
-            'email' => $validated['email'],
-            'status' => UserStatusEnum::Active,
-            'email_verified_at' => now(),
-            'password' => Hash::make($validated['password']),
-        ]);
-        $user->save();
+        return DB::transaction(function () use ($validated): User {
+            $user = new User;
+            $user->forceFill([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'status' => UserStatusEnum::Active,
+                'email_verified_at' => now(),
+                'password' => Hash::make($validated['password']),
+            ]);
+            $user->save();
 
-        $user->assignRole(RoleEnum::SuperAdmin->value);
+            $user->assignRole(RoleEnum::SuperAdmin->value);
 
-        return $user;
+            return $user;
+        });
     }
 }
