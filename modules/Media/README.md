@@ -48,6 +48,20 @@ Boundary rule: Media must not import IAM (ADR-0045). No production file under `m
 - Responsive images: target widths come from `media.responsive.widths` and never exceed the source width (`GenerateResponsiveImagesAction`).
 - URLs: `Media::url()` returns null for private media and resolves conversions through the conversion disk; `signedUrl()` signs route `api.v1.media.file`; `DefaultUrlGenerator` tries the disk temporary URL and falls back to the signed route for local disks; `media.version_urls` appends `?v={timestamp}`; `getSrcset()` builds `w` descriptors from generated siblings.
 
+## Limits
+
+- Extension allowlist: `media.allowed_extensions` is null by default, so only the disallowed-extension list and the content MIME guard apply.
+- Sizes: limits are per type in kilobytes (`media.max_size_by_type`); PHP (`upload_max_filesize`, `post_max_size`) and web server limits can be lower and then win. A type without an entry (including `other`) uses `media.max_size`.
+- Non-image files (document, audio, video, other) are accepted and served, but get no derivatives: no PDF thumbnails, video posters or audio waveforms.
+- Animated images are stored as they are. HEIC/HEIF and animated WebP can fail on the GD driver.
+- Private media has signed URLs only, and the signed file route skips ownership checks until the signature expires.
+- Modifiers (`w`, `h`, `fit`, `f`, `q`) work for images only; width and height are 32 to 2000 and quality is 1 to 100.
+- `MEDIA_QUEUE=false` runs conversions inside the upload request.
+- Responsive images exist only for collections that opt in with `withResponsiveImages()`.
+- On the local disk, temporary URLs are signed routes, so `APP_URL` and `APP_KEY` must be correct.
+- Media has no soft delete: deleting removes the row and the files.
+- `model_type` and `uploaded_by_type` contain full PHP class names. The kit does not use a morph map, and Media has not been tested with one.
+
 ## HTTP surface
 
 Base path `api/v1/media`, route names prefixed `api.v1.media.` (`RouteServiceProvider`).

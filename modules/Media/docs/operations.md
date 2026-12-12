@@ -119,7 +119,7 @@ php artisan schedule:list
 | Check | Command / signal | Healthy |
 |-------|------------------|---------|
 | Schema | `php artisan migrate:status` | All migrations run |
-| Queue backlog | `php artisan queue:monitor` or jobs table depth | No sustained growth |
+| Queue backlog | `php artisan queue:monitor default --max=1000` (the Media job uses the `default` queue unless the upload names another one) or jobs table depth | No sustained growth |
 | Failed jobs | `php artisan queue:failed` | Empty or triaged |
 | Failed media | `processing_status = failed` count | Empty or triaged |
 | Orphans | `php artisan media:cleanup --dry-run` | `No orphan files found.` |

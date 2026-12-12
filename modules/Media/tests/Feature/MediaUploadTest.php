@@ -266,3 +266,107 @@ describe('POST /api/v1/media', function (): void {
         assertProblemResponse($response, 403);
     });
 });
+
+describe('non-image uploads', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+        ensurePermissionExists(PermissionEnum::MediaCreate->value);
+    });
+
+    it('stores an audio upload without derivatives and deletes it', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('sample.mp3', audioUploadBytes()),
+        ]);
+
+        assertSuccessResponse($response, 201);
+        expect($response->json('data.media.type'))->toBe('audio');
+
+        $media = Media::query()->sole();
+        $path = $media->getPath();
+
+        expect($media->processing_status->value)->toBe('processed')
+            ->and($media->conversions()->count())->toBe(0)
+            ->and($path)->toBeString();
+
+        Storage::disk($media->disk)->assertExists($path ?? '');
+
+        assertSuccessResponse($this->deleteJson("/api/v1/media/{$media->id}"), 200);
+
+        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse();
+        Storage::disk($media->disk)->assertMissing($path ?? '');
+    });
+
+    it('stores a video upload without derivatives and deletes it', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('sample.mp4', videoUploadBytes()),
+        ]);
+
+        assertSuccessResponse($response, 201);
+        expect($response->json('data.media.type'))->toBe('video');
+
+        $media = Media::query()->sole();
+        $path = $media->getPath();
+
+        expect($media->processing_status->value)->toBe('processed')
+            ->and($media->conversions()->count())->toBe(0)
+            ->and($path)->toBeString();
+
+        Storage::disk($media->disk)->assertExists($path ?? '');
+
+        assertSuccessResponse($this->deleteJson("/api/v1/media/{$media->id}"), 200);
+
+        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse();
+        Storage::disk($media->disk)->assertMissing($path ?? '');
+    });
+
+    it('rejects an audio upload above its type limit', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+        config(['media.max_size_by_type' => ['audio' => 1]]);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('too-big.mp3', audioUploadBytes(2048)),
+        ]);
+
+        assertProblemResponse($response, 422, 'validation');
+        $response->assertJsonValidationErrors(['file']);
+        expect(Media::query()->count())->toBe(0);
+    });
+
+    it('rejects a video upload above its type limit', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+        config(['media.max_size_by_type' => ['video' => 1]]);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('too-big.mp4', videoUploadBytes(2048)),
+        ]);
+
+        assertProblemResponse($response, 422, 'validation');
+        $response->assertJsonValidationErrors(['file']);
+        expect(Media::query()->count())->toBe(0);
+    });
+});
+
+/**
+ * Minimal MP3 bytes: an ID3 header, a frame sync and silent padding.
+ */
+function audioUploadBytes(int $padding = 200): string
+{
+    return "ID3\x04\x00\x00\x00\x00\x00\x00\xFF\xFB\x90\x64".str_repeat("\x00", $padding);
+}
+
+/**
+ * Minimal MP4 bytes: a single ftyp box.
+ */
+function videoUploadBytes(int $padding = 200): string
+{
+    return pack('N', 24).'ftypisom'.pack('N', 512).'isomiso2'.str_repeat("\x00", $padding);
+}
