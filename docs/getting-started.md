@@ -66,7 +66,7 @@ php artisan module:list
 
 The status lives in `modules_statuses.json` (nwidart FileActivator). A module that is on disk but not enabled is not booted: its config, routes, and migrations are skipped. Routes belong in `modules/{Module}/routes/V1.php`, and route names follow `api.{version}.{module}.{name}` (for example `api.v1.iam.auth.login`). Module tests live in `modules/{Module}/tests` and run as part of the `Modules` test suite.
 
-Controller convention: the built-in modules use single-action invokable controllers (`.ai/rules/controllers.md`). The `module:make` scaffold currently generates a multi-method resource controller (`index`, `store`, `show`, `update`, `destroy`) as a starting point.
+Controller convention: controllers are single-action invokable classes (`.ai/rules/controllers.md`), and the `module:make` scaffold generates the same shape.
 
 ## 4. Declaring dependencies
 
