@@ -14,7 +14,7 @@ ADR-0042 deferred tenancy until a product vertical or an adopter needs multi-ten
 ## Decision
 
 1. Adoption model: copy once. After a fork or clone, the code belongs to the adopter. The kit does not promise upgrades that merge cleanly from upstream.
-2. The kit keeps a small stable surface for a major release line (pre-1.0 today):
+2. The kit keeps a small stable surface for a major release line (the first is the 1.x line):
    - Contracts in `app/Contracts/` (today: `Identity`, ADR-0045).
    - Module anatomy and activation as documented in ADR-0029 and `docs/architecture.md` (status in `modules_statuses.json`, managed with `module:enable` / `module:disable`).
    - Per-module feature flags (ADR-0022).
