@@ -5,7 +5,7 @@
 
 ## Context
 
-Module controllers followed two shapes. IAM and Media use single-action (invokable) controllers, while the module generator scaffolded a resource controller with `index`, `store`, `show`, `update` and `destroy`. The generator also shipped `controller.stub` and `controller-api.stub` as byte-identical files, so `--api` had no real effect on the controller, and the route stub used `Route::apiResource`, which only fits a resource controller.
+Module controllers followed two shapes. IAM and Media use single-action (invokable) controllers, while the module generator scaffolded a resource controller with `index`, `store`, `show`, `update` and `destroy`. The generator also shipped `controller.stub` and `controller-api.stub` as byte-identical files, so `--api` had no real effect on the controller, and the route stub used `Route::apiResource`, which only fits a resource controller. This record replaces the scaffold description in ADR-0029; the rest of ADR-0029 still applies.
 
 ## Decision
 

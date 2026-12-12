@@ -201,7 +201,7 @@ describe('module:make command', function (): void {
 
         expect($path)->toBeFile();
 
-        require $path;
+        require_once $path;
 
         $class = 'Modules\Probe\Http\Controllers\ProbeController';
 
