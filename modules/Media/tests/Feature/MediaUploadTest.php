@@ -54,6 +54,38 @@ describe('POST /api/v1/media', function (): void {
         Event::assertDispatched(fn (MediaUploaded $event): bool => $event->media->is($media));
     });
 
+    it('omits internal fields from upload, show and list responses', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $upload = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('photo.png', 64, 48),
+        ]);
+
+        assertSuccessResponse($upload, 201);
+
+        $id = $upload->json('data.media.id');
+        throw_unless(is_string($id), RuntimeException::class, 'Upload did not return a media id.');
+
+        $show = $this->getJson("/api/v1/media/{$id}");
+        assertSuccessResponse($show, 200);
+
+        $list = $this->getJson('/api/v1/media');
+        assertSuccessResponse($list, 200);
+
+        expect($upload->json('data.media'))->toBeArray()
+            ->not->toHaveKey('processing_error')
+            ->not->toHaveKey('fallback_path')
+            ->and($show->json('data'))->toBeArray()->not->toHaveKey('processing_error')->not->toHaveKey('fallback_path');
+
+        $listed = $list->json('data');
+        throw_unless(is_array($listed) && $listed !== [], RuntimeException::class, 'List response was empty.');
+
+        expect($listed[0])->toBeArray()
+            ->not->toHaveKey('processing_error')
+            ->not->toHaveKey('fallback_path');
+    });
+
     it('normalizes decodable images to webp regardless of source format', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
