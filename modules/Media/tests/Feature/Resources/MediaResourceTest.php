@@ -102,7 +102,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         expect($data['conversions'])->toBe([]);
     });
 
-    it('exposes the fallback url and path declared by the owning collection', function (): void {
+    it('exposes the fallback url declared by the owning collection', function (): void {
         $owner = fallbackOwner();
 
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne();
@@ -111,7 +111,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         $data = new MediaResource($media)->resolve(new Request);
 
         expect($data['fallback_url'])->toBe('https://cdn.example.test/gallery.webp')
-            ->and($data['fallback_path'])->toBe('fallbacks/gallery.webp');
+            ->and($data)->not->toHaveKey('fallback_path');
     });
 
     it('falls back to the collection url when private media has no url of its own', function (): void {
@@ -134,7 +134,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         $data = new MediaResource($media)->resolve(new Request);
 
         expect($data['fallback_url'])->toBeNull()
-            ->and($data['fallback_path'])->toBeNull();
+            ->and($data)->not->toHaveKey('fallback_path');
     });
 
     it('prefers the pre-resolved url over the collection fallback', function (): void {
@@ -168,8 +168,20 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         $data = new MediaResource($media)->resolve(new Request);
 
         expect($data['fallback_url'])->toBeNull()
-            ->and($data['fallback_path'])->toBeNull()
+            ->and($data)->not->toHaveKey('fallback_path')
             ->and($data['url'])->toBeNull();
+    });
+
+    it('does not expose the internal processing error', function (): void {
+        $media = MediaFactory::new()->createOne([
+            'processing_status' => 'failed',
+            'processing_error' => 'SQLSTATE[HY000]: raw internal message',
+        ]);
+
+        $data = new MediaResource($media)->resolve(new Request);
+
+        expect($data['processing_status'])->toBe('failed')
+            ->and($data)->not->toHaveKey('processing_error');
     });
 
     it('exposes a type derived from the mime type for images and documents', function (string $mime, string $expected): void {

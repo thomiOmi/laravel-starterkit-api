@@ -49,7 +49,7 @@ class MediaResource extends JsonResource
      * The `type` field is derived from `mime_type` through `MediaType::fromMime()`.
      * Its values are `image`, `document`, `video`, `audio`, and `other`.
      *
-     * @return array{id: string, name: string, file_name: string, collection_name: string, mime_type: string, type: string, size: int, visibility: string, url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, processing_status: string, processing_error: string|null, processed_at: ?string, order_column: int, uploaded_by_type: string|null, uploaded_by_id: string|null, model_type: string|null, model_id: string|null, conversions: array<string, string|null>, srcset: string|null, fallback_url: string|null, fallback_path: string|null, created_at: ?string}
+     * @return array{id: string, name: string, file_name: string, collection_name: string, mime_type: string, type: string, size: int, visibility: string, url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, processing_status: string, processed_at: ?string, order_column: int, uploaded_by_type: string|null, uploaded_by_id: string|null, model_type: string|null, model_id: string|null, conversions: array<string, string|null>, srcset: string|null, fallback_url: string|null, created_at: ?string}
      */
     #[Override]
     public function toArray(Request $request): array
@@ -71,7 +71,6 @@ class MediaResource extends JsonResource
 
         // Fallback handling: prefer eager-loaded morph `model` to avoid N+1, fallback to query only for single-show.
         $fallbackUrl = null;
-        $fallbackPath = null;
 
         $resourceModel = null;
 
@@ -93,7 +92,6 @@ class MediaResource extends JsonResource
         if ($resourceModel instanceof HasMedia) {
             $collection = $resourceModel->getMediaCollection($media->collection_name);
             $fallbackUrl = $collection?->fallbackUrl;
-            $fallbackPath = $collection?->fallbackPath;
         }
 
         return [
@@ -111,7 +109,6 @@ class MediaResource extends JsonResource
             'sha256' => $media->sha256,
             'custom_properties' => $media->custom_properties,
             'processing_status' => $media->processing_status->value,
-            'processing_error' => $media->processing_error,
             'processed_at' => $media->processed_at?->toDateTimeString(),
             'order_column' => $media->order_column,
             'uploaded_by_type' => $media->uploaded_by_type,
@@ -121,7 +118,6 @@ class MediaResource extends JsonResource
             'conversions' => $conversions,
             'srcset' => $media->getSrcset(),
             'fallback_url' => $fallbackUrl,
-            'fallback_path' => $fallbackPath,
             'created_at' => $this->formatDate($media->created_at),
         ];
     }
