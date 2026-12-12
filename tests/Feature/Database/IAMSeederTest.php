@@ -6,7 +6,6 @@ use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\ValidationException;
 use Laravel\Prompts\Prompt;
 use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Database\Seeders\IAMSeeder;
@@ -99,43 +98,61 @@ describe('interactive production seeding', function (): void {
             ->and($user->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
     });
 
-    it('rejects a duplicate email', function (): void {
+    it('rejects a duplicate email at the email prompt and accepts a retry', function (): void {
         UserFactory::new()->createOne(['email' => 'taken@example.com']);
 
-        expect(function (): void {
-            artisanCommand($this, 'db:seed', ['--force' => true])
-                ->expectsConfirmation('Create the first super-admin now?', 'yes')
-                ->expectsQuestion('Name', 'Root User')
-                ->expectsQuestion('Email', 'taken@example.com')
-                ->expectsQuestion('Password', 'Secret-pass1!')
-                ->expectsQuestion('Confirm password', 'Secret-pass1!')
-                ->run();
-        })->toThrow(ValidationException::class);
+        artisanCommand($this, 'db:seed', ['--force' => true])
+            ->expectsConfirmation('Create the first super-admin now?', 'yes')
+            ->expectsQuestion('Name', 'Root User')
+            ->expectsQuestion('Email', 'taken@example.com')
+            ->expectsQuestion('Email', 'fresh-root@example.com')
+            ->expectsQuestion('Password', 'Secret-pass1!')
+            ->expectsQuestion('Confirm password', 'Secret-pass1!')
+            ->doesntExpectOutputToContain('Secret-pass1!')
+            ->assertSuccessful();
+
+        expect(User::query()->where('email', 'fresh-root@example.com')->exists())->toBeTrue();
     });
 
-    it('rejects the email of a soft-deleted user', function (): void {
+    it('rejects the email of a soft-deleted user at the email prompt', function (): void {
         UserFactory::new()->createOne(['email' => 'gone@example.com'])->delete();
 
-        expect(function (): void {
-            artisanCommand($this, 'db:seed', ['--force' => true])
-                ->expectsConfirmation('Create the first super-admin now?', 'yes')
-                ->expectsQuestion('Name', 'Root User')
-                ->expectsQuestion('Email', 'gone@example.com')
-                ->expectsQuestion('Password', 'Secret-pass1!')
-                ->expectsQuestion('Confirm password', 'Secret-pass1!')
-                ->run();
-        })->toThrow(ValidationException::class);
+        artisanCommand($this, 'db:seed', ['--force' => true])
+            ->expectsConfirmation('Create the first super-admin now?', 'yes')
+            ->expectsQuestion('Name', 'Root User')
+            ->expectsQuestion('Email', 'gone@example.com')
+            ->expectsQuestion('Email', 'fresh-root@example.com')
+            ->expectsQuestion('Password', 'Secret-pass1!')
+            ->expectsQuestion('Confirm password', 'Secret-pass1!')
+            ->doesntExpectOutputToContain('Secret-pass1!')
+            ->assertSuccessful();
+
+        expect(User::query()->where('email', 'fresh-root@example.com')->exists())->toBeTrue();
     });
 
-    it('rejects a password mismatch', function (): void {
-        expect(function (): void {
-            artisanCommand($this, 'db:seed', ['--force' => true])
-                ->expectsConfirmation('Create the first super-admin now?', 'yes')
-                ->expectsQuestion('Name', 'Root User')
-                ->expectsQuestion('Email', 'root@example.com')
-                ->expectsQuestion('Password', 'Secret-pass1!')
-                ->expectsQuestion('Confirm password', 'different-pass1!')
-                ->run();
-        })->toThrow(ValidationException::class);
+    it('rejects a weak password at the password prompt and accepts a retry', function (): void {
+        artisanCommand($this, 'db:seed', ['--force' => true])
+            ->expectsConfirmation('Create the first super-admin now?', 'yes')
+            ->expectsQuestion('Name', 'Root User')
+            ->expectsQuestion('Email', 'root@example.com')
+            ->expectsQuestion('Password', 'short')
+            ->expectsQuestion('Password', 'Secret-pass1!')
+            ->expectsQuestion('Confirm password', 'Secret-pass1!')
+            ->assertSuccessful();
+
+        expect(User::query()->where('email', 'root@example.com')->exists())->toBeTrue();
+    });
+
+    it('rejects a password mismatch at the confirmation prompt and accepts a retry', function (): void {
+        artisanCommand($this, 'db:seed', ['--force' => true])
+            ->expectsConfirmation('Create the first super-admin now?', 'yes')
+            ->expectsQuestion('Name', 'Root User')
+            ->expectsQuestion('Email', 'root@example.com')
+            ->expectsQuestion('Password', 'Secret-pass1!')
+            ->expectsQuestion('Confirm password', 'different-pass1!')
+            ->expectsQuestion('Confirm password', 'Secret-pass1!')
+            ->doesntExpectOutputToContain('Secret-pass1!')
+            ->doesntExpectOutputToContain('different-pass1!')
+            ->assertSuccessful();
     });
 });
