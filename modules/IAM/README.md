@@ -24,7 +24,7 @@ php artisan module:migrate IAM
 php artisan db:seed --class="Modules\IAM\Database\Seeders\IAMSeeder"
 # Or full seed (creates default roles, permissions, and test users)
 php artisan db:seed
-# Password for seeded users from config('auth.default_password') or random 32 chars
+# Seeded users use the password you type, or the factory default without a terminal
 ```
 
 Seeded roles: `super-admin` (Gate::before bypass), `admin` (full CRUD), `user` (`media.create` only; reading and updating their own account is granted by policy, not by permission). Permissions from `PermissionEnum` + `Media` permissions via `IAMSeeder`.
@@ -35,7 +35,6 @@ Seeded roles: `super-admin` (Gate::before bypass), `admin` (full CRUD), `user` (
 |-----|---------|-----|-------------|
 | `iam.features.self-registration` | `true` | - | Allow `POST /auth/register` (feature-flag `iam.self-registration`) |
 | `auth.verification.expire` | `60` | `AUTH_VERIFICATION_EXPIRE` | Signed email-verify URL lifetime (minutes) |
-| `auth.default_password` | `null` | `DEFAULT_USER_PASSWORD` | Password for `php artisan db:seed` users; if empty, random |
 | `socialite` (Google/GitHub) | - | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `*_REDIRECT_URI` | OAuth creds per provider |
 
 ### Social Auth Setup

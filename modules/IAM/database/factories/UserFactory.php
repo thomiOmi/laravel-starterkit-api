@@ -16,6 +16,11 @@ use Modules\IAM\Models\User;
  */
 class UserFactory extends Factory
 {
+    /**
+     * Password used by seeded and factory users when no password is given.
+     */
+    public const string DEFAULT_PASSWORD = 'Password123!';
+
     protected $model = User::class;
 
     /**
@@ -28,14 +33,12 @@ class UserFactory extends Factory
      */
     public function definition(): array
     {
-        $defaultPassword = config()->string('auth.default_password');
-
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'status' => UserStatusEnum::Active,
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make(filled($defaultPassword) ? $defaultPassword : Str::random(32)),
+            'password' => static::$password ??= Hash::make(self::DEFAULT_PASSWORD),
             'remember_token' => Str::random(10),
             'avatar' => null,
             'deleted_at' => null,

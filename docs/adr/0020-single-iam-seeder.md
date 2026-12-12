@@ -16,3 +16,5 @@ Merge into one seeder `IAMSeeder` in `Modules\IAM\Database\Seeders`, following t
 - Deterministic seed order; `DatabaseSeeder` auto-discovers each active module's single seeder (`{Module}Seeder`, with `{Module}DatabaseSeeder` as fallback for `make:module` scaffolds).
 - Parallel test runs no longer race on permission cache.
 - Test callers (`BulkActionRequestTest`, `AuthRateLimitTest`, `loginAsRole` helpers) updated to the single seeder.
+
+2026-12-11: the seeder is interactive. With a terminal it asks for the demo password outside production, and in production it asks for the first super-admin (no demo accounts). Without a terminal it uses the factory default password outside production and creates no users in production.
