@@ -2,7 +2,7 @@
 
 ## Supported Versions
 
-This project is pre-1.0. Only the latest release is supported. Always upgrade to the newest tag (see the [releases page](https://github.com/thomiOmi/laravel-starterkit-api/releases)) before reporting an issue.
+Only the latest release is supported. Always upgrade to the newest tag (see the [releases page](https://github.com/thomiOmi/laravel-starterkit-api/releases)) before reporting an issue.
 
 ## Reporting a Vulnerability
 
