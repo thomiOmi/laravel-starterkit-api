@@ -137,7 +137,7 @@ final readonly class GenerateResponsiveImagesAction
 
     private function responsiveFormat(Media $media): string
     {
-        $extension = strtolower($media->original_extension ?? pathinfo($media->file_name, PATHINFO_EXTENSION));
+        $extension = strtolower(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION));
 
         if ($extension === 'jpeg') {
             return 'jpg';

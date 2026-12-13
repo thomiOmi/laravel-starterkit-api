@@ -62,11 +62,12 @@ describe('Media file namer', function (): void {
         expect($media->file_name)->toStartWith('custom-');
         Storage::disk('public')->assertExists($media->getPath() ?? '');
 
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
+        $conversionPath = $media->conversionPath('thumbnail');
 
-        expect($conversion->path)->toContain('custom-')
-            ->and($conversion->path)->toContain('-thumbnail');
-        Storage::disk('public')->assertExists($conversion->path);
+        expect($conversionPath)->toBeString()
+            ->and($conversionPath)->toContain('custom-')
+            ->and($conversionPath)->toContain('-thumbnail');
+        Storage::disk('public')->assertExists($conversionPath ?? '');
     });
 
     it('lets an explicit usingFileName win over the namer for the original name', function (): void {

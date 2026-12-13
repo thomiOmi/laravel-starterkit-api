@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Modules\Media\Http\Resources;
 
 use App\Concerns\FormatDate;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Enums\MediaType;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
 use Override;
 
 /**
@@ -49,7 +47,7 @@ class MediaResource extends JsonResource
      * The `type` field is derived from `mime_type` through `MediaType::fromMime()`.
      * Its values are `image`, `document`, `video`, `audio`, and `other`.
      *
-     * @return array{id: string, name: string, file_name: string, collection_name: string, mime_type: string, type: string, size: int, visibility: string, url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, processing_status: string, processed_at: ?string, order_column: int, uploaded_by_type: string|null, uploaded_by_id: string|null, model_type: string|null, model_id: string|null, conversions: array<string, string|null>, srcset: string|null, fallback_url: string|null, created_at: ?string}
+     * @return array{id: string, name: string, file_name: string, collection_name: string, mime_type: string, type: string, size: int, width: int|null, height: int|null, visibility: string, url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, generated_conversions: array<string, bool>, processing_status: string, processed_at: ?string, order_column: int, uploaded_by_type: string|null, uploaded_by_id: string|null, model_type: string|null, model_id: string|null, conversions: array<string, string|null>, srcset: string|null, fallback_url: string|null, created_at: ?string}
      */
     #[Override]
     public function toArray(Request $request): array
@@ -60,13 +58,10 @@ class MediaResource extends JsonResource
         /** @var array<string, string|null> $conversions */
         $conversions = [];
 
-        /** @var Collection<int, MediaConversion> $loadedConversions */
-        $loadedConversions = $media->relationLoaded('conversions')
-            ? $media->getRelation('conversions')
-            : $media->conversions()->get();
+        $generatedConversions = is_array($media->generated_conversions) ? $media->generated_conversions : [];
 
-        foreach ($loadedConversions as $conv) {
-            $conversions[(string) $conv->name] = $media->url((string) $conv->name);
+        foreach ($generatedConversions as $name => $generated) {
+            $conversions[(string) $name] = (bool) $generated ? $media->url((string) $name) : null;
         }
 
         // Fallback handling: prefer eager-loaded morph `model` to avoid N+1, fallback to query only for single-show.
@@ -102,12 +97,15 @@ class MediaResource extends JsonResource
             'mime_type' => $media->mime_type,
             'type' => MediaType::fromMime((string) $media->mime_type)->value,
             'size' => $media->size,
+            'width' => $media->width(),
+            'height' => $media->height(),
             'visibility' => $media->visibility->value,
             'url' => $this->resolvedUrl ?? $media->url() ?? $fallbackUrl,
             'original_name' => $media->original_name,
-            'original_extension' => $media->original_extension,
+            'original_extension' => strtolower(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION)) ?: null,
             'sha256' => $media->sha256,
             'custom_properties' => $media->custom_properties,
+            'generated_conversions' => $generatedConversions,
             'processing_status' => $media->processing_status->value,
             'processed_at' => $media->processed_at?->toDateTimeString(),
             'order_column' => $media->order_column,

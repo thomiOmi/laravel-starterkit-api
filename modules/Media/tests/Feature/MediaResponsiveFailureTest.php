@@ -53,7 +53,6 @@ describe('responsive image failure reporting', function (): void {
         $media = MediaFactory::new()->createOne([
             'mime_type' => 'image/png',
             'file_name' => 'photo.png',
-            'original_extension' => 'png',
         ]);
         Storage::disk($media->disk)->put(
             $media->getPath() ?? '',
@@ -77,7 +76,6 @@ describe('responsive image failure reporting', function (): void {
         $media = MediaFactory::new()->createOne([
             'mime_type' => 'image/png',
             'file_name' => 'photo.png',
-            'original_extension' => 'png',
         ]);
         Storage::disk($media->disk)->put(
             $media->getPath() ?? '',

@@ -289,7 +289,7 @@ describe('non-image uploads', function (): void {
         $path = $media->getPath();
 
         expect($media->processing_status->value)->toBe('processed')
-            ->and($media->conversions()->count())->toBe(0)
+            ->and(collect(is_array($media->generated_conversions) ? $media->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0)
             ->and($path)->toBeString();
 
         Storage::disk($media->disk)->assertExists($path ?? '');
@@ -315,7 +315,7 @@ describe('non-image uploads', function (): void {
         $path = $media->getPath();
 
         expect($media->processing_status->value)->toBe('processed')
-            ->and($media->conversions()->count())->toBe(0)
+            ->and(collect(is_array($media->generated_conversions) ? $media->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0)
             ->and($path)->toBeString();
 
         Storage::disk($media->disk)->assertExists($path ?? '');

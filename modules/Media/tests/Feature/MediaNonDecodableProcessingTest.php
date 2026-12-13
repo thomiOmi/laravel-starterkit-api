@@ -96,7 +96,7 @@ describe('formats with no decodable still image', function (): void {
 
         expect($processed->processing_status->value)->toBe('processed')
             ->and($processed->processing_error)->toBeNull()
-            ->and($processed->conversions()->count())->toBe($expectedConversions);
+            ->and(collect(is_array($processed->generated_conversions) ? $processed->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe($expectedConversions);
 
         Event::assertNotDispatched(MediaProcessingFailed::class);
     })->with([

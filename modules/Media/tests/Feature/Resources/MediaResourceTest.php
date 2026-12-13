@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Database\Factories\MediaConversionFactory;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Resources\MediaResource;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Traits\InteractsWithMedia;
 
 covers(MediaResource::class);
@@ -59,12 +59,15 @@ describe('MediaResource conversion and fallback mapping', function (): void {
     }
 
     it('maps every conversion to its url keyed by conversion name', function (): void {
-        $media = MediaFactory::new()->public()->createOne();
+        $media = MediaFactory::new()->public()->createOne([
+            'generated_conversions' => ['thumbnail' => true, 'medium' => true],
+        ]);
 
-        MediaConversionFactory::new()->forMedia($media, 'thumbnail')->createOne();
-        MediaConversionFactory::new()->forMedia($media, 'medium')->createOne();
-
-        $media->load('conversions');
+        foreach (['thumbnail', 'medium'] as $name) {
+            $fileName = resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $name);
+            Storage::disk($media->conversions_disk ?? $media->disk)
+                ->put($media->getConversionsDirectory().'/'.basename($fileName), 'content');
+        }
 
         $data = new MediaResource($media)->resolve(new Request);
 
@@ -77,11 +80,9 @@ describe('MediaResource conversion and fallback mapping', function (): void {
     });
 
     it('maps conversions of private media to null because no url exists', function (): void {
-        $media = MediaFactory::new()->createOne();
-
-        MediaConversionFactory::new()->forMedia($media, 'thumbnail')->createOne();
-
-        $media->load('conversions');
+        $media = MediaFactory::new()->createOne([
+            'generated_conversions' => ['thumbnail' => true],
+        ]);
 
         $data = new MediaResource($media)->resolve(new Request);
 
@@ -94,8 +95,6 @@ describe('MediaResource conversion and fallback mapping', function (): void {
 
     it('leaves conversions empty when none are registered', function (): void {
         $media = MediaFactory::new()->public()->createOne();
-
-        $media->load('conversions');
 
         $data = new MediaResource($media)->resolve(new Request);
 

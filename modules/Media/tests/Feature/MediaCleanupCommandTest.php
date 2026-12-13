@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Database\Factories\MediaFactory;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Tests\Support\CustomPrefixPathGenerator;
 
 covers(MediaCleanupCommand::class);
@@ -21,18 +22,14 @@ describe('media:cleanup', function (): void {
     it('keeps responsive images, conversions, and the derived conversion cache', function (): void {
         $media = MediaFactory::new()->public()->createOne([
             'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.webp', 'size' => 10]],
+            'generated_conversions' => ['thumbnail' => true],
         ]);
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
         Storage::disk('public')->put('default/responsive-images/320-photo.webp', 'responsive');
-        $media->conversions()->create([
-            'name' => 'thumbnail',
-            'disk' => 'public',
-            'path' => 'conversions/'.$media->id.'/thumbnail.webp',
-            'mime_type' => 'image/webp',
-            'size' => 10,
-            'etag' => 'test',
-        ]);
-        Storage::disk('public')->put('conversions/'.$media->id.'/thumbnail.webp', 'conversion');
+        $conversionFile = resolve(MediaFileNamer::class)
+            ->conversionFileName($media->file_name, 'thumbnail');
+        $conversionPath = $media->getConversionsDirectory().'/'.basename($conversionFile);
+        Storage::disk('public')->put($conversionPath, 'conversion');
         Storage::disk('public')->put('conversions/derived/'.$media->id.'/w32-abcdef12.webp', 'variant');
 
         artisanCommand($this, 'media:cleanup')
@@ -41,7 +38,7 @@ describe('media:cleanup', function (): void {
 
         Storage::disk('public')->assertExists($media->getPath() ?? '');
         Storage::disk('public')->assertExists('default/responsive-images/320-photo.webp');
-        Storage::disk('public')->assertExists('conversions/'.$media->id.'/thumbnail.webp');
+        Storage::disk('public')->assertExists($conversionPath);
         Storage::disk('public')->assertExists('conversions/derived/'.$media->id.'/w32-abcdef12.webp');
     });
 

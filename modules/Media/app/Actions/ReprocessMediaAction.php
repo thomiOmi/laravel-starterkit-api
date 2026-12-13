@@ -7,8 +7,8 @@ namespace Modules\Media\Actions;
 use InvalidArgumentException;
 use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
 use Modules\Media\Services\MediaConversionService;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -33,8 +33,15 @@ final readonly class ReprocessMediaAction
                 throw $exception;
             }
 
-            if (! $generated instanceof MediaConversion) {
+            if ($generated === null) {
                 $exception = new InvalidArgumentException("Conversion [{$conversion}] is not defined for this media.");
+                $media->markProcessingFailed($exception->getMessage());
+
+                throw $exception;
+            }
+
+            if ($generated === false) {
+                $exception = new RuntimeException("Conversion [{$conversion}] failed to generate.");
                 $media->markProcessingFailed($exception->getMessage());
 
                 throw $exception;

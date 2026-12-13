@@ -63,27 +63,26 @@ describe('Media storage correctness', function (): void {
         $owner = correctnessOwner();
 
         $first = $owner->addMedia(UploadedFile::fake()->image('first.jpg', 100, 100))->toMediaCollection('gallery');
-        $oldConversion = $first->conversions()->where('name', 'thumbnail')->firstOrFail();
+        $oldConversionPath = $first->conversionPath('thumbnail');
+        $oldConversionDisk = $first->conversions_disk ?? $first->disk;
         $oldOriginal = $first->getPath();
 
         $second = $owner->addMedia(UploadedFile::fake()->image('second.jpg', 100, 100))->toMediaCollection('gallery');
 
         expect(Media::query()->where('model_id', $owner->getKey())->where('collection_name', 'gallery')->count())->toBe(1)
-            ->and($second->conversions()->count())->toBe(1)
+            ->and($second->hasGeneratedConversion('thumbnail'))->toBeTrue()
             ->and($second->responsive_images)->toBe([]);
 
-        Storage::disk($oldConversion->disk)->assertMissing($oldConversion->path);
+        Storage::disk($oldConversionDisk)->assertMissing(is_string($oldConversionPath) ? $oldConversionPath : '');
         Storage::disk($second->disk)->assertMissing(is_string($oldOriginal) ? $oldOriginal : '');
-        expect(Media::query()->whereKey($oldConversion->id)->exists())->toBeFalse();
     });
 
-    it('returns the database conversion path from getPath', function (): void {
+    it('returns the synthesized conversion path from getPath', function (): void {
         $owner = correctnessOwner();
 
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 100))->toMediaCollection('gallery');
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
 
-        expect($media->getPath('thumbnail'))->toBe($conversion->path)
+        expect($media->getPath('thumbnail'))->toBe($media->conversionPath('thumbnail'))
             ->and($media->getPath('missing'))->toBeNull();
     });
 

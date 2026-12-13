@@ -25,16 +25,16 @@ return new class extends Migration
             $table->unsignedBigInteger('size');
             $table->string('visibility')->default('private');
             $table->string('original_name')->nullable();
-            $table->string('original_extension', 20)->nullable();
-            $table->string('sha256', 64)->nullable()->index();
+            $table->string('sha256', 64)->nullable();
             $table->json('manipulations')->nullable();
             $table->json('custom_properties')->nullable();
+            $table->json('generated_conversions')->nullable();
             $table->json('responsive_images')->nullable();
             $table->json('meta')->nullable();
             $table->string('processing_status')->default('processed')->index();
             $table->text('processing_error')->nullable();
             $table->timestamp('processed_at')->nullable();
-            $table->unsignedInteger('order_column')->default(0);
+            $table->unsignedInteger('order_column')->default(0)->index();
             $table->nullableUlidMorphs('uploaded_by');
             $table->timestamps();
 

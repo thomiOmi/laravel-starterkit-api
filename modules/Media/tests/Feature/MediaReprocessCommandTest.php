@@ -19,12 +19,13 @@ describe('media:reprocess', function (): void {
         $user = loginAsUser();
 
         $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 100))->toMediaCollection('avatars');
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
-        Storage::disk($conversion->disk)->delete($conversion->path);
+        $conversionPath = $media->conversionPath('thumbnail');
+        $conversionDisk = $media->conversions_disk ?? $media->disk;
+        Storage::disk($conversionDisk)->delete($conversionPath ?? '');
 
         artisanCommand($this, 'media:reprocess', ['--conversion' => 'thumbnail'])->assertSuccessful();
 
-        Storage::disk($conversion->disk)->assertExists($conversion->path);
+        Storage::disk($conversionDisk)->assertExists($conversionPath ?? '');
     });
 
     it('fails when the named conversion is not defined', function (): void {

@@ -70,11 +70,12 @@ describe('Media storage prefix', function (): void {
         assertSuccessResponse($response, 201);
 
         $media = Media::query()->firstOrFail();
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
+        $conversionPath = $media->conversionPath('thumbnail');
 
-        expect($conversion->path)->toStartWith('tenant-a/conversions/')
+        expect($conversionPath)->toBeString()
+            ->and($conversionPath)->toStartWith('tenant-a/conversions/')
             ->and($media->conversions_disk)->toBe($media->disk);
-        Storage::disk('public')->assertExists($conversion->path);
+        Storage::disk('public')->assertExists($conversionPath ?? '');
     });
 
     it('uses the configured conversions disk when set', function (): void {

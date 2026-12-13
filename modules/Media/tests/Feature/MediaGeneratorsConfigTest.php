@@ -90,10 +90,11 @@ describe('Media generators config', function (): void {
         expect($media->getPath())->toStartWith('custom-prefix/avatars/')
             ->and(Storage::disk($media->disk)->exists($media->getPath() ?? ''))->toBeTrue();
 
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
+        $conversionPath = $media->conversionPath('thumbnail');
 
-        expect($conversion->path)->toStartWith('custom-prefix/avatars/conversions/'.$media->id.'/')
-            ->and(Storage::disk('public')->exists($conversion->path))->toBeTrue();
+        expect($conversionPath)->toBeString()
+            ->and($conversionPath)->toStartWith('custom-prefix/avatars/conversions/'.$media->id.'/')
+            ->and(Storage::disk('public')->exists($conversionPath ?? ''))->toBeTrue();
     });
 
     it('removes replaced custom originals on single-file replacement', function (): void {
@@ -104,14 +105,15 @@ describe('Media generators config', function (): void {
 
         $first = $user->addMedia(UploadedFile::fake()->image('first.jpg', 100, 100))->toMediaCollection('avatars');
         $oldOriginal = $first->getPath();
-        $oldConversion = $first->conversions()->where('name', 'thumbnail')->firstOrFail();
+        $oldConversionPath = $first->conversionPath('thumbnail');
+        $oldConversionDisk = $first->conversions_disk ?? $first->disk;
 
         $second = $user->addMedia(UploadedFile::fake()->image('second.jpg', 100, 100))->toMediaCollection('avatars');
 
         expect(Media::query()->where('model_id', $user->getKey())->where('collection_name', 'avatars')->count())->toBe(1)
             ->and($second->getPath())->toStartWith('custom-prefix/avatars/');
 
-        Storage::disk($oldConversion->disk)->assertMissing($oldConversion->path);
+        Storage::disk($oldConversionDisk)->assertMissing(is_string($oldConversionPath) ? $oldConversionPath : '');
         Storage::disk($second->disk)->assertMissing(is_string($oldOriginal) ? $oldOriginal : '');
     });
 

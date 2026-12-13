@@ -271,15 +271,21 @@ final readonly class UploadMediaAction
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
+        $detectedMime = $this->detectedMime($file);
+        $realPath = $file->getRealPath();
+        $dimensions = MediaMimeType::isImage($detectedMime) && is_string($realPath) && $realPath !== ''
+            ? ImageDimensions::measure($realPath)
+            : null;
+
         $media = $this->persistRow(
             payload: $payload,
             model: $model,
             uploader: $uploader,
             disk: $disk,
             fullPath: $fullPath,
-            mimeType: $this->detectedMime($file),
+            mimeType: $detectedMime,
             size: (int) $file->getSize(),
-            meta: [],
+            meta: $dimensions ?? [],
         );
 
         return ['media' => $media, 'url' => $media->url()];
@@ -639,9 +645,8 @@ final readonly class UploadMediaAction
             $replacedFileName = null;
             $replacedDisk = null;
             $replacedConversionsDisk = null;
-            $replacedConversions = [];
             $replacedResponsive = null;
-            $media = DB::transaction(function () use ($payload, $model, $uploader, $disk, $conversionsDisk, $fullPath, $mimeType, $size, $meta, $isSingle, &$replacedFileName, &$replacedDisk, &$replacedConversionsDisk, &$replacedConversions, &$replacedResponsive): Media {
+            $media = DB::transaction(function () use ($payload, $model, $uploader, $disk, $conversionsDisk, $fullPath, $mimeType, $size, $meta, $isSingle, &$replacedFileName, &$replacedDisk, &$replacedConversionsDisk, &$replacedResponsive): Media {
                 $file = $payload->file;
 
                 if ($isSingle) {
@@ -656,7 +661,6 @@ final readonly class UploadMediaAction
                         $replacedFileName = $existing->file_name;
                         $replacedDisk = $existing->disk;
                         $replacedConversionsDisk = $existing->conversions_disk ?? $existing->disk;
-                        $replacedConversions = $existing->conversions()->get(['id', 'disk', 'path'])->all();
                         $replacedResponsive = $existing->responsive_images;
                         $fileName = basename($fullPath);
                         $name = pathinfo($fileName, PATHINFO_FILENAME);
@@ -670,11 +674,11 @@ final readonly class UploadMediaAction
                             'size' => $size,
                             'visibility' => $this->resolveVisibility($payload->collectionName, $model)->value,
                             'original_name' => $file->getClientOriginalName(),
-                            'original_extension' => $file->getClientOriginalExtension(),
                             'sha256' => $this->hashStoredFile($disk, $fullPath),
                             'meta' => $meta,
                             'manipulations' => $payload->manipulations,
                             'custom_properties' => $existing->custom_properties,
+                            'generated_conversions' => [],
                             'responsive_images' => [],
                             'order_column' => $existing->order_column,
                         ]);
@@ -714,9 +718,9 @@ final readonly class UploadMediaAction
                     'size' => $size,
                     'visibility' => $this->resolveVisibility($payload->collectionName, $model)->value,
                     'original_name' => $file->getClientOriginalName(),
-                    'original_extension' => $file->getClientOriginalExtension(),
                     'sha256' => $this->hashStoredFile($disk, $fullPath),
                     'manipulations' => $payload->manipulations,
+                    'generated_conversions' => [],
                     'responsive_images' => [],
                     'meta' => $meta,
                     'custom_properties' => null,
@@ -743,11 +747,6 @@ final readonly class UploadMediaAction
                 Storage::disk($oldDisk)->delete($this->originalUploadPath($model, $media->collection_name, $replacedFileName));
                 Storage::disk($oldConversionsDisk)->deleteDirectory($media->getDerivedConversionsDirectory());
                 Storage::disk($oldConversionsDisk)->deleteDirectory($media->getConversionsDirectory());
-
-                foreach ($replacedConversions as $oldConversion) {
-                    Storage::disk($oldConversion->disk)->delete($oldConversion->path);
-                    $oldConversion->delete();
-                }
 
                 if ($replacedResponsive !== null) {
                     foreach ($replacedResponsive as $info) {

@@ -110,7 +110,7 @@ describe('Media extension guard', function (): void {
         $accepted = $owner->addMedia(UploadedFile::fake()->createWithContent('doc.pdf', "%PDF-1.4\nbody\n%%EOF"))
             ->toMediaCollection('docs');
 
-        expect($accepted->original_extension)->toBe('pdf')
+        expect(pathinfo($accepted->original_name ?? '', PATHINFO_EXTENSION))->toBe('pdf')
             ->and(fn (): mixed => $owner->addMedia(UploadedFile::fake()->createWithContent('note.txt', 'hello world'))->toMediaCollection('docs'))->toThrow(InvalidArgumentException::class);
     });
 

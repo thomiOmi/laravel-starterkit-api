@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Media\Actions;
 
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
 use Modules\Media\Services\MediaConversionService;
 
 /**
@@ -20,7 +19,7 @@ final readonly class GenerateConversionAction
     /**
      * @param  array{width?: int, height?: int, fit?: string, format?: string, quality?: int}|null  $config
      */
-    public function handle(Media $media, string $conversion, ?array $config = null): MediaConversion
+    public function handle(Media $media, string $conversion, ?array $config = null): bool
     {
         $cfg = $config ?? [];
 

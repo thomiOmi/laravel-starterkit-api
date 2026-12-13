@@ -13,10 +13,8 @@ use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +26,7 @@ use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\MediaCollection;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
@@ -45,10 +44,10 @@ use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
  * @property int $size The file size in bytes.
  * @property MediaVisibilityEnum $visibility Who may access the media.
  * @property string|null $original_name The original client file name.
- * @property string|null $original_extension The original file extension.
  * @property string|null $sha256 The SHA-256 checksum of the stored file.
  * @property array<string, mixed>|null $manipulations JSON manipulations per conversion.
  * @property array<string, mixed>|null $custom_properties Application-level metadata.
+ * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
  * @property array<int, array{path: string, size: int|null}>|null $responsive_images JSON responsive data keyed by width.
  * @property array<string, mixed>|null $meta Free-form metadata (dimensions, etc.).
  * @property MediaProcessingStatus $processing_status Conversion processing state.
@@ -58,7 +57,7 @@ use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
  * @property string|null $uploaded_by_type The uploader model class.
  * @property string|null $uploaded_by_id The uploader model key.
  */
-#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'original_extension', 'sha256', 'manipulations', 'custom_properties', 'responsive_images', 'meta', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
+#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'sha256', 'manipulations', 'custom_properties', 'generated_conversions', 'responsive_images', 'meta', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
 #[UseEloquentBuilder(MediaBuilder::class)]
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
@@ -78,7 +77,7 @@ class Media extends Model
             }
 
             if (empty($model->file_name) && ! empty($model->name)) {
-                $ext = $model->original_extension ?? 'bin';
+                $ext = pathinfo($model->original_name ?? $model->file_name ?? '', PATHINFO_EXTENSION) ?: 'bin';
                 $model->file_name = $model->name.'.'.$ext;
             }
         });
@@ -204,42 +203,86 @@ class Media extends Model
         return $query->orderBy('order_column')->oldest();
     }
 
-    /**
-     * Get the conversions for the media.
-     *
-     * @return HasMany<MediaConversion, $this>
-     */
-    public function conversions(): HasMany
-    {
-        return $this->hasMany(MediaConversion::class, 'media_id');
-    }
-
     public function hasGeneratedConversion(string $name): bool
     {
-        if ($this->relationLoaded('conversions')) {
-            $conversions = $this->getRelation('conversions');
+        $flags = is_array($this->generated_conversions) ? $this->generated_conversions : [];
 
-            return $conversions instanceof Collection && $conversions->contains('name', $name);
-        }
-
-        return $this->conversions()->where('name', $name)->exists();
+        return (bool) ($flags[$name] ?? false);
     }
 
-    public function getConversion(string $name): ?MediaConversion
+    /**
+     * Mark the named conversion as not generated.
+     *
+     * The flag key is created when absent so later atomic JSON path updates
+     * operate on a non-null column containing the key.
+     */
+    public function markAsConversionNotGenerated(string $name): void
     {
-        if ($this->relationLoaded('conversions')) {
-            $conversions = $this->getRelation('conversions');
+        $flags = is_array($this->generated_conversions) ? $this->generated_conversions : [];
+        $flags[$name] = false;
 
-            if (! $conversions instanceof Collection) {
-                return $this->conversions()->where('name', $name)->first();
-            }
+        $this->forceFill(['generated_conversions' => $flags])->save();
+    }
 
-            $conversion = $conversions->firstWhere('name', $name);
-
-            return $conversion instanceof MediaConversion ? $conversion : null;
+    /**
+     * Locate the stored file for a successfully generated named conversion.
+     *
+     * Conversion files are named through the configured file namer inside
+     * the conversions directory; the flag decides whether a file is expected
+     * to exist at all, this method only resolves where it lives.
+     */
+    public function conversionPath(string $name): ?string
+    {
+        if (! $this->hasGeneratedConversion($name)) {
+            return null;
         }
 
-        return $this->conversions()->where('name', $name)->first();
+        $directory = $this->getConversionsDirectory();
+        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($this->file_name, $name), PATHINFO_FILENAME);
+
+        foreach ($disk->files($directory) as $path) {
+            if (str_starts_with(basename($path), $stem.'.')) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Oriented pixel width recorded in meta at upload, if known.
+     */
+    public function width(): ?int
+    {
+        $meta = is_array($this->meta) ? $this->meta : [];
+        $width = $meta['width'] ?? null;
+
+        return is_numeric($width) ? (int) $width : null;
+    }
+
+    /**
+     * Oriented pixel height recorded in meta at upload, if known.
+     */
+    public function height(): ?int
+    {
+        $meta = is_array($this->meta) ? $this->meta : [];
+        $height = $meta['height'] ?? null;
+
+        return is_numeric($height) ? (int) $height : null;
+    }
+
+    /**
+     * Oriented dimensions recorded in meta at upload, if both are known.
+     *
+     * @return array{width: int, height: int}|null
+     */
+    public function dimensions(): ?array
+    {
+        $width = $this->width();
+        $height = $this->height();
+
+        return $width !== null && $height !== null ? ['width' => $width, 'height' => $height] : null;
     }
 
     /**
@@ -253,13 +296,13 @@ class Media extends Model
                 return null;
             }
 
-            $conv = $this->getConversion($conversion);
+            $path = $this->conversionPath($conversion);
 
-            if (! $conv instanceof MediaConversion) {
+            if ($path === null) {
                 return null;
             }
 
-            return $this->versionedUrl(Storage::disk($conv->disk)->url($conv->path));
+            return $this->versionedUrl(Storage::disk($this->conversions_disk ?? $this->disk)->url($path));
         }
 
         if (! $this->isPublic()) {
@@ -317,10 +360,7 @@ class Media extends Model
             return $this->resolvePathGenerator()->getPath($this);
         }
 
-        // Conversion files live where the conversion row says, not where
-        // the path generator would synthesize: the database is the source
-        // of truth for generated derivatives.
-        return $this->getConversion($conversion)?->path;
+        return $this->conversionPath($conversion);
     }
 
     /**
@@ -513,6 +553,7 @@ class Media extends Model
             'meta' => 'array',
             'manipulations' => 'array',
             'custom_properties' => 'array',
+            'generated_conversions' => 'array',
             'responsive_images' => 'array',
             'processing_status' => MediaProcessingStatus::class,
             'processed_at' => 'datetime',

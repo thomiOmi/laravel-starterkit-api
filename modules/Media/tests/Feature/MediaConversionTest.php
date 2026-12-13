@@ -30,12 +30,14 @@ describe('Media conversions', function (): void {
         assertSuccessResponse($response, 201);
 
         $media = Media::query()->firstOrFail();
-        expect($media->conversions()->count())->toBe(2);
+        $flags = is_array($media->generated_conversions) ? $media->generated_conversions : [];
+        expect(collect($flags)->filter(fn ($generated): bool => (bool) $generated)->count())->toBe(2)
+            ->and($media->hasGeneratedConversion('thumbnail'))->toBeTrue();
 
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
-        expect($conversion->name)->toBe('thumbnail')
-            ->and(Storage::disk('public')->exists($conversion->path))->toBeTrue()
-            ->and($media->url('thumbnail'))->toBe(Storage::disk('public')->url($conversion->path));
+        $conversionPath = $media->conversionPath('thumbnail');
+        expect($conversionPath)->toBeString()
+            ->and(Storage::disk('public')->exists($conversionPath ?? ''))->toBeTrue()
+            ->and($media->url('thumbnail'))->toBe(Storage::disk('public')->url($conversionPath ?? ''));
     });
 
     it('returns null url for missing conversion', function (): void {
@@ -46,7 +48,7 @@ describe('Media conversions', function (): void {
             ->and($media->hasGeneratedConversion('missing'))->toBeFalse();
     });
 
-    it('binds the named conversion etag to the media content version', function (): void {
+    it('marks the named conversion generated after regeneration', function (): void {
         config(['media.queue' => false]);
 
         $user = loginAsUser();
@@ -58,13 +60,17 @@ describe('Media conversions', function (): void {
         ])->assertCreated();
 
         $media = Media::query()->firstOrFail();
-        $conversion = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
-        $originalEtag = $conversion->etag;
+        $originalPath = $media->conversionPath('thumbnail');
 
-        expect($originalEtag)->toBeString()->not->toBeEmpty();
+        expect($originalPath)->toBeString()
+            ->and($media->hasGeneratedConversion('thumbnail'))->toBeTrue();
 
         $media->update(['sha256' => str_repeat('a', 64)]);
-        resolve(MediaConversionService::class)->generateOne($media, 'thumbnail', [
+        $media->markAsConversionNotGenerated('thumbnail');
+
+        expect($media->hasGeneratedConversion('thumbnail'))->toBeFalse();
+
+        $generated = resolve(MediaConversionService::class)->generateOne($media, 'thumbnail', [
             'width' => 32,
             'height' => 32,
             'fit' => 'cover',
@@ -72,10 +78,9 @@ describe('Media conversions', function (): void {
             'quality' => 80,
         ]);
 
-        $regenerated = $media->conversions()->where('name', 'thumbnail')->firstOrFail();
-
-        expect($regenerated->etag)->toBeString()
-            ->and($regenerated->etag)->not->toBe($originalEtag);
+        expect($generated)->toBeTrue()
+            ->and($media->fresh()?->hasGeneratedConversion('thumbnail'))->toBeTrue()
+            ->and($media->conversionPath('thumbnail'))->toBe($originalPath);
     });
 
     it('rejects an unknown fit in named conversion config', function (): void {

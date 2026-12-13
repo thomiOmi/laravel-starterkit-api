@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Modules\Media\Services;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
 use Modules\Media\Support\AnimatedImage;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\MediaConversion as MediaConversionDefinition;
@@ -47,7 +47,7 @@ final readonly class MediaConversionService
     /**
      * Generate all configured conversions for the given media.
      *
-     * @return array<string, MediaConversion>
+     * @return array<string, bool> Map of conversion name to true for conversions generated in this run.
      */
     public function generate(Media $media): array
     {
@@ -88,9 +88,10 @@ final readonly class MediaConversionService
     /**
      * Generate a single named conversion using the model definitions.
      *
-     * Returns null when the conversion is not defined for the media.
+     * Returns null when the conversion is not defined for the media, and
+     * false when generation was attempted but failed.
      */
-    public function generateNamed(Media $media, string $name): ?MediaConversion
+    public function generateNamed(Media $media, string $name): ?bool
     {
         if (! str_starts_with($media->mime_type, 'image/')) {
             return null;
@@ -111,7 +112,7 @@ final readonly class MediaConversionService
                 'error' => $throwable->getMessage(),
             ]);
 
-            return null;
+            return false;
         }
     }
 
@@ -203,7 +204,7 @@ final readonly class MediaConversionService
      *
      * @param  array{width?: int|null, height?: int|null, fit?: string, format?: string, quality?: int}  $cfg
      */
-    public function generateOne(Media $media, string $name, array $cfg): MediaConversion
+    public function generateOne(Media $media, string $name, array $cfg): bool
     {
         $sourceDisk = $media->disk;
         $disk = $media->conversions_disk ?? $media->disk;
@@ -265,34 +266,16 @@ final readonly class MediaConversionService
         // Store conversion file.
         $image->storeAs(dirname($conversionPath), basename($conversionPath), $disk, StorageOptions::forVisibility($media->visibility->value));
 
-        $mime = $image->mimeType();
+        $flags = is_array($media->generated_conversions) ? $media->generated_conversions : [];
 
-        try {
-            $size = (int) Storage::disk($disk)->size($conversionPath);
-        } catch (Throwable) {
-            $size = null;
+        if (! array_key_exists($name, $flags)) {
+            $flags[$name] = false;
+            $media->forceFill(['generated_conversions' => $flags])->save();
         }
 
-        $etag = hash('xxh128', implode('|', [
-            $media->sha256 ?? (string) $media->updated_at?->timestamp,
-            $media->id,
-            $name,
-            $format,
-            $width,
-            $height,
-            $fit,
-            $quality,
-        ]));
+        DB::table($media->getTable())->where('id', $media->getKey())->update(['generated_conversions->'.$name => true]);
+        $media->refresh();
 
-        return $media->conversions()->updateOrCreate(
-            ['name' => $name],
-            [
-                'disk' => $disk,
-                'path' => $conversionPath,
-                'mime_type' => $mime,
-                'size' => $size,
-                'etag' => $etag,
-            ]
-        );
+        return true;
     }
 }

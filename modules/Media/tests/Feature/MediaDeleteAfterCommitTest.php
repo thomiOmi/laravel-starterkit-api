@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Tests\Support\RecordingOrderFileRemover;
@@ -130,9 +129,10 @@ describe('media delete after commit', function (): void {
             ->and($warnings[0]['context']['error'])->toBe('storage down');
     });
 
-    it('removes conversions and responsive files even though their rows cascade', function (): void {
+    it('removes conversions and responsive files when the media is deleted', function (): void {
         $media = MediaFactory::new()->createOne([
             'conversions_disk' => 'local',
+            'generated_conversions' => ['thumbnail' => true],
             'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]],
         ]);
         $original = $media->getPath() ?? '';
@@ -145,18 +145,9 @@ describe('media delete after commit', function (): void {
         Storage::disk('local')->put($responsive, 'responsive');
         Storage::disk('local')->put($derived.'/w32-abcdef12.webp', 'variant');
 
-        $media->conversions()->create([
-            'name' => 'thumbnail',
-            'disk' => 'local',
-            'path' => $conversion,
-            'mime_type' => 'image/webp',
-            'size' => 10,
-            'etag' => 'test',
-        ]);
-
         $media->delete();
 
-        expect(MediaConversion::query()->where('media_id', $media->id)->exists())->toBeFalse();
+        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse();
         Storage::disk('public')->assertMissing($original);
         Storage::disk('local')->assertMissing($conversion);
         Storage::disk('local')->assertMissing($responsive);
@@ -182,6 +173,7 @@ describe('media delete after commit', function (): void {
     it('keeps the file when deleting is cancelled', function (): void {
         $media = MediaFactory::new()->createOne([
             'conversions_disk' => 'local',
+            'generated_conversions' => ['thumbnail' => true],
             'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]],
         ]);
         $path = $media->getPath() ?? '';
@@ -193,15 +185,6 @@ describe('media delete after commit', function (): void {
         Storage::disk('local')->put($conversion, 'conversion');
         Storage::disk('local')->put($responsive, 'responsive');
         Storage::disk('local')->put($derived.'/w32-abcdef12.webp', 'variant');
-
-        $media->conversions()->create([
-            'name' => 'thumbnail',
-            'disk' => 'local',
-            'path' => $conversion,
-            'mime_type' => 'image/webp',
-            'size' => 10,
-            'etag' => 'test',
-        ]);
 
         mediaDeleteAfterCommitCancelDeleting(true);
 

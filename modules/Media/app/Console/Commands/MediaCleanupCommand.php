@@ -10,7 +10,6 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
 use Modules\Media\Support\MediaPrefix;
 
 #[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files}')]
@@ -179,6 +178,20 @@ final class MediaCleanupCommand extends Command
             $directories[] = $media->getResponsiveImagesDirectory();
             $derived[] = $media->getDerivedConversionsDirectory();
 
+            $generated = is_array($media->generated_conversions) ? $media->generated_conversions : [];
+
+            foreach ($generated as $name => $flag) {
+                if (! (bool) $flag) {
+                    continue;
+                }
+
+                $conversionPath = $media->conversionPath((string) $name);
+
+                if (is_string($conversionPath) && $conversionPath !== '') {
+                    $known[$conversionPath] = true;
+                }
+            }
+
             $responsive = $media->responsive_images;
 
             if (! is_array($responsive)) {
@@ -189,12 +202,6 @@ final class MediaCleanupCommand extends Command
                 if ($info['path'] !== '') {
                     $known[$info['path']] = true;
                 }
-            }
-        }
-
-        foreach (MediaConversion::query()->pluck('path')->all() as $path) {
-            if (is_string($path) && $path !== '') {
-                $known[$path] = true;
             }
         }
 

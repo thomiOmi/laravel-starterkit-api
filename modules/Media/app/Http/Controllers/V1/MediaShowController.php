@@ -28,7 +28,7 @@ final readonly class MediaShowController extends Controller
     {
         Gate::authorize('view', $media);
 
-        $media->loadMissing(['conversions', 'model']);
+        $media->loadMissing('model');
 
         $expires = $showRequest->expiresMinutes();
         $url = $expires !== null

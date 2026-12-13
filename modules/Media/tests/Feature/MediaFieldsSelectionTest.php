@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Controllers\V1\MediaListController;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 covers(MediaListController::class);
 
@@ -32,16 +33,12 @@ describe('GET /api/v1/media with sparse fields', function (): void {
 
     it('keeps conversions and the owner model usable when fields are sparse', function (): void {
         $user = loginAsUser();
-        $media = MediaFactory::new()->forModel($user)->public()->createOne();
-        $media->conversions()->create([
-            'name' => 'medium',
-            'disk' => 'public',
-            'path' => 'conversions/medium.png',
-            'mime_type' => 'image/png',
-            'size' => 10,
-            'etag' => 'etag',
+        $media = MediaFactory::new()->forModel($user)->public()->createOne([
+            'generated_conversions' => ['medium' => true],
         ]);
-        Storage::disk('public')->put('conversions/medium.png', 'content');
+        $conversionFile = resolve(MediaFileNamer::class)
+            ->conversionFileName($media->file_name, 'medium');
+        Storage::disk('public')->put($media->getConversionsDirectory().'/'.basename($conversionFile), 'content');
 
         $response = $this->getJson('/api/v1/media?fields[media]=id,name');
 

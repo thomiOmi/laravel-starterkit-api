@@ -101,7 +101,7 @@ describe('animated media in a converting collection', function (): void {
 
         expect($processed->processing_status->value)->toBe('processed')
             ->and($processed->processing_error)->toBeNull()
-            ->and($processed->conversions()->count())->toBe(0);
+            ->and(collect(is_array($processed->generated_conversions) ? $processed->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0);
 
         Event::assertNotDispatched(MediaProcessingFailed::class);
     })->with([
