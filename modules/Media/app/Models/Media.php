@@ -24,10 +24,10 @@ use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\MediaCollection;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 

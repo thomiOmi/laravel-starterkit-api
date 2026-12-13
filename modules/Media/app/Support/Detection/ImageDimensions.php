@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Support;
+namespace Modules\Media\Support\Detection;
 
 /**
  * Fast image dimension probing without a full decode.

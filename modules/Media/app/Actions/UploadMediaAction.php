@@ -13,22 +13,22 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\Manipulations;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Events\MediaCreated;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Events\MediaUploaded;
 use Modules\Media\Jobs\ProcessMediaJob;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
-use Modules\Media\Services\MediaConversionService;
-use Modules\Media\Support\AnimatedImage;
+use Modules\Media\Services\ConversionGenerator;
+use Modules\Media\Support\Detection\AnimatedImage;
+use Modules\Media\Support\Detection\FileHash;
+use Modules\Media\Support\Detection\ImageDimensions;
+use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\DisallowedExtensions;
-use Modules\Media\Support\FileHash;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\ImageDimensions;
-use Modules\Media\Support\ImageManipulations;
-use Modules\Media\Support\MediaCollection;
-use Modules\Media\Support\MediaMimeType;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\StorageOptions;
 use RuntimeException;
@@ -151,7 +151,7 @@ final readonly class UploadMediaAction
             if ($modelConversions !== null) {
                 try {
                     // For model-driven, generate via service but respect performOnCollections
-                    resolve(MediaConversionService::class)->generate($media);
+                    resolve(ConversionGenerator::class)->generate($media);
                 } catch (Throwable $exception) {
                     Log::warning('Media conversions failed.', ['media_id' => $media->id, 'error' => $exception->getMessage()]);
                     event(new MediaProcessingFailed($media, $exception->getMessage()));
@@ -215,7 +215,7 @@ final readonly class UploadMediaAction
         $disk = $this->resolveDisk($payload, $visibility);
         $this->guardDiskAlignment($visibility, $disk, $payload->conversionsDisk);
         $image = Image::fromUpload($payload->file)->orient()->optimize();
-        $image = ImageManipulations::apply($image, $payload->manipulations);
+        $image = Manipulations::apply($image, $payload->manipulations);
 
         $storedPath = $image->store(dirname($this->originalUploadPath($model, $payload->collectionName, $payload->file->hashName())), $disk, StorageOptions::forVisibility($visibility->value, $payload->customHeaders));
 

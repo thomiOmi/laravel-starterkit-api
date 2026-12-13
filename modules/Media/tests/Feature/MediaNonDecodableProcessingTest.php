@@ -16,7 +16,7 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
 
 describe('formats with no decodable still image', function (): void {
@@ -87,7 +87,7 @@ describe('formats with no decodable still image', function (): void {
         Storage::disk($media->disk)->put($media->getPath() ?? '', fixtureBytes($kind));
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class),
         );
 

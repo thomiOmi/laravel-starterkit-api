@@ -7,7 +7,7 @@ namespace Modules\Media\Support\Downloaders;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\MediaMimeType;
 use Override;
 use Throwable;
 

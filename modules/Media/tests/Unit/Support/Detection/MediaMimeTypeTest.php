@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\MediaMimeType;
 
 covers(MediaMimeType::class);
 

@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Jobs\ProcessMediaJob;
-use Modules\Media\Support\FileAdder;
+use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\Traits\InteractsWithMedia;
 
 covers(FileAdder::class);

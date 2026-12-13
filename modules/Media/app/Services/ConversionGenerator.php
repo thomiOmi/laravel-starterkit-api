@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\Conversion as MediaConversionDefinition;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\AnimatedImage;
+use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\MediaConversion as MediaConversionDefinition;
 use Modules\Media\Support\StorageOptions;
 use RuntimeException;
 use Throwable;
@@ -22,7 +22,7 @@ use Throwable;
 /**
  * Generates configured image conversions for a media item.
  */
-final readonly class MediaConversionService
+final readonly class ConversionGenerator
 {
     /** @var list<string> */
     private const array UNDECODABLE_MIMES = ['image/heic', 'image/heif'];

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Support;
+namespace Modules\Media\Conversions;
 
 use Illuminate\Image\Image;
 use InvalidArgumentException;
@@ -10,7 +10,7 @@ use InvalidArgumentException;
 /**
  * Applies the supported image manipulations to an image instance.
  */
-final class ImageManipulations
+final class Manipulations
 {
     /**
      * @param  array<string, mixed>  $manipulations

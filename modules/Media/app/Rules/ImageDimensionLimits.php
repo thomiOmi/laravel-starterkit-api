@@ -7,8 +7,8 @@ namespace Modules\Media\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Support\ImageDimensions;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\ImageDimensions;
+use Modules\Media\Support\Detection\MediaMimeType;
 
 /**
  * Rejects images whose probed dimensions exceed the configured limits.

@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Media\Actions\GenerateOnDemandConversionAction;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\MediaConversion;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,7 +39,7 @@ final readonly class MediaModifierController extends Controller
 
         try {
             /** @var array<string, mixed> $parsed */
-            $parsed = MediaConversion::parse($modifiers);
+            $parsed = Conversion::parse($modifiers);
         } catch (InvalidArgumentException $invalidArgumentException) {
             throw ValidationException::withMessages(['modifiers' => $invalidArgumentException->getMessage()]);
         }
@@ -51,7 +51,7 @@ final readonly class MediaModifierController extends Controller
         }
 
         $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
-        $cacheKey = MediaConversion::toCacheKey($parsed, $version);
+        $cacheKey = Conversion::toCacheKey($parsed, $version);
         $etag = '"'.hash('xxh128', $version.'|'.$media->id.'|'.$cacheKey.'|'.$format).'"';
 
         if (request()->headers->get('If-None-Match') === $etag) {
@@ -61,7 +61,7 @@ final readonly class MediaModifierController extends Controller
             return $notModified;
         }
 
-        $conversionPath = MediaConversion::derivedPath($media, $parsed, $cacheKey, $format);
+        $conversionPath = Conversion::derivedPath($media, $parsed, $cacheKey, $format);
         $disk = Storage::disk($media->conversions_disk ?? $media->disk);
         $isPublic = $media->isPublic();
 

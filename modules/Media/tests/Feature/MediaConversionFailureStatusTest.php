@@ -12,7 +12,7 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionGenerator;
 
 describe('processing status when conversions fail', function (): void {
     beforeEach(function (): void {
@@ -50,7 +50,7 @@ describe('processing status when conversions fail', function (): void {
         $media = $user->addMedia(UploadedFile::fake()->image('seed.png', 40, 40))->toMediaCollection('avatars');
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class),
         );
 
@@ -65,7 +65,7 @@ describe('processing status when conversions fail', function (): void {
         Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.png', 40, 40)->getContent());
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class),
         );
 

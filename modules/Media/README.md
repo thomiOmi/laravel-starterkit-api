@@ -20,7 +20,7 @@ Polymorphic media library: one `media` table stores files for any owning model, 
 | Policies | `MediaPolicy` |
 | Providers | module, route, event wiring |
 | Rules | `AllowedFileName`, `DetectedMimeType`, `ImageDimensionLimits`, `MaxFileSizeByType` |
-| Services | `MediaConversionService` |
+| Services | `ConversionGenerator` |
 | Support | path, naming, URL, download, removal, scanning, detection, value objects |
 | Traits | `InteractsWithMedia` |
 
@@ -43,7 +43,7 @@ Boundary rule: Media must not import IAM (ADR-0045). No production file under `m
 - Disk selection: public media uses `media.disk` (default `public`), everything else uses `media.private_disk` (default `local`) (`UploadMediaAction::resolveDisk`); explicit mismatches between disk and visibility are rejected (`UploadMediaAction::guardDiskAlignment`).
 - Path layout: original `{media.prefix}/{collection_name}/{file_name}` (`DefaultPathGenerator::getPath`, `MediaPrefix::basePath`); eager conversions under `conversions/{id}` (`getPathForConversions`); on-demand cache under `conversions/derived/{id}` (`getPathForDerivedConversions`); responsive siblings under `{original dir}/responsive-images` (`getPathForResponsiveImages`). The path generator owns all four directories (`MediaPathGenerator`) and per-model overrides come from `media.custom_path_generators` (`Media` model).
 - Upload flow: guards run first (`UploadMediaAction`); supported images are re-encoded, animated images are stored byte-for-byte without re-encode, other files are stored unchanged; `MediaUploaded` and `MediaCreated` fire before conversion work is dispatched.
-- Eager conversions: `MediaConversionService::generate()` skips non-image media, animated images and formats known to be undecodable, and logs per-conversion failures without aborting the rest.
+- Eager conversions: `ConversionGenerator::generate()` skips non-image media, animated images and formats known to be undecodable, and logs per-conversion failures without aborting the rest.
 - On-demand modifiers: cache key and ETag derive from version, id, modifiers, and format (`MediaModifierController`), `If-None-Match` returns 304, generation is guarded by a 60 second lock with a 10 second block, public responses get max-age while private ones get `private, no-store`.
 - Responsive images: target widths come from `media.responsive.widths` and never exceed the source width (`GenerateResponsiveImagesAction`).
 - URLs: `Media::url()` returns null for private media and resolves conversions through the conversion disk; `signedUrl()` signs route `api.v1.media.file`; `DefaultUrlGenerator` tries the disk temporary URL and falls back to the signed route for local disks; `media.version_urls` appends `?v={timestamp}`; `getSrcset()` builds `w` descriptors from generated siblings.

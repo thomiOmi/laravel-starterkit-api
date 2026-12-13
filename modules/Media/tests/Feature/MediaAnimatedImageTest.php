@@ -7,7 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\AnimatedImage;
+use Modules\Media\Support\Detection\AnimatedImage;
 
 covers(MediaUploadController::class);
 

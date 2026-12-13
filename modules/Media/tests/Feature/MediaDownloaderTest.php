@@ -7,8 +7,8 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
-use Modules\Media\Support\MediaMimeType;
 use Modules\Media\Tests\Support\FixedContentDownloader;
 
 covers(DefaultDownloader::class);

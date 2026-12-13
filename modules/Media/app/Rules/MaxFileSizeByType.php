@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
 use Modules\Media\Enums\MediaType;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\MediaMimeType;
 
 /**
  * Applies the per-type upload limit, falling back to the global max_size.

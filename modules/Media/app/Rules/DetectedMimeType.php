@@ -7,7 +7,7 @@ namespace Modules\Media\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\MediaMimeType;
 
 /**
  * Rejects files whose sniffed content mime is blocked or mismatches

@@ -122,7 +122,7 @@ final readonly class GenerateResponsiveImagesAction
     /**
      * Keep a failed sibling visible without failing the whole conversion job.
      *
-     * Responsive siblings are optional, and MediaConversionService already
+     * Responsive siblings are optional, and ConversionGenerator already
      * logs and skips failed named conversions, so matching that behavior
      * avoids turning a partial image failure into a failed media record.
      */

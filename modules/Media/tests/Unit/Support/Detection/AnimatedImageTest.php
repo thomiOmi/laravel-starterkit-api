@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
-use Modules\Media\Support\AnimatedImage;
+use Modules\Media\Support\Detection\AnimatedImage;
 
 covers(AnimatedImage::class);
 

@@ -8,10 +8,10 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
+use Modules\Media\Conversions\Conversion;
+use Modules\Media\MediaCollections\FileAdder;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\FileAdder;
-use Modules\Media\Support\MediaCollection;
-use Modules\Media\Support\MediaConversion;
 
 /**
  * Contract for models that own media.
@@ -42,7 +42,7 @@ interface HasMedia
 
     public function addMediaCollection(string $name): MediaCollection;
 
-    public function addMediaConversion(string $name): MediaConversion;
+    public function addMediaConversion(string $name): Conversion;
 
     public function getMediaCollection(string $name): ?MediaCollection;
 
@@ -57,7 +57,7 @@ interface HasMedia
     public function getRegisteredMediaCollections(): array;
 
     /**
-     * @return array<string, MediaConversion>
+     * @return array<string, Conversion>
      */
     public function getMediaConversions(?Media $media = null): array;
 

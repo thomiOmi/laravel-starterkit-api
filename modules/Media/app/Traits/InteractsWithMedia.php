@@ -12,11 +12,11 @@ use InvalidArgumentException;
 use LogicException;
 use Modules\Media\Actions\DeleteMediaAction;
 use Modules\Media\Actions\ReorderMediaAction;
+use Modules\Media\Conversions\Conversion;
+use Modules\Media\MediaCollections\FileAdder;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Downloaders\MediaDownloader;
-use Modules\Media\Support\FileAdder;
-use Modules\Media\Support\MediaCollection;
-use Modules\Media\Support\MediaConversion;
 
 /**
  * Provides media relationship and helper methods for owning models.
@@ -300,7 +300,7 @@ trait InteractsWithMedia
     /** @var array<string, MediaCollection> */
     private array $mediaCollections = [];
 
-    /** @var array<string, MediaConversion> */
+    /** @var array<string, Conversion> */
     private array $mediaConversions = [];
 
     public function addMediaCollection(string $name): MediaCollection
@@ -311,9 +311,9 @@ trait InteractsWithMedia
         return $collection;
     }
 
-    public function addMediaConversion(string $name): MediaConversion
+    public function addMediaConversion(string $name): Conversion
     {
-        $conversion = new MediaConversion($name);
+        $conversion = new Conversion($name);
         $this->mediaConversions[$name] = $conversion;
 
         return $conversion;
@@ -349,7 +349,7 @@ trait InteractsWithMedia
     }
 
     /**
-     * @return array<string, MediaConversion>
+     * @return array<string, Conversion>
      */
     public function getMediaConversions(?Media $media = null): array
     {

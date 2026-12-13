@@ -21,7 +21,7 @@ use Modules\Media\Events\MediaProcessed;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
 
 covers(ProcessMediaJob::class);
@@ -81,7 +81,7 @@ describe('ProcessMediaJob', function (): void {
             ->toMediaCollection('avatars');
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class)
         );
 
@@ -108,7 +108,7 @@ describe('ProcessMediaJob', function (): void {
 
         expect(function () use ($media): void {
             new ProcessMediaJob((string) $media->id)->handle(
-                resolve(MediaConversionService::class),
+                resolve(ConversionGenerator::class),
                 resolve(GenerateResponsiveImagesAction::class)
             );
         })->toThrow(RuntimeException::class);
@@ -122,7 +122,7 @@ describe('ProcessMediaJob', function (): void {
 
     it('logs and returns when the media row no longer exists', function (): void {
         new ProcessMediaJob('01MISSING')->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class)
         );
 
@@ -137,7 +137,7 @@ describe('ProcessMediaJob', function (): void {
         Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.jpg', 100, 80)->getContent());
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class)
         );
 
@@ -159,7 +159,7 @@ describe('ProcessMediaJob', function (): void {
 
         expect(function () use ($media): void {
             new ProcessMediaJob((string) $media->id)->handle(
-                resolve(MediaConversionService::class),
+                resolve(ConversionGenerator::class),
                 resolve(GenerateResponsiveImagesAction::class)
             );
         })->toThrow(RuntimeException::class);
@@ -174,7 +174,7 @@ describe('ProcessMediaJob', function (): void {
         Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.jpg', 100, 80)->getContent());
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class)
         );
 
@@ -185,7 +185,7 @@ describe('ProcessMediaJob', function (): void {
         $afterFirstRun = array_keys($first->responsive_images);
 
         new ProcessMediaJob((string) $media->id)->handle(
-            resolve(MediaConversionService::class),
+            resolve(ConversionGenerator::class),
             resolve(GenerateResponsiveImagesAction::class)
         );
 

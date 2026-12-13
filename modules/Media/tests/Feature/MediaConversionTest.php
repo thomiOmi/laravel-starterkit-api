@@ -7,7 +7,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionGenerator;
 
 describe('Media conversions', function (): void {
     beforeEach(function (): void {
@@ -70,7 +70,7 @@ describe('Media conversions', function (): void {
 
         expect($media->hasGeneratedConversion('thumbnail'))->toBeFalse();
 
-        $generated = resolve(MediaConversionService::class)->generateOne($media, 'thumbnail', [
+        $generated = resolve(ConversionGenerator::class)->generateOne($media, 'thumbnail', [
             'width' => 32,
             'height' => 32,
             'fit' => 'cover',
@@ -96,7 +96,7 @@ describe('Media conversions', function (): void {
 
         $media = Media::query()->firstOrFail();
 
-        expect(fn () => resolve(MediaConversionService::class)->generateOne($media, 'bad', [
+        expect(fn () => resolve(ConversionGenerator::class)->generateOne($media, 'bad', [
             'width' => 32,
             'height' => 32,
             'fit' => 'stretch',

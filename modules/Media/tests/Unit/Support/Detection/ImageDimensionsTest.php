@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Support\ImageDimensions;
+use Modules\Media\Support\Detection\ImageDimensions;
 
 covers(ImageDimensions::class);
 

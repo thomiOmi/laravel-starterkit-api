@@ -15,7 +15,7 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Events\MediaProcessed;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionGenerator;
 use RuntimeException;
 use Throwable;
 
@@ -38,7 +38,7 @@ final class ProcessMediaJob implements ShouldQueue
         public readonly string $mediaId,
     ) {}
 
-    public function handle(MediaConversionService $service, GenerateResponsiveImagesAction $responsive): void
+    public function handle(ConversionGenerator $service, GenerateResponsiveImagesAction $responsive): void
     {
         $startedAt = microtime(true);
         $media = Media::query()->find($this->mediaId);

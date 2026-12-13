@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Enums\MediaType;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\MediaMimeType;
 
 covers(MediaUploadController::class);
 

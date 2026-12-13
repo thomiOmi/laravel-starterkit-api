@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Support;
+namespace Modules\Media\Conversions;
 
 use InvalidArgumentException;
 use Modules\Media\Models\Media;
@@ -12,7 +12,7 @@ use Modules\Media\Models\Media;
  *
  * Also parses on-the-fly modifiers (previously MediaModifier) via fromModifiers().
  */
-final class MediaConversion
+final class Conversion
 {
     /** @var array<int, string> */
     public const array ALLOWED_FITS = ['contain', 'cover', 'fill'];

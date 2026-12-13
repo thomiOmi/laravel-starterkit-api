@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Support;
+namespace Modules\Media\Support\Detection;
 
 use Symfony\Component\Mime\MimeTypes;
 use Throwable;

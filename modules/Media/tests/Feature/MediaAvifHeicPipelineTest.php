@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
 
 /**
@@ -91,7 +91,7 @@ describe('AVIF and HEIC conversion pipeline (observed behavior)', function (): v
         $media = $owner->addMedia(UploadedFile::fake()->createWithContent('still.avif', mediaFormatBytes('avif')))
             ->toMediaCollection('gallery');
 
-        $conversions = resolve(MediaConversionService::class)->generate($media);
+        $conversions = resolve(ConversionGenerator::class)->generate($media);
         $responsive = resolve(GenerateResponsiveImagesAction::class)->handle($media);
         $stored = Media::query()->findOrFail($media->id);
 
@@ -114,7 +114,7 @@ describe('AVIF and HEIC conversion pipeline (observed behavior)', function (): v
         $media = $owner->addMedia(UploadedFile::fake()->createWithContent('still.heic', mediaFormatBytes('heic')))
             ->toMediaCollection('gallery');
 
-        $conversions = resolve(MediaConversionService::class)->generate($media);
+        $conversions = resolve(ConversionGenerator::class)->generate($media);
         $responsive = resolve(GenerateResponsiveImagesAction::class)->handle($media);
         $stored = Media::query()->findOrFail($media->id);
 
