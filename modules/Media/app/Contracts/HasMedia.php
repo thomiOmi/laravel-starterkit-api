@@ -65,8 +65,39 @@ interface HasMedia
 
     /**
      * Start a fluent media attachment for the model.
+     *
+     * A string is treated as a local filesystem path: the source file is
+     * moved (deleted after a successful store) unless preservingOriginal()
+     * is chained on the adder.
      */
-    public function addMedia(UploadedFile $file): FileAdder;
+    public function addMedia(string|UploadedFile $file): FileAdder;
+
+    /**
+     * Start a fluent attachment from a file already on a storage disk.
+     *
+     * The source file is deleted after a successful store unless
+     * preservingOriginal() is chained on the adder.
+     */
+    public function addMediaFromDisk(string $key, ?string $disk = null): FileAdder;
+
+    /**
+     * Start a fluent attachment from a base64-encoded string (data URIs accepted).
+     *
+     * @param  string  $allowedMimeTypes  When given, the decoded file must match one of them.
+     */
+    public function addMediaFromBase64(string $data, string ...$allowedMimeTypes): FileAdder;
+
+    /**
+     * Start a fluent attachment from an open stream resource.
+     *
+     * @param  mixed  $stream  A readable PHP stream resource.
+     */
+    public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder;
+
+    /**
+     * Shortcut for addMedia($file)->preservingOriginal().
+     */
+    public function copyMedia(string|UploadedFile $file): FileAdder;
 
     /**
      * @param  array<int, string>  $exceptIds
@@ -98,7 +129,7 @@ interface HasMedia
      */
     public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder;
 
-    public function addMediaFromString(string $content, string $filename): FileAdder;
+    public function addMediaFromString(string $content, ?string $filename = null): FileAdder;
 
     /**
      * @return Collection<int, Media>
@@ -107,11 +138,55 @@ interface HasMedia
 
     public function getFirstMedia(string $collection = 'default'): ?Media;
 
+    public function getLastMedia(string $collection = 'default'): ?Media;
+
     public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string;
+
+    public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string;
+
+    public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string;
 
     public function getFirstMediaSignedUrl(string $collection = 'default', ?int $ttlMinutes = null): ?string;
 
-    public function clearMediaCollection(string $collection): int;
+    /**
+     * Eager-load the media relation, optionally restricted to one collection ('*' for all).
+     */
+    public function loadMedia(string $collection = 'default'): static;
+
+    /**
+     * Delete the model while keeping its media records and files untouched.
+     */
+    public function deletePreservingMedia(): bool;
+
+    /**
+     * Queue an attachment made while the model is not saved yet.
+     *
+     * @internal Called by FileAdder; not part of the public media API.
+     */
+    public function queuePendingMedia(FileAdder $adder, string $collection, ?string $disk): void;
+
+    /**
+     * Complete queued attachments of an unsaved model once it is saved.
+     *
+     * @internal Called by the trait's saved hook; not part of the public media API.
+     */
+    public function flushPendingMedia(): void;
+
+    /**
+     * Clean up owned media after the model was deleted.
+     *
+     * @internal Called by the trait's deleted hook; not part of the public media API.
+     */
+    public function handleMediaAfterModelDeleted(): void;
+
+    /**
+     * Clean up owned media after the model was force-deleted.
+     *
+     * @internal Called by the trait's forceDeleted listener; not part of the public media API.
+     */
+    public function handleMediaAfterModelForceDeleted(): void;
+
+    public function clearMediaCollection(string $collection = 'default'): int;
 
     /**
      * @param  array<int, string>  $orderedIds

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\MediaCollections;
 
+use Closure;
 use InvalidArgumentException;
 
 /**
@@ -29,7 +30,20 @@ final class MediaCollection
 
     public ?string $fallbackPath = null;
 
+    /** @var array<string, string> Fallback URLs keyed by conversion name (empty key is the original). */
+    public array $fallbackUrls = [];
+
+    /** @var array<string, string> Fallback paths keyed by conversion name (empty key is the original). */
+    public array $fallbackPaths = [];
+
     public ?string $visibility = null;
+
+    public ?string $disk = null;
+
+    public ?string $conversionsDisk = null;
+
+    /** @var Closure|null */
+    public $mediaConversionsCallback;
 
     public bool $generateResponsiveImages = false;
 
@@ -100,16 +114,47 @@ final class MediaCollection
         return $this;
     }
 
-    public function useFallbackUrl(string $url): self
+    public function useDisk(string $disk): self
     {
-        $this->fallbackUrl = $url;
+        $this->disk = $disk;
 
         return $this;
     }
 
-    public function useFallbackPath(string $path): self
+    public function storeConversionsOnDisk(string $disk): self
     {
-        $this->fallbackPath = $path;
+        $this->conversionsDisk = $disk;
+
+        return $this;
+    }
+
+    public function registerMediaConversions(Closure $callback): self
+    {
+        $this->mediaConversionsCallback = $callback;
+
+        return $this;
+    }
+
+    public function useFallbackUrl(string $url, ?string $conversion = null): self
+    {
+        if ($conversion === null) {
+            $this->fallbackUrl = $url;
+            $this->fallbackUrls[''] = $url;
+        } else {
+            $this->fallbackUrls[$conversion] = $url;
+        }
+
+        return $this;
+    }
+
+    public function useFallbackPath(string $path, ?string $conversion = null): self
+    {
+        if ($conversion === null) {
+            $this->fallbackPath = $path;
+            $this->fallbackPaths[''] = $path;
+        } else {
+            $this->fallbackPaths[$conversion] = $path;
+        }
 
         return $this;
     }

@@ -14,11 +14,13 @@ use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\Manipulations;
+use Modules\Media\Enums\MediaType;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Events\MediaCreated;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Events\MediaUploaded;
 use Modules\Media\Jobs\ProcessMediaJob;
+use Modules\Media\MediaCollections\File;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
@@ -59,10 +61,11 @@ final readonly class UploadMediaAction
     {
         $this->guardFileName($payload->file->getClientOriginalName());
         $this->guardAllowedExtension($payload->file->getClientOriginalName());
-        $this->guardDetectedMime($payload->file);
+        $detectedMime = $this->guardDetectedMime($payload->file);
+        $this->guardSize($payload->file, $detectedMime);
         $this->guardImageDimensions($payload->file);
         $this->scanForMalware($payload->file);
-        $this->guardCollectionAcceptance($payload, $model);
+        $this->guardCollectionAcceptance($payload, $model, $detectedMime);
 
         if ($payload->preservingOriginal) {
             return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
@@ -212,7 +215,7 @@ final readonly class UploadMediaAction
     private function storeProcessedImage(MediaUploadPayload $payload, Model $model, ?Model $uploader = null): array
     {
         $visibility = $this->resolveVisibility($payload->collectionName, $model);
-        $disk = $this->resolveDisk($payload, $visibility);
+        $disk = $this->resolveDisk($payload, $visibility, $model);
         $this->guardDiskAlignment($visibility, $disk, $payload->conversionsDisk);
         $image = Image::fromUpload($payload->file)->orient()->optimize();
         $image = Manipulations::apply($image, $payload->manipulations);
@@ -255,7 +258,7 @@ final readonly class UploadMediaAction
     private function storeRaw(MediaUploadPayload $payload, Model $model, ?Model $uploader = null): array
     {
         $visibility = $this->resolveVisibility($payload->collectionName, $model);
-        $disk = $this->resolveDisk($payload, $visibility);
+        $disk = $this->resolveDisk($payload, $visibility, $model);
         $this->guardDiskAlignment($visibility, $disk, $payload->conversionsDisk);
         $file = $payload->file;
         $filename = resolve(MediaFileNamer::class)->originalFileName($file->hashName());
@@ -372,7 +375,7 @@ final readonly class UploadMediaAction
      * Runs for every entry point (HTTP and programmatic), unlike the
      * FormRequest rules which only cover HTTP uploads.
      */
-    private function guardDetectedMime(UploadedFile $file): void
+    private function guardDetectedMime(UploadedFile $file): string
     {
         $realPath = $file->getRealPath();
 
@@ -395,6 +398,38 @@ final readonly class UploadMediaAction
         if ($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected)) {
             throw new InvalidArgumentException(__('validation.media_mime_mismatch'));
         }
+
+        return $detected;
+    }
+
+    /**
+     * Enforce the configured size limit for the detected media type.
+     *
+     * Runs for every entry point so programmatic uploads cannot bypass the
+     * limits that HTTP uploads get from the form request rules.
+     */
+    private function guardSize(UploadedFile $file, string $detectedMime): void
+    {
+        $limitKb = $this->sizeLimitFor($detectedMime);
+        $sizeKb = ((int) $file->getSize()) / 1024;
+
+        throw_if($sizeKb > $limitKb, InvalidArgumentException::class, __('validation.max.file', [
+            'attribute' => 'file',
+            'max' => $limitKb,
+        ]));
+    }
+
+    private function sizeLimitFor(string $detectedMime): int
+    {
+        $byType = config()->array('media.max_size_by_type', []);
+        $type = MediaType::fromMime($detectedMime)->value;
+        $configured = $byType[$type] ?? null;
+
+        if (is_numeric($configured) && (int) $configured > 0) {
+            return (int) $configured;
+        }
+
+        return config()->integer('media.max_size', 2048);
     }
 
     /**
@@ -509,7 +544,7 @@ final readonly class UploadMediaAction
         }
     }
 
-    private function guardCollectionAcceptance(MediaUploadPayload $payload, Model $model): void
+    private function guardCollectionAcceptance(MediaUploadPayload $payload, Model $model, string $detectedMime): void
     {
         if (! $model instanceof HasMedia) {
             return;
@@ -521,9 +556,7 @@ final readonly class UploadMediaAction
             return;
         }
 
-        $mimeType = (string) $payload->file->getMimeType();
-
-        if ($collection->acceptsMimeTypes !== [] && ! in_array($mimeType, $collection->acceptsMimeTypes, true)) {
+        if ($collection->acceptsMimeTypes !== [] && ! in_array($detectedMime, $collection->acceptsMimeTypes, true)) {
             throw new InvalidArgumentException(__('validation.media_not_accepted'));
         }
 
@@ -537,15 +570,31 @@ final readonly class UploadMediaAction
 
         $acceptsFile = $collection->acceptsFile;
 
-        if ($acceptsFile !== null && $acceptsFile($payload->file) !== true) {
-            throw new InvalidArgumentException(__('validation.media_not_accepted'));
+        if ($acceptsFile !== null) {
+            $candidate = new File(
+                name: $payload->file->getClientOriginalName(),
+                size: (int) $payload->file->getSize(),
+                mimeType: $detectedMime,
+            );
+
+            if ($acceptsFile($candidate, $model) !== true) {
+                throw new InvalidArgumentException(__('validation.media_not_accepted'));
+            }
         }
     }
 
-    private function resolveDisk(MediaUploadPayload $payload, MediaVisibilityEnum $visibility): string
+    private function resolveDisk(MediaUploadPayload $payload, MediaVisibilityEnum $visibility, ?Model $model = null): string
     {
         if (is_string($payload->disk) && $payload->disk !== '') {
             return $payload->disk;
+        }
+
+        if ($model instanceof HasMedia) {
+            $collection = $model->getMediaCollection($payload->collectionName);
+
+            if ($collection instanceof MediaCollection && is_string($collection->disk) && $collection->disk !== '') {
+                return $collection->disk;
+            }
         }
 
         if ($visibility !== MediaVisibilityEnum::Public) {
@@ -631,9 +680,19 @@ final readonly class UploadMediaAction
         $isSingle = $this->isSingleFileCollection($payload->collectionName, $model);
         $configuredDisk = config('media.conversions_disk_name');
         $perCallDisk = $payload->conversionsDisk;
+        $collectionConversionsDisk = null;
+
+        if ($model instanceof HasMedia) {
+            $collection = $model->getMediaCollection($payload->collectionName);
+
+            if ($collection instanceof MediaCollection && is_string($collection->conversionsDisk) && $collection->conversionsDisk !== '') {
+                $collectionConversionsDisk = $collection->conversionsDisk;
+            }
+        }
+
         $conversionsDisk = is_string($perCallDisk) && $perCallDisk !== ''
             ? $perCallDisk
-            : (is_string($configuredDisk) && $configuredDisk !== '' ? $configuredDisk : $disk);
+            : ($collectionConversionsDisk ?? (is_string($configuredDisk) && $configuredDisk !== '' ? $configuredDisk : $disk));
 
         try {
             // A custom file namer runs after the client-name guard, so the

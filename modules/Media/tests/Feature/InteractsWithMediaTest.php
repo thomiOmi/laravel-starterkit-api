@@ -78,7 +78,8 @@ describe('InteractsWithMedia', function (): void {
         expect($media->model_type)->toBe($owner->getMorphClass())
             ->and($media->model_id)->toBe($ownerId)
             ->and($media->collection_name)->toBe('avatars')
-            ->and($media->original_name)->toBe('custom-name.jpg')
+            ->and($media->name)->toBe('custom-name.jpg')
+            ->and($media->original_name)->toBe('photo.jpg')
             ->and($media->custom_properties)->toMatchArray(['alt' => 'Test']);
 
         Storage::disk($media->disk)->assertExists($media->getPath() ?? '');

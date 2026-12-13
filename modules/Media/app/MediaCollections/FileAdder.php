@@ -6,10 +6,14 @@ namespace Modules\Media\MediaCollections;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Actions\UploadMediaAction;
+use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
+use Throwable;
 
 /**
  * Fluent builder for attaching media to a model (Spatie FileAdder equivalent).
@@ -47,10 +51,58 @@ final class FileAdder
     /** @var callable|null */
     private $sanitizer;
 
+    /** @var array<string, mixed> */
+    private array $attributes = [];
+
+    private ?string $sourcePathToDelete = null;
+
+    private ?string $ownedTempPath = null;
+
+    /** @var array{disk: string, key: string}|null */
+    private ?array $diskSource = null;
+
+    private bool $flushingPending = false;
+
     public function __construct(
         private readonly Model $model,
         private readonly UploadedFile $file,
     ) {}
+
+    /**
+     * Mark a local source path for deletion after a successful store.
+     *
+     * @internal Used by the trait when the source was a filesystem path.
+     */
+    public function markSourcePathForDeletion(string $path): self
+    {
+        $this->sourcePathToDelete = $path;
+
+        return $this;
+    }
+
+    /**
+     * Mark a temporary file owned by this adder for deletion after the store attempt.
+     *
+     * @internal Used for URL/base64/stream/disk sources materialised to a temp file.
+     */
+    public function markOwnedTempPath(string $path): self
+    {
+        $this->ownedTempPath = $path;
+
+        return $this;
+    }
+
+    /**
+     * Remember the disk source a copy was materialised from.
+     *
+     * @internal The source file is deleted after a successful store unless preservingOriginal() was called.
+     */
+    public function markDiskSource(string $disk, string $key): self
+    {
+        $this->diskSource = ['disk' => $disk, 'key' => $key];
+
+        return $this;
+    }
 
     public function usingName(string $name): self
     {
@@ -59,11 +111,43 @@ final class FileAdder
         return $this;
     }
 
+    public function setName(string $name): self
+    {
+        return $this->usingName($name);
+    }
+
     public function usingFileName(string $fileName): self
     {
         $this->fileName = $fileName;
 
         return $this;
+    }
+
+    public function setFileName(string $fileName): self
+    {
+        return $this->usingFileName($fileName);
+    }
+
+    /**
+     * Set raw attributes on the media model created by this adder.
+     *
+     * @param  array<string, mixed>  $properties
+     */
+    public function withProperties(array $properties): self
+    {
+        $this->attributes = array_merge($this->attributes, $properties);
+
+        return $this;
+    }
+
+    /**
+     * Alias of withProperties().
+     *
+     * @param  array<string, mixed>  $properties
+     */
+    public function withAttributes(array $properties): self
+    {
+        return $this->withProperties($properties);
     }
 
     /**
@@ -86,9 +170,9 @@ final class FileAdder
         return $this;
     }
 
-    public function preservingOriginal(): self
+    public function preservingOriginal(bool $preserveOriginal = true): self
     {
-        $this->preservingOriginal = true;
+        $this->preservingOriginal = $preserveOriginal;
 
         return $this;
     }
@@ -160,7 +244,91 @@ final class FileAdder
         return $this;
     }
 
+    /**
+     * Store the file on the model in the given collection.
+     *
+     * When the model has not been saved yet, the attachment is queued on the
+     * model, completed automatically when it is saved, and an unsaved Media
+     * placeholder (exists = false, no id or path yet) is returned.
+     */
     public function toMediaCollection(string $collection = 'default', ?string $disk = null): Media
+    {
+        if (! $this->flushingPending && ! $this->model->exists && $this->model instanceof HasMedia) {
+            $this->model->queuePendingMedia($this, $collection, $disk);
+
+            $placeholder = new Media(['collection_name' => $collection]);
+            $placeholder->setRelation('model', $this->model);
+
+            return $placeholder;
+        }
+
+        try {
+            $media = $this->executeToMediaCollection($collection, $disk);
+        } catch (Throwable $throwable) {
+            $this->cleanupOwnedTempFile();
+
+            throw $throwable;
+        }
+
+        $this->cleanupAfterStore();
+
+        return $media;
+    }
+
+    /**
+     * Complete a queued attachment once the owning model has been saved.
+     *
+     * @internal Called by the owning model when its pending media flushes.
+     */
+    public function completePendingToMediaCollection(string $collection, ?string $disk): Media
+    {
+        $this->flushingPending = true;
+
+        try {
+            $media = $this->executeToMediaCollection($collection, $disk);
+        } catch (Throwable $throwable) {
+            $this->cleanupOwnedTempFile();
+
+            throw $throwable;
+        }
+
+        $this->cleanupAfterStore();
+
+        return $media;
+    }
+
+    private function cleanupAfterStore(): void
+    {
+        $this->cleanupOwnedTempFile();
+
+        if ($this->preservingOriginal) {
+            return;
+        }
+
+        if ($this->sourcePathToDelete !== null) {
+            $this->deleteLocalFile($this->sourcePathToDelete);
+        }
+
+        if ($this->diskSource !== null) {
+            Storage::disk($this->diskSource['disk'])->delete($this->diskSource['key']);
+        }
+    }
+
+    private function cleanupOwnedTempFile(): void
+    {
+        if ($this->ownedTempPath !== null) {
+            $this->deleteLocalFile($this->ownedTempPath);
+        }
+    }
+
+    private function deleteLocalFile(string $path): void
+    {
+        if (is_file($path)) {
+            File::delete($path);
+        }
+    }
+
+    private function executeToMediaCollection(string $collection = 'default', ?string $disk = null): Media
     {
         $file = $this->file;
 
@@ -217,8 +385,8 @@ final class FileAdder
         /** @var Media $media */
         $media = $result['media'];
 
-        // Apply custom properties, manipulations, name and order if provided.
-        $hasCustom = $this->customProperties !== [] || $this->manipulations !== [] || $this->name !== null || $this->order !== null;
+        // Apply custom properties, manipulations, raw attributes, name and order if provided.
+        $hasCustom = $this->customProperties !== [] || $this->manipulations !== [] || $this->attributes !== [] || $this->name !== null || $this->order !== null;
 
         if ($hasCustom) {
             if ($this->customProperties !== [] || $this->manipulations !== []) {
@@ -241,8 +409,12 @@ final class FileAdder
                 );
             }
 
+            foreach ($this->attributes as $key => $value) {
+                $media->setAttribute($key, $value);
+            }
+
             if ($this->name !== null) {
-                $media->original_name = $this->name;
+                $media->name = $this->name;
             }
 
             if ($this->order !== null) {

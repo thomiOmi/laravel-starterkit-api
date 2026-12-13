@@ -10,6 +10,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\MediaCollections\File;
 use Modules\Media\Support\DisallowedExtensions;
 use Modules\Media\Tests\Support\EvilPhpFileNamer;
 use Modules\Media\Traits\InteractsWithMedia;
@@ -80,7 +81,7 @@ describe('Media extension guard', function (): void {
 
             public function registerMediaCollections(): void
             {
-                $this->addMediaCollection('docs')->acceptsFile(fn (UploadedFile $file): bool => false);
+                $this->addMediaCollection('docs')->acceptsFile(fn (File $candidate): bool => false);
             }
         };
 
@@ -91,7 +92,7 @@ describe('Media extension guard', function (): void {
             ->toThrow(InvalidArgumentException::class);
     });
 
-    it('passes the uploaded file itself to the acceptsFile callback', function (): void {
+    it('passes a file value object with the detected mime type to the acceptsFile callback', function (): void {
         $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
@@ -99,7 +100,7 @@ describe('Media extension guard', function (): void {
             public function registerMediaCollections(): void
             {
                 $this->addMediaCollection('docs')->acceptsFile(
-                    fn (UploadedFile $file): bool => $file->getClientOriginalExtension() === 'pdf'
+                    fn (File $candidate): bool => $candidate->mimeType === 'application/pdf'
                 );
             }
         };

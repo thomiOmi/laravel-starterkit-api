@@ -4,19 +4,25 @@ declare(strict_types=1);
 
 namespace Modules\Media\Traits;
 
+use Closure;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use LogicException;
 use Modules\Media\Actions\DeleteMediaAction;
 use Modules\Media\Actions\ReorderMediaAction;
+use Modules\Media\Contracts\HasMedia as HasMediaContract;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Downloaders\MediaDownloader;
+use Throwable;
 
 /**
  * Provides media relationship and helper methods for owning models.
@@ -25,6 +31,51 @@ use Modules\Media\Support\Downloaders\MediaDownloader;
  */
 trait InteractsWithMedia
 {
+    /**
+     * Whether media conversions are registered using this (persisted) model
+     * instance instead of an empty instance. When true, definitions may read
+     * model attributes; enabling it costs an owner query per resolution.
+     */
+    public bool $registerMediaConversionsUsingModelInstance = false;
+
+    /** @var list<array{adder: FileAdder, collection: string, disk: string|null}> */
+    private array $pendingMedia = [];
+
+    private bool $mediaPreservedOnDelete = false;
+
+    protected static function bootInteractsWithMedia(): void
+    {
+        // Registration is deferred until every trait has booted: the
+        // forceDeleted observable only exists once SoftDeletes has booted,
+        // and registering it earlier trips Eloquent's boot re-entrancy guard.
+        static::whenBooted(static function (): void {
+            static::saved(static function (Model $model): void {
+                if ($model instanceof HasMediaContract) {
+                    $model->flushPendingMedia();
+                }
+            });
+
+            static::deleted(static function (Model $model): void {
+                if ($model instanceof HasMediaContract) {
+                    $model->handleMediaAfterModelDeleted();
+                }
+            });
+
+            // forceDeleted is only an observable event on SoftDeletes models;
+            // listening on the dispatcher directly works for every model and
+            // simply never fires where the event is never dispatched.
+            $dispatcher = static::getEventDispatcher();
+
+            if ($dispatcher !== null) {
+                $dispatcher->listen('eloquent.forceDeleted: '.static::class, static function (Model $model): void {
+                    if ($model instanceof HasMediaContract) {
+                        $model->handleMediaAfterModelForceDeleted();
+                    }
+                });
+            }
+        });
+    }
+
     /**
      * Get the media owned by the model.
      *
@@ -45,11 +96,124 @@ trait InteractsWithMedia
     /**
      * Start a fluent media attachment for the model.
      */
-    public function addMedia(UploadedFile $file): FileAdder
+    public function addMedia(string|UploadedFile $file): FileAdder
     {
         throw_unless($this instanceof Model, LogicException::class, 'InteractsWithMedia can only be used on Eloquent models.');
 
+        if (is_string($file)) {
+            throw_unless(is_file($file), InvalidArgumentException::class, "File not found at path {$file}.");
+
+            return new FileAdder($this, $this->uploadedFileFromPath($file))
+                ->markSourcePathForDeletion($file);
+        }
+
         return new FileAdder($this, $file);
+    }
+
+    public function copyMedia(string|UploadedFile $file): FileAdder
+    {
+        return $this->addMedia($file)->preservingOriginal();
+    }
+
+    public function addMediaFromDisk(string $key, ?string $disk = null): FileAdder
+    {
+        $diskName = $disk ?? (string) config('filesystems.default', 'local');
+        $stream = Storage::disk($diskName)->readStream($key);
+
+        throw_unless(is_resource($stream), InvalidArgumentException::class, "File not found at {$key} on disk {$diskName}.");
+
+        $tempPath = $this->tempPathFromStream($stream);
+        fclose($stream);
+
+        return $this->addMedia(new UploadedFile($tempPath, basename($key), $this->mimeTypeOfPath($tempPath), null, true))
+            ->markOwnedTempPath($tempPath)
+            ->markDiskSource($diskName, $key);
+    }
+
+    public function addMediaFromBase64(string $data, string ...$allowedMimeTypes): FileAdder
+    {
+        $payload = $data;
+
+        if (str_starts_with($payload, 'data:') && str_contains($payload, ',')) {
+            $payload = substr($payload, strpos($payload, ',') + 1);
+        }
+
+        $decoded = base64_decode($payload, true);
+
+        throw_unless(is_string($decoded), InvalidArgumentException::class, 'Invalid base64 data.');
+
+        return $this->addMediaFromTempSource($decoded, null, array_values($allowedMimeTypes));
+    }
+
+    public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder
+    {
+        throw_unless(is_resource($stream), InvalidArgumentException::class, 'addMediaFromStream expects an open stream resource.');
+
+        return $this->addMediaFromTempSource('', $filename, [], $stream);
+    }
+
+    /**
+     * @param  array<int, string>  $allowedMimeTypes
+     * @param  resource|null  $streamSource
+     */
+    private function addMediaFromTempSource(string $content, ?string $filename = null, array $allowedMimeTypes = [], mixed $streamSource = null): FileAdder
+    {
+        $tempPath = tempnam(sys_get_temp_dir(), 'media-source-');
+        throw_unless(is_string($tempPath), LogicException::class, 'Could not create a temporary file for the media source.');
+
+        try {
+            if (is_resource($streamSource)) {
+                $out = fopen($tempPath, 'wb');
+                throw_unless(is_resource($out), LogicException::class, 'Could not create a temporary file for the media source.');
+                stream_copy_to_stream($streamSource, $out);
+                fclose($out);
+            } else {
+                file_put_contents($tempPath, $content);
+            }
+
+            $detectedMime = $this->mimeTypeOfPath($tempPath);
+
+            if ($allowedMimeTypes !== []) {
+                throw_unless(in_array($detectedMime, $allowedMimeTypes, true), InvalidArgumentException::class, 'The decoded file mime type is not allowed.');
+            }
+
+            return $this->addMedia(new UploadedFile($tempPath, $filename ?? 'text.txt', $detectedMime, null, true))
+                ->markOwnedTempPath($tempPath);
+        } catch (Throwable $throwable) {
+            if (is_file($tempPath)) {
+                File::delete($tempPath);
+            }
+
+            throw $throwable;
+        }
+    }
+
+    private function uploadedFileFromPath(string $path): UploadedFile
+    {
+        return new UploadedFile($path, basename($path), $this->mimeTypeOfPath($path), null, true);
+    }
+
+    private function mimeTypeOfPath(string $path): string
+    {
+        $mime = @mime_content_type($path);
+
+        return is_string($mime) && $mime !== '' ? $mime : 'application/octet-stream';
+    }
+
+    /**
+     * @param  resource  $stream
+     */
+    private function tempPathFromStream(mixed $stream): string
+    {
+        $tempPath = tempnam(sys_get_temp_dir(), 'media-source-');
+        throw_unless(is_string($tempPath), LogicException::class, 'Could not create a temporary file for the media source.');
+
+        $out = fopen($tempPath, 'wb');
+        throw_unless(is_resource($out), LogicException::class, 'Could not create a temporary file for the media source.');
+        stream_copy_to_stream($stream, $out);
+        fclose($out);
+
+        return $tempPath;
     }
 
     public function addMediaFromRequest(string $key): FileAdder
@@ -95,15 +259,14 @@ trait InteractsWithMedia
     public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder
     {
         $downloaded = resolve(MediaDownloader::class)->download($url, $headers);
+        $file = new UploadedFile($downloaded['path'], $filename ?? $downloaded['filename'], $downloaded['mime_type'], null, true);
 
-        return $this->addMediaFromString($downloaded['content'], $filename ?? $downloaded['filename']);
+        return $this->addMedia($file)->markOwnedTempPath($downloaded['path']);
     }
 
-    public function addMediaFromString(string $content, string $filename): FileAdder
+    public function addMediaFromString(string $content, ?string $filename = null): FileAdder
     {
-        $file = UploadedFile::fake()->createWithContent($filename, $content);
-
-        return $this->addMedia($file);
+        return $this->addMediaFromTempSource($content, $filename);
     }
 
     /**
@@ -111,19 +274,44 @@ trait InteractsWithMedia
      *
      * @return Collection<int, Media>
      */
+    /**
+     * @return MorphMany<Media, Model>
+     */
+    private function mediaQuery(string $collection): MorphMany
+    {
+        $query = $this->media();
+
+        if ($collection !== '*') {
+            $query->where('collection_name', $collection);
+        }
+
+        return $query;
+    }
+
+    /**
+     * @return Collection<int, Media>
+     */
     public function getMedia(string $collection = 'default'): Collection
     {
-        return $this->media()
-            ->where('collection_name', $collection)
+        return $this->mediaQuery($collection)
             ->orderBy('order_column')
+            ->oldest()
             ->get();
     }
 
     public function getFirstMedia(string $collection = 'default'): ?Media
     {
-        return $this->media()
-            ->where('collection_name', $collection)
+        return $this->mediaQuery($collection)
             ->orderBy('order_column')
+            ->oldest()
+            ->first();
+    }
+
+    public function getLastMedia(string $collection = 'default'): ?Media
+    {
+        return $this->mediaQuery($collection)
+            ->orderByDesc('order_column')
+            ->latest()
             ->first();
     }
 
@@ -132,7 +320,7 @@ trait InteractsWithMedia
         $media = $this->getFirstMedia($collection);
 
         if ($media === null) {
-            return null;
+            return $this->getFallbackMediaUrl($collection, $conversion);
         }
 
         if ($conversion !== '') {
@@ -140,6 +328,110 @@ trait InteractsWithMedia
         }
 
         return $media->url();
+    }
+
+    public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string
+    {
+        $media = $this->getLastMedia($collection);
+
+        if ($media === null) {
+            return $this->getFallbackMediaUrl($collection, $conversion);
+        }
+
+        if ($conversion !== '') {
+            return $media->url($conversion);
+        }
+
+        return $media->url();
+    }
+
+    public function loadMedia(string $collection = 'default'): static
+    {
+        $this->load([
+            'media' => function (MorphMany $query) use ($collection): void {
+                if ($collection !== '*') {
+                    $query->where('collection_name', $collection);
+                }
+
+                $query->orderBy('order_column')->oldest();
+            },
+        ]);
+
+        return $this;
+    }
+
+    public function deletePreservingMedia(): bool
+    {
+        $this->mediaPreservedOnDelete = true;
+
+        return (bool) $this->delete();
+    }
+
+    /**
+     * Handle media cleanup after the owning model was deleted.
+     *
+     * Soft-deleted models keep their media; hard-deleted models lose it
+     * unless deletePreservingMedia() marked this instance.
+     */
+    public function handleMediaAfterModelDeleted(): void
+    {
+        if ($this->mediaPreservedOnDelete) {
+            return;
+        }
+
+        if ($this->usesSoftDeletes()) {
+            return;
+        }
+
+        $this->deleteAllMediaCollections();
+    }
+
+    public function handleMediaAfterModelForceDeleted(): void
+    {
+        if ($this->mediaPreservedOnDelete) {
+            return;
+        }
+
+        $this->deleteAllMediaCollections();
+    }
+
+    private function usesSoftDeletes(): bool
+    {
+        return in_array(SoftDeletes::class, class_uses_recursive($this), true);
+    }
+
+    private function deleteAllMediaCollections(): void
+    {
+        $collections = $this->media()->distinct()->pluck('collection_name');
+
+        foreach ($collections as $collection) {
+            if (is_string($collection) || is_numeric($collection)) {
+                $this->clearMediaCollection((string) $collection);
+            }
+        }
+    }
+
+    public function queuePendingMedia(FileAdder $adder, string $collection, ?string $disk): void
+    {
+        $this->pendingMedia[] = [
+            'adder' => $adder,
+            'collection' => $collection,
+            'disk' => $disk,
+        ];
+    }
+
+    public function flushPendingMedia(): void
+    {
+        if ($this->pendingMedia === []) {
+            return;
+        }
+
+        $pending = $this->pendingMedia;
+        $this->pendingMedia = [];
+
+        foreach ($pending as $item) {
+            $item['adder']->completePendingToMediaCollection($item['collection'], $item['disk']);
+        }
     }
 
     public function getFirstMediaSignedUrl(string $collection = 'default', ?int $ttlMinutes = null): ?string
@@ -152,7 +444,18 @@ trait InteractsWithMedia
         $media = $this->getFirstMedia($collection);
 
         if ($media === null) {
-            return null;
+            return $this->getFallbackMediaPath($collection, $conversion);
+        }
+
+        return $conversion !== '' ? $media->getPath($conversion) : $media->getPath();
+    }
+
+    public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string
+    {
+        $media = $this->getLastMedia($collection);
+
+        if ($media === null) {
+            return $this->getFallbackMediaPath($collection, $conversion);
         }
 
         return $conversion !== '' ? $media->getPath($conversion) : $media->getPath();
@@ -192,7 +495,7 @@ trait InteractsWithMedia
 
     public function hasMedia(string $collection = 'default'): bool
     {
-        return $this->media()->where('collection_name', $collection)->exists();
+        return $this->mediaQuery($collection)->exists();
     }
 
     /**
@@ -220,7 +523,7 @@ trait InteractsWithMedia
     /**
      * Clear all media from the given collection.
      */
-    public function clearMediaCollection(string $collection): int
+    public function clearMediaCollection(string $collection = 'default'): int
     {
         $media = $this->getMedia($collection);
 
@@ -260,7 +563,11 @@ trait InteractsWithMedia
 
         $collectionDef = $this->getMediaCollection($collection);
 
-        return $collectionDef?->fallbackUrl;
+        if ($collectionDef === null) {
+            return null;
+        }
+
+        return $collectionDef->fallbackUrls[$conversion] ?? $collectionDef->fallbackUrls[''] ?? $collectionDef->fallbackUrl;
     }
 
     public function getFallbackMediaPath(string $collection, string $conversion = ''): ?string
@@ -277,7 +584,11 @@ trait InteractsWithMedia
 
         $collectionDef = $this->getMediaCollection($collection);
 
-        return $collectionDef?->fallbackPath;
+        if ($collectionDef === null) {
+            return null;
+        }
+
+        return $collectionDef->fallbackPaths[$conversion] ?? $collectionDef->fallbackPaths[''] ?? $collectionDef->fallbackPath;
     }
 
     /**
@@ -321,11 +632,7 @@ trait InteractsWithMedia
 
     public function getMediaCollection(string $name): ?MediaCollection
     {
-        if ($this->mediaCollections === []) {
-            $this->registerMediaCollections();
-        }
-
-        return $this->mediaCollections[$name] ?? null;
+        return $this->buildMediaCollections()[$name] ?? null;
     }
 
     /**
@@ -333,11 +640,7 @@ trait InteractsWithMedia
      */
     public function getMediaCollections(): array
     {
-        if ($this->mediaCollections === []) {
-            $this->registerMediaCollections();
-        }
-
-        return $this->mediaCollections;
+        return $this->buildMediaCollections();
     }
 
     /**
@@ -353,10 +656,56 @@ trait InteractsWithMedia
      */
     public function getMediaConversions(?Media $media = null): array
     {
-        if ($this->mediaConversions === []) {
-            $this->registerMediaConversions($media);
-        }
+        return $this->buildMediaConversions($media);
+    }
 
-        return $this->mediaConversions;
+    /**
+     * Build collection definitions from scratch on every call.
+     *
+     * Stateless building avoids the previous per-instance cache, which froze
+     * per-media conditional definitions after the first call on an instance.
+     * Registration writes through addMediaCollection(), so the registry being
+     * built is swapped in for the duration of the registration callbacks.
+     *
+     * @return array<string, MediaCollection>
+     */
+    private function buildMediaCollections(): array
+    {
+        $previous = $this->mediaCollections;
+        $this->mediaCollections = [];
+
+        try {
+            $this->registerMediaCollections();
+
+            return $this->mediaCollections;
+        } finally {
+            $this->mediaCollections = $previous;
+        }
+    }
+
+    /**
+     * @return array<string, Conversion>
+     */
+    private function buildMediaConversions(?Media $media): array
+    {
+        $previous = $this->mediaConversions;
+        $this->mediaConversions = [];
+
+        try {
+            $this->registerMediaConversions($media);
+
+            if ($media instanceof Media) {
+                $collection = $this->getMediaCollection($media->collection_name);
+                $callback = $collection?->mediaConversionsCallback;
+
+                if ($callback instanceof Closure) {
+                    $callback($media);
+                }
+            }
+
+            return $this->mediaConversions;
+        } finally {
+            $this->mediaConversions = $previous;
+        }
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Models;
 
 use App\Concerns\HasDefaultBehavior;
+use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -13,23 +14,29 @@ use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Number;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
+use RuntimeException;
 
 /**
  * @property string $id The unique identifier for the media item.
@@ -42,6 +49,7 @@ use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
  * @property string|null $conversions_disk The disk for conversions.
  * @property string $mime_type The MIME type of the stored file.
  * @property int $size The file size in bytes.
+ * @property-read string $human_readable_size Human-readable file size (e.g. "1.5 MB").
  * @property MediaVisibilityEnum $visibility Who may access the media.
  * @property string|null $original_name The original client file name.
  * @property string|null $sha256 The SHA-256 checksum of the stored file.
@@ -438,6 +446,110 @@ class Media extends Model
     public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
     {
         return $this->url($conversion) ?? $fallback;
+    }
+
+    /**
+     * Human-readable size of the stored file (e.g. "1.5 MB").
+     *
+     * @return Attribute<string, never>
+     */
+    protected function humanReadableSize(): Attribute
+    {
+        return Attribute::get(fn (): string => Number::fileSize($this->size));
+    }
+
+    /**
+     * Return the URL of the first available conversion in the given preference order.
+     *
+     * Falls back to the original file URL when none of the conversions is
+     * available (or when the list is empty).
+     *
+     * @param  array<int, string>  $conversions
+     */
+    public function getAvailableUrl(array $conversions = []): ?string
+    {
+        foreach ($conversions as $conversion) {
+            $url = $this->url($conversion);
+
+            if ($url !== null) {
+                return $url;
+            }
+        }
+
+        return $this->url();
+    }
+
+    /**
+     * Duplicate this media item onto another model, keeping this item intact.
+     *
+     * The copy is created through the target model's FileAdder, so the
+     * target's collection rules and conversions apply. Name, custom
+     * properties, manipulations, and uploader are transferred.
+     *
+     * @param  Closure(FileAdder): void|null  $fileAdderCallback
+     */
+    public function copy(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
+    {
+        throw_unless($target instanceof HasMedia, RuntimeException::class, 'Target model must implement HasMedia.');
+
+        $sourcePath = $this->getPath();
+        throw_unless(is_string($sourcePath) && $sourcePath !== '', RuntimeException::class, 'Media path is missing.');
+
+        $stream = Storage::disk($this->disk)->readStream($sourcePath);
+        throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
+
+        $tempPath = tempnam(sys_get_temp_dir(), 'media-copy-');
+        throw_unless(is_string($tempPath), RuntimeException::class, 'Could not create a temporary file for the copy.');
+
+        try {
+            $out = fopen($tempPath, 'wb');
+            throw_unless(is_resource($out), RuntimeException::class, 'Could not create a temporary file for the copy.');
+            stream_copy_to_stream($stream, $out);
+            fclose($out);
+            fclose($stream);
+
+            $adder = $target->addMedia(new UploadedFile($tempPath, $fileName ?? $this->file_name, $this->mime_type, null, true))
+                ->usingName($this->name)
+                ->withCustomProperties(is_array($this->custom_properties) ? $this->custom_properties : [])
+                ->withManipulations(is_array($this->manipulations) ? $this->manipulations : []);
+
+            if ($fileAdderCallback instanceof Closure) {
+                $fileAdderCallback($adder);
+            }
+
+            $copied = $adder->toMediaCollection($collection, $disk);
+            throw_unless($copied->exists, RuntimeException::class, 'Copying the media did not produce a media record.');
+
+            if ($this->uploaded_by_type !== null && $this->uploaded_by_id !== null) {
+                $copied->forceFill([
+                    'uploaded_by_type' => $this->uploaded_by_type,
+                    'uploaded_by_id' => $this->uploaded_by_id,
+                ])->save();
+            }
+
+            return $copied->fresh() ?? $copied;
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
+            if (is_file($tempPath)) {
+                File::delete($tempPath);
+            }
+        }
+    }
+
+    /**
+     * Move this media item to another model, deleting this item afterwards.
+     *
+     * @param  Closure(FileAdder): void|null  $fileAdderCallback
+     */
+    public function move(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
+    {
+        $moved = $this->copy($target, $collection, $disk, $fileName, $fileAdderCallback);
+        $this->delete();
+
+        return $moved;
     }
 
     /**
