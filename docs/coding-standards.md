@@ -88,7 +88,7 @@ The Pest plugins deliberately sit at mixed minor versions. That is each plugin's
 
 CI runs `composer audit --abandoned=report`, not a bare `composer audit`.
 
-A bare `composer audit` exits 1 whenever the lock contains an abandoned package, even with zero security advisories. `symplify/rule-doc-generator-contracts` is abandoned upstream and is a hard requirement of both `driftingly/rector-laravel` and `pestphp/pest-plugin-rector`, both already at their latest releases, so it cannot be removed. It is dev-only, present in `packages-dev` and absent from the production `packages` set.
+A bare `composer audit` exits 1 whenever the lock contains an abandoned package, even with zero security advisories. `symplify/rule-doc-generator-contracts` is abandoned upstream and is a hard requirement of `driftingly/rector-laravel` 2.7.3, the latest stable release, so it cannot be removed while that package is used. Upstream `main` already drops the contracts, but the fix is unreleased and needs `rector/rector` >=2.9.5. It is dev-only, present in `packages-dev` and absent from the production `packages` set.
 
 `--abandoned=report` keeps the package visible in the job log while exiting 0. Do not switch to `--abandoned=ignore`; that would silence any future abandoned package with no trace.
 
