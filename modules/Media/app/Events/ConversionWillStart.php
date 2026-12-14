@@ -6,14 +6,17 @@ namespace Modules\Media\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
 
-final readonly class MediaCreated
+final readonly class ConversionWillStart
 {
     use Dispatchable;
     use SerializesModels;
 
     public function __construct(
         public Media $media,
+        public Conversion $conversion,
+        public string $copiedOriginalFile,
     ) {}
 }

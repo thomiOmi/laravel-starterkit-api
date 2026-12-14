@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Support;
 
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 final class TakenNameFileNamer implements MediaFileNamer
@@ -13,9 +14,9 @@ final class TakenNameFileNamer implements MediaFileNamer
         return 'taken.webp';
     }
 
-    public function conversionFileName(string $fileName, string $conversion): string
+    public function conversionFileName(string $fileName, Conversion $conversion): string
     {
-        return 'taken-'.$conversion.'.webp';
+        return 'taken-'.$conversion->name.'.webp';
     }
 
     public function responsiveFileName(string $fileName): string

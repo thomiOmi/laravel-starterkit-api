@@ -18,13 +18,15 @@ final class Conversion
     public const array ALLOWED_FITS = ['contain', 'cover', 'fill'];
 
     /** @var array<int, string> */
-    public const array ALLOWED_FORMATS = ['webp', 'jpg', 'jpeg'];
+    public const array ALLOWED_FORMATS = ['webp', 'jpg', 'jpeg', 'png', 'avif', 'gif'];
 
     public ?int $width = null;
 
     public ?int $height = null;
 
     public string $fit = 'contain';
+
+    public bool $fitExplicit = false;
 
     public string $format = 'webp';
 
@@ -35,11 +37,29 @@ final class Conversion
 
     public bool $nonQueued = false;
 
+    public bool $deferred = false;
+
+    /** @var 'default'|'queued'|'nonQueued'|'deferred' */
+    public string $queueMode = 'default';
+
+    public bool $keepOriginalImageFormat = false;
+
+    public bool $allowAnimated = false;
+
+    public bool $generateResponsiveImages = false;
+
+    public ?string $background = null;
+
+    public string $position = 'center';
+
+    /** @var list<array{method: string, args: array<int, mixed>}> */
+    public array $manipulationPipeline = [];
+
     public function __construct(public string $name) {}
 
     public function width(int $width): self
     {
-        throw_if($width < 32 || $width > 2000, InvalidArgumentException::class, 'Width must be between 32 and 2000.');
+        throw_if($width < 1, InvalidArgumentException::class, 'Width must be at least 1.');
 
         $this->width = $width;
 
@@ -48,7 +68,7 @@ final class Conversion
 
     public function height(int $height): self
     {
-        throw_if($height < 32 || $height > 2000, InvalidArgumentException::class, 'Height must be between 32 and 2000.');
+        throw_if($height < 1, InvalidArgumentException::class, 'Height must be at least 1.');
 
         $this->height = $height;
 
@@ -62,6 +82,7 @@ final class Conversion
         }
 
         $this->fit = $fit;
+        $this->fitExplicit = true;
 
         return $this;
     }
@@ -89,20 +110,199 @@ final class Conversion
     }
 
     /**
-     * @param  array<int, string>|string  $collections
+     * @param  array<int, string>|string  ...$collections
      */
-    public function performOnCollections(array|string $collections): self
+    public function performOnCollections(array|string ...$collections): self
     {
-        $this->performOnCollections = is_array($collections) ? $collections : [$collections];
+        $flattened = [];
+
+        foreach ($collections as $collection) {
+            foreach (is_array($collection) ? $collection : [$collection] as $name) {
+                $flattened[] = $name;
+            }
+        }
+
+        $this->performOnCollections = $flattened;
+
+        return $this;
+    }
+
+    public function queued(): self
+    {
+        $this->queueMode = 'queued';
+        $this->nonQueued = false;
+        $this->deferred = false;
 
         return $this;
     }
 
     public function nonQueued(): self
     {
+        $this->queueMode = 'nonQueued';
         $this->nonQueued = true;
+        $this->deferred = false;
 
         return $this;
+    }
+
+    public function deferred(): self
+    {
+        $this->queueMode = 'deferred';
+        $this->deferred = true;
+        $this->nonQueued = false;
+
+        return $this;
+    }
+
+    public function keepOriginalImageFormat(): self
+    {
+        $this->keepOriginalImageFormat = true;
+
+        return $this;
+    }
+
+    public function allowAnimated(): self
+    {
+        $this->allowAnimated = true;
+
+        return $this;
+    }
+
+    public function withResponsiveImages(bool $generate = true): self
+    {
+        $this->generateResponsiveImages = $generate;
+
+        return $this;
+    }
+
+    public function background(string $color): self
+    {
+        $normalized = ltrim(strtolower(trim($color)), '#');
+        throw_unless(preg_match('/^([0-9a-f]{3}|[0-9a-f]{6})$/', $normalized) === 1, InvalidArgumentException::class, 'Background must be a hex color.');
+
+        $this->background = $normalized;
+
+        return $this;
+    }
+
+    public function position(string $position): self
+    {
+        $normalized = strtolower(trim($position));
+        throw_unless(in_array($normalized, ['center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'], true), InvalidArgumentException::class, 'Position must be a known alignment.');
+
+        $this->position = $normalized;
+
+        return $this;
+    }
+
+    public function sharpen(int $level = 10): self
+    {
+        $this->assertLevel($level, 'Sharpen');
+
+        return $this->recordManipulation('sharpen', [$level]);
+    }
+
+    public function blur(int $level = 5): self
+    {
+        $this->assertLevel($level, 'Blur');
+
+        return $this->recordManipulation('blur', [$level]);
+    }
+
+    public function grayscale(): self
+    {
+        return $this->recordManipulation('grayscale', []);
+    }
+
+    public function brightness(int $level): self
+    {
+        throw_if($level < -100 || $level > 100, InvalidArgumentException::class, 'Brightness must be between -100 and 100.');
+
+        return $this->recordManipulation('brightness', [$level]);
+    }
+
+    public function contrast(int $level): self
+    {
+        throw_if($level < -100 || $level > 100, InvalidArgumentException::class, 'Contrast must be between -100 and 100.');
+
+        return $this->recordManipulation('contrast', [$level]);
+    }
+
+    public function gamma(float|int $gamma): self
+    {
+        throw_if($gamma <= 0, InvalidArgumentException::class, 'Gamma must be greater than 0.');
+
+        return $this->recordManipulation('gamma', [(float) $gamma]);
+    }
+
+    public function pixelate(int $size): self
+    {
+        throw_if($size < 1, InvalidArgumentException::class, 'Pixelate size must be at least 1.');
+
+        return $this->recordManipulation('pixelate', [$size]);
+    }
+
+    public function tint(string $color): self
+    {
+        $normalized = ltrim(strtolower(trim($color)), '#');
+        throw_unless(preg_match('/^([0-9a-f]{3}|[0-9a-f]{6})$/', $normalized) === 1, InvalidArgumentException::class, 'Tint must be a hex color.');
+
+        return $this->recordManipulation('tint', [$normalized]);
+    }
+
+    public function invert(): self
+    {
+        return $this->recordManipulation('invert', []);
+    }
+
+    public function sepia(): self
+    {
+        return $this->recordManipulation('sepia', []);
+    }
+
+    public function rotate(float|int $angle): self
+    {
+        return $this->recordManipulation('rotate', [(float) $angle]);
+    }
+
+    public function flip(): self
+    {
+        return $this->recordManipulation('flip', []);
+    }
+
+    public function flop(): self
+    {
+        return $this->recordManipulation('flop', []);
+    }
+
+    public function crop(int $width, int $height, int $x = 0, int $y = 0): self
+    {
+        throw_if($width < 1 || $height < 1, InvalidArgumentException::class, 'Crop dimensions must be at least 1.');
+        throw_if($x < 0 || $y < 0, InvalidArgumentException::class, 'Crop offsets must not be negative.');
+
+        return $this->recordManipulation('crop', [$width, $height, $x, $y]);
+    }
+
+    public function trim(int $tolerance = 0): self
+    {
+        throw_if($tolerance < 0 || $tolerance > 100, InvalidArgumentException::class, 'Trim tolerance must be between 0 and 100.');
+
+        return $this->recordManipulation('trim', [$tolerance]);
+    }
+
+    /**
+     * @param  array<int, mixed>  $args
+     */
+    private function recordManipulation(string $method, array $args): self
+    {
+        $this->manipulationPipeline[] = ['method' => $method, 'args' => $args];
+
+        return $this;
+    }
+
+    private function assertLevel(int $level, string $name): void
+    {
+        throw_if($level < 0 || $level > 100, InvalidArgumentException::class, "{$name} level must be between 0 and 100.");
     }
 
     /**
@@ -138,11 +338,76 @@ final class Conversion
             $instance->fit($parsed['fit']);
         }
 
+        if (isset($parsed['rotate'])) {
+            $instance->rotate($parsed['rotate']);
+        }
+
+        if (($parsed['flip'] ?? false) === true) {
+            // IPX/Sharp "flip" mirrors vertically, which is flop() in Intervention terms.
+            $instance->flop();
+        }
+
+        if (($parsed['flop'] ?? false) === true) {
+            $instance->flip();
+        }
+
+        if (($parsed['grayscale'] ?? false) === true) {
+            $instance->grayscale();
+        }
+
+        if (isset($parsed['blur'])) {
+            $instance->blur($parsed['blur']);
+        }
+
+        if (isset($parsed['sharpen'])) {
+            $instance->sharpen($parsed['sharpen']);
+        }
+
+        if (isset($parsed['gamma'])) {
+            $instance->gamma($parsed['gamma']);
+        }
+
+        if (isset($parsed['tint'])) {
+            $instance->tint($parsed['tint']);
+        }
+
+        if (($parsed['negate'] ?? false) === true) {
+            $instance->invert();
+        }
+
+        if (isset($parsed['brightness'])) {
+            $instance->brightness($parsed['brightness']);
+        }
+
+        if (isset($parsed['contrast'])) {
+            $instance->contrast($parsed['contrast']);
+        }
+
+        if (isset($parsed['trim'])) {
+            $instance->trim($parsed['trim']);
+        }
+
+        if (isset($parsed['extract'])) {
+            $parts = explode('_', $parsed['extract']);
+
+            if (count($parts) === 4) {
+                $instance->crop((int) $parts[2], (int) $parts[3], (int) $parts[0], (int) $parts[1]);
+            }
+        }
+
+        if (isset($parsed['pos'])) {
+            $instance->position($parsed['pos']);
+        }
+
+        if (isset($parsed['background'])) {
+            $instance->background($parsed['background']);
+        }
+
         return $instance;
     }
 
     /**
-     * @return array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int}
+     * @return array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int, rotate?: float, flip?: bool, flop?: bool, grayscale?: bool, blur?: int, sharpen?: int, gamma?: float, tint?: string, negate?: bool, brightness?: int, contrast?: int, trim?: int, extract?: string, pos?: string, background?: string}
      */
     public static function parse(string $modifiers): array
     {
@@ -171,7 +436,6 @@ final class Conversion
         /** @var int<1, 2000>|null $height */
         $height = isset($modifiers['h']) && is_int($modifiers['h']) ? $modifiers['h'] : null;
         $fit = isset($modifiers['fit']) && is_string($modifiers['fit']) ? $modifiers['fit'] : null;
-        $kernel = isset($modifiers['kernel']) && is_string($modifiers['kernel']) ? $modifiers['kernel'] : null;
         /** @var int<1, 100> $quality */
         $quality = isset($modifiers['q']) && is_int($modifiers['q']) ? $modifiers['q'] : 80;
 
@@ -197,8 +461,16 @@ final class Conversion
             $readableParts[] = "fit_{$fit}";
         }
 
-        if ($kernel !== null) {
-            $readableParts[] = "kernel_{$kernel}";
+        foreach (['rotate', 'blur', 'sharpen', 'gamma', 'tint', 'brightness', 'contrast', 'trim', 'extract', 'pos', 'background'] as $extraKey) {
+            if (isset($modifiers[$extraKey]) && is_scalar($modifiers[$extraKey])) {
+                $readableParts[] = "{$extraKey}_{$modifiers[$extraKey]}";
+            }
+        }
+
+        foreach (['flip', 'flop', 'grayscale', 'negate'] as $flagKey) {
+            if (($modifiers[$flagKey] ?? false) === true) {
+                $readableParts[] = $flagKey;
+            }
         }
 
         $readable = implode('-', $readableParts);
@@ -213,7 +485,7 @@ final class Conversion
     }
 
     /**
-     * @return array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int}
+     * @return array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int, rotate?: float, flip?: bool, flop?: bool, grayscale?: bool, blur?: int, sharpen?: int, gamma?: float, tint?: string, negate?: bool, brightness?: int, contrast?: int, trim?: int, extract?: string, pos?: string, background?: string}
      */
     private static function parseModifiers(string $modifiers): array
     {
@@ -221,7 +493,7 @@ final class Conversion
 
         throw_if($modifiers === '', InvalidArgumentException::class, 'Modifiers cannot be empty.');
 
-        /** @var array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int} $result */
+        /** @var array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int, rotate?: float, flip?: bool, flop?: bool, grayscale?: bool, blur?: int, sharpen?: int, gamma?: float, tint?: string, negate?: bool, brightness?: int, contrast?: int, trim?: int, extract?: string, pos?: string, background?: string} $result */
         $result = [];
         $isIpxStyle = str_contains($modifiers, ',') || str_contains($modifiers, '_');
 
@@ -235,11 +507,18 @@ final class Conversion
 
                 [$key, $value] = array_pad(explode('_', $part, 2), 2, null);
 
+                $key = strtolower((string) $key);
+
                 if ($value === null) {
-                    continue;
+                    if (in_array($key, ['grayscale', 'flip', 'flop', 'negate'], true)) {
+                        $result[$key] = true;
+
+                        continue;
+                    }
+
+                    throw new InvalidArgumentException("Unsupported modifier [{$key}].");
                 }
 
-                $key = strtolower((string) $key);
                 $value = trim($value);
 
                 switch ($key) {
@@ -295,8 +574,68 @@ final class Conversion
 
                         break;
                     case 'fit':
-                        $result['fit'] = strtolower($value);
+                        $fit = strtolower($value);
+                        $result['fit'] = match ($fit) {
+                            'inside' => 'contain',
+                            'outside' => 'cover',
+                            default => $fit,
+                        };
                         break;
+                    case 'rotate':
+                        throw_unless(is_numeric($value), InvalidArgumentException::class, 'Rotate angle must be numeric.');
+                        $result['rotate'] = (float) $value;
+                        break;
+                    case 'blur':
+                    case 'sharpen':
+                        $level = self::parseInt($value);
+                        throw_if($level === null || $level < 0 || $level > 100, InvalidArgumentException::class, ucfirst($key).' level must be between 0 and 100.');
+                        $result[$key] = $level;
+                        break;
+                    case 'gamma':
+                        throw_unless(is_numeric($value) && (float) $value > 0, InvalidArgumentException::class, 'Gamma must be greater than 0.');
+                        $result['gamma'] = (float) $value;
+                        break;
+                    case 'tint':
+                        $tint = ltrim(strtolower($value), '#');
+                        throw_unless(preg_match('/^([0-9a-f]{3}|[0-9a-f]{6})$/', $tint) === 1, InvalidArgumentException::class, 'Tint must be a hex color.');
+                        $result['tint'] = $tint;
+                        break;
+                    case 'brightness':
+                    case 'contrast':
+                        $level = self::parseInt($value);
+                        throw_if($level === null || $level < -100 || $level > 100, InvalidArgumentException::class, ucfirst($key).' must be between -100 and 100.');
+                        $result[$key] = $level;
+                        break;
+                    case 'trim':
+                        $level = self::parseInt($value);
+                        throw_if($level === null || $level < 0 || $level > 100, InvalidArgumentException::class, 'Trim tolerance must be between 0 and 100.');
+                        $result['trim'] = $level;
+                        break;
+                    case 'extract':
+                        $extractParts = explode('_', $value);
+                        throw_unless(count($extractParts) === 4 && array_reduce($extractParts, fn ($carry, $part): bool => $carry && self::parseInt($part) !== null, true) && (int) $extractParts[2] > 0 && (int) $extractParts[3] > 0, InvalidArgumentException::class, 'Extract must be left_top_width_height.');
+                        $result['extract'] = $value;
+                        break;
+                    case 'pos':
+                    case 'position':
+                        $pos = strtolower($value);
+                        throw_unless(in_array($pos, ['center', 'top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'], true), InvalidArgumentException::class, 'Position must be a known alignment.');
+                        $result['pos'] = $pos;
+                        break;
+                    case 'b':
+                    case 'background':
+                        $background = ltrim(strtolower($value), '#');
+                        throw_unless(preg_match('/^([0-9a-f]{3}|[0-9a-f]{6})$/', $background) === 1, InvalidArgumentException::class, 'Background must be a hex color.');
+                        $result['background'] = $background;
+                        break;
+                    case 'grayscale':
+                    case 'flip':
+                    case 'flop':
+                    case 'negate':
+                        $result[$key] = true;
+                        break;
+                    default:
+                        throw new InvalidArgumentException("Unsupported modifier [{$key}].");
                 }
             }
         } else {
@@ -366,8 +705,14 @@ final class Conversion
                         $result['q'] = (int) $value;
                         break;
                     case 'fit':
-                        $result['fit'] = $value;
+                        $result['fit'] = match ($value) {
+                            'inside' => 'contain',
+                            'outside' => 'cover',
+                            default => $value,
+                        };
                         break;
+                    default:
+                        throw new InvalidArgumentException("Unsupported modifier [{$key}].");
                 }
             }
         }
@@ -388,9 +733,9 @@ final class Conversion
             $result['height'] = $result['h'];
         }
 
-        throw_if(isset($result['w']) && ($result['w'] < 32 || $result['w'] > 2000), InvalidArgumentException::class, 'Width must be between 32 and 2000.');
+        throw_if(isset($result['w']) && ($result['w'] < 1 || $result['w'] > 2000), InvalidArgumentException::class, 'Width must be between 1 and 2000.');
 
-        throw_if(isset($result['h']) && ($result['h'] < 32 || $result['h'] > 2000), InvalidArgumentException::class, 'Height must be between 32 and 2000.');
+        throw_if(isset($result['h']) && ($result['h'] < 1 || $result['h'] > 2000), InvalidArgumentException::class, 'Height must be between 1 and 2000.');
 
         if (isset($result['f']) && ! in_array($result['f'], self::ALLOWED_FORMATS, true)) {
             throw new InvalidArgumentException('Format must be one of: '.implode(', ', self::ALLOWED_FORMATS).'.');
@@ -402,7 +747,7 @@ final class Conversion
             throw new InvalidArgumentException('Fit must be one of: '.implode(', ', self::ALLOWED_FITS).'.');
         }
 
-        throw_if(! isset($result['w']) && ! isset($result['h']) && ! isset($result['f']) && ! isset($result['q']), InvalidArgumentException::class, 'At least one modifier (w, h, f, q) must be provided.');
+        throw_if($result === [], InvalidArgumentException::class, 'At least one modifier must be provided.');
 
         return $result;
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionGenerator;
@@ -17,7 +18,7 @@ describe('Media conversions', function (): void {
     });
 
     it('generates conversions synchronously on upload when queue is false', function (): void {
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
@@ -49,7 +50,7 @@ describe('Media conversions', function (): void {
     });
 
     it('marks the named conversion generated after regeneration', function (): void {
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
@@ -70,13 +71,15 @@ describe('Media conversions', function (): void {
 
         expect($media->hasGeneratedConversion('thumbnail'))->toBeFalse();
 
-        $generated = resolve(ConversionGenerator::class)->generateOne($media, 'thumbnail', [
-            'width' => 32,
-            'height' => 32,
-            'fit' => 'cover',
-            'format' => 'webp',
-            'quality' => 80,
-        ]);
+        $generated = resolve(ConversionGenerator::class)->generateOne(
+            $media,
+            new Conversion('thumbnail')
+                ->width(32)
+                ->height(32)
+                ->fit('cover')
+                ->format('webp')
+                ->quality(80)
+        );
 
         expect($generated)->toBeTrue()
             ->and($media->fresh()?->hasGeneratedConversion('thumbnail'))->toBeTrue()
@@ -84,24 +87,7 @@ describe('Media conversions', function (): void {
     });
 
     it('rejects an unknown fit in named conversion config', function (): void {
-        config(['media.queue' => false]);
-
-        $user = loginAsUser();
-        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-
-        $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
-            'collection_name' => 'avatars',
-        ])->assertCreated();
-
-        $media = Media::query()->firstOrFail();
-
-        expect(fn () => resolve(ConversionGenerator::class)->generateOne($media, 'bad', [
-            'width' => 32,
-            'height' => 32,
-            'fit' => 'stretch',
-            'format' => 'webp',
-            'quality' => 80,
-        ]))->toThrow(InvalidArgumentException::class, 'Fit must be one of: contain, cover, fill.');
+        expect(fn (): Conversion => new Conversion('bad')->fit('stretch'))
+            ->toThrow(InvalidArgumentException::class, 'Fit must be one of: contain, cover, fill.');
     });
 });

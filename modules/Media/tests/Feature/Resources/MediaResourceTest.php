@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Resources\MediaResource;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
@@ -64,7 +65,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         ]);
 
         foreach (['thumbnail', 'medium'] as $name) {
-            $fileName = resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $name);
+            $fileName = resolve(MediaFileNamer::class)->conversionFileName($media->file_name, new Conversion($name));
             Storage::disk($media->conversions_disk ?? $media->disk)
                 ->put($media->getConversionsDirectory().'/'.basename($fileName), 'content');
         }

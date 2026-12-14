@@ -23,16 +23,17 @@ describe('Conversion builder', function (): void {
             ->and($conversion->quality)->toBe(85);
     });
 
-    it('rejects out of bounds width', function (): void {
-        expect(fn (): Conversion => new Conversion('thumb')->width(31))
-            ->toThrow(InvalidArgumentException::class, 'Width must be between 32 and 2000.')
-            ->and(fn (): Conversion => new Conversion('thumb')->width(2001))->toThrow(InvalidArgumentException::class, 'Width must be between 32 and 2000.');
+    it('rejects non-positive width and accepts dimensions beyond the former bounds', function (): void {
+        expect(fn (): Conversion => new Conversion('thumb')->width(0))
+            ->toThrow(InvalidArgumentException::class, 'Width must be at least 1.')
+            ->and((new Conversion('thumb')->width(31))->width)->toBe(31)
+            ->and((new Conversion('thumb')->width(5000))->width)->toBe(5000);
     });
 
-    it('rejects out of bounds height', function (): void {
+    it('rejects non-positive height and accepts dimensions beyond the former bounds', function (): void {
         expect(fn (): Conversion => new Conversion('thumb')->height(0))
-            ->toThrow(InvalidArgumentException::class, 'Height must be between 32 and 2000.')
-            ->and(fn (): Conversion => new Conversion('thumb')->height(2001))->toThrow(InvalidArgumentException::class, 'Height must be between 32 and 2000.');
+            ->toThrow(InvalidArgumentException::class, 'Height must be at least 1.')
+            ->and((new Conversion('thumb')->height(5000))->height)->toBe(5000);
     });
 
     it('rejects unknown fit values', function (): void {
@@ -41,8 +42,8 @@ describe('Conversion builder', function (): void {
     });
 
     it('rejects unsupported formats', function (): void {
-        expect(fn (): Conversion => new Conversion('thumb')->format('gif'))
-            ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg.');
+        expect(fn (): Conversion => new Conversion('thumb')->format('tiff'))
+            ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg, png, avif, gif.');
     });
 
     it('normalizes format to lowercase', function (): void {
@@ -88,8 +89,8 @@ describe('Conversion modifiers', function (): void {
     });
 
     it('rejects invalid format in modifiers', function (): void {
-        expect(fn (): array => Conversion::parse('320/f/gif'))
-            ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg.');
+        expect(fn (): array => Conversion::parse('320/f/tiff'))
+            ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg, png, avif, gif.');
     });
 
     it('parses the slash s/ shorthand with and without a height', function (string $modifiers, array $expected): void {

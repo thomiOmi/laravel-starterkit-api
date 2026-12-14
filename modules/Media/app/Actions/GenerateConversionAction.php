@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Actions;
 
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionGenerator;
 
@@ -13,17 +14,11 @@ use Modules\Media\Services\ConversionGenerator;
 final readonly class GenerateConversionAction
 {
     public function __construct(
-        private ConversionGenerator $conversionService,
+        private ConversionGenerator $generator,
     ) {}
 
-    /**
-     * @param  array{width?: int, height?: int, fit?: string, format?: string, quality?: int}|null  $config
-     */
-    public function handle(Media $media, string $conversion, ?array $config = null): bool
+    public function handle(Media $media, Conversion $conversion): bool
     {
-        $cfg = $config ?? [];
-
-        /** @var array{width?: int, height?: int, fit?: string, format?: string, quality?: int} $cfg */
-        return $this->conversionService->generateOne($media, $conversion, $cfg);
+        return $this->generator->generateOne($media, $conversion);
     }
 }

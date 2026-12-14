@@ -9,23 +9,18 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Image\ImageException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Image;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\Manipulations;
 use Modules\Media\Enums\MediaType;
 use Modules\Media\Enums\MediaVisibilityEnum;
-use Modules\Media\Events\MediaCreated;
-use Modules\Media\Events\MediaProcessingFailed;
-use Modules\Media\Events\MediaUploaded;
-use Modules\Media\Jobs\ProcessMediaJob;
+use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\MediaCollections\File;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\ConversionGenerator;
-use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\Detection\FileHash;
 use Modules\Media\Support\Detection\ImageDimensions;
 use Modules\Media\Support\Detection\MediaMimeType;
@@ -39,18 +34,13 @@ use Throwable;
 /**
  * Store an uploaded file on the configured disk and persist a Media row.
  *
- * Decodable images are normalized through the first-party image pipeline:
- * EXIF orientation is applied and the file is re-encoded as WebP, so the
- * persisted mime_type and size always describe the processed file. Files
- * outside the processable set are stored untouched.
+ * Originals are stored as-is so the persisted mime_type and size always
+ * describe the stored bytes. Only uploads carrying manipulations for the
+ * original itself go through the first-party image pipeline (EXIF
+ * orientation applied, re-encoded); conversions orient their derivatives.
  */
 final readonly class UploadMediaAction
 {
-    /**
-     * MIME types the GD/Imagick pipeline is able to decode.
-     */
-    private const array PROCESSABLE_MIMES = ['image/jpeg', 'image/png', 'image/gif', 'image/bmp', 'image/webp'];
-
     /**
      * @return array{media: Media, url: string|null}
      *
@@ -67,19 +57,11 @@ final readonly class UploadMediaAction
         $this->scanForMalware($payload->file);
         $this->guardCollectionAcceptance($payload, $model, $detectedMime);
 
-        if ($payload->preservingOriginal) {
-            return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
-        }
-
-        $realPath = $payload->file->getRealPath();
-
-        // Animated containers must keep every frame: the GD pipeline would
-        // silently keep only the first one.
-        if (is_string($realPath) && $realPath !== '' && AnimatedImage::fromPath($realPath)) {
-            return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
-        }
-
-        if (! in_array((string) $payload->file->getMimeType(), self::PROCESSABLE_MIMES, true)) {
+        // Originals are stored as-is (bytes preserved). Re-encoding through the
+        // image pipeline happens only when the caller supplied manipulations
+        // for the original itself; conversions orient and process their own
+        // derivatives from the stored bytes.
+        if ($payload->preservingOriginal || $payload->manipulations === []) {
             return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
         }
 
@@ -100,8 +82,7 @@ final readonly class UploadMediaAction
      */
     private function dispatchUploaded(array $result, MediaUploadPayload $payload): array
     {
-        event(new MediaUploaded($result['media']));
-        event(new MediaCreated($result['media']));
+        event(new MediaHasBeenAdded($result['media']));
 
         $this->dispatchConversions($result['media'], $payload->onQueue);
 
@@ -110,78 +91,7 @@ final readonly class UploadMediaAction
 
     private function dispatchConversions(Media $media, ?string $queue = null): void
     {
-        if (! str_starts_with($media->mime_type, 'image/')) {
-            $media->markProcessed();
-
-            return;
-        }
-
-        // Check model-driven conversions first
-        $modelConversions = null;
-
-        if ($media->model_type !== null && $media->model_id !== null) {
-            $modelClass = $media->model_type;
-
-            if ($modelClass !== '' && class_exists($modelClass) && is_a($modelClass, Model::class, true)) {
-                /** @var class-string<Model> $modelClass */
-                $model = $modelClass::query()->whereKey($media->model_id)->first();
-
-                if ($model instanceof HasMedia) {
-                    $conversions = $model->getMediaConversions($media);
-
-                    if ($conversions !== []) {
-                        $modelConversions = $conversions;
-                    }
-                }
-            }
-        }
-
-        $wantsResponsive = $media->wantsResponsiveImages();
-
-        if ($modelConversions !== null || $wantsResponsive || $queue !== null) {
-            $queueName = $queue ?? (config()->boolean('media.queue', false) ? 'default' : null);
-
-            if ($queueName !== null) {
-                $media->markPending();
-                dispatch(new ProcessMediaJob($media->id))->onQueue($queueName)->afterCommit();
-
-                return;
-            }
-
-            $media->markProcessing();
-            $processingErrors = [];
-
-            if ($modelConversions !== null) {
-                try {
-                    // For model-driven, generate via service but respect performOnCollections
-                    resolve(ConversionGenerator::class)->generate($media);
-                } catch (Throwable $exception) {
-                    Log::warning('Media conversions failed.', ['media_id' => $media->id, 'error' => $exception->getMessage()]);
-                    event(new MediaProcessingFailed($media, $exception->getMessage()));
-                    $processingErrors[] = $exception->getMessage();
-                }
-            }
-
-            if ($wantsResponsive) {
-                try {
-                    resolve(GenerateResponsiveImagesAction::class)->handle($media);
-                } catch (Throwable $exception) {
-                    Log::warning('Media responsive images failed.', ['media_id' => $media->id, 'error' => $exception->getMessage()]);
-                    event(new MediaProcessingFailed($media, $exception->getMessage()));
-                    $processingErrors[] = $exception->getMessage();
-                }
-            }
-
-            if ($processingErrors === []) {
-                $media->markProcessed();
-            } else {
-                $media->markProcessingFailed(implode('; ', $processingErrors));
-            }
-
-            return;
-        }
-
-        $media->markProcessed();
+        resolve(ConversionGenerator::class)->dispatch($media, $queue);
     }
 
     /**

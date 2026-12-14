@@ -18,6 +18,7 @@ use Modules\Media\Actions\DeleteMediaAction;
 use Modules\Media\Actions\ReorderMediaAction;
 use Modules\Media\Contracts\HasMedia as HasMediaContract;
 use Modules\Media\Conversions\Conversion;
+use Modules\Media\Events\CollectionHasBeenCleared;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
@@ -31,13 +32,6 @@ use Throwable;
  */
 trait InteractsWithMedia
 {
-    /**
-     * Whether media conversions are registered using this (persisted) model
-     * instance instead of an empty instance. When true, definitions may read
-     * model attributes; enabling it costs an owner query per resolution.
-     */
-    public bool $registerMediaConversionsUsingModelInstance = false;
-
     /** @var list<array{adder: FileAdder, collection: string, disk: string|null}> */
     private array $pendingMedia = [];
 
@@ -517,6 +511,8 @@ trait InteractsWithMedia
             $count++;
         }
 
+        event(new CollectionHasBeenCleared($this, $collection));
+
         return $count;
     }
 
@@ -533,6 +529,8 @@ trait InteractsWithMedia
             resolve(DeleteMediaAction::class)->handle($item);
             $count++;
         }
+
+        event(new CollectionHasBeenCleared($this, $collection));
 
         return $count;
     }

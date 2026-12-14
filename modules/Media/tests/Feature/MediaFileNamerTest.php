@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Tests\Support\CustomPrefixFileNamer;
@@ -22,7 +23,7 @@ describe('Media file namer', function (): void {
         $namer = new DefaultFileNamer;
 
         expect($namer->originalFileName('abc123.png'))->toBe('abc123.png')
-            ->and($namer->conversionFileName('abc123.webp', 'thumbnail'))->toBe('abc123-thumbnail.webp')
+            ->and($namer->conversionFileName('abc123.webp', new Conversion('thumbnail')))->toBe('abc123-thumbnail.webp')
             ->and($namer->responsiveFileName('abc123.webp'))->toBe('abc123.webp');
     });
 
@@ -45,7 +46,7 @@ describe('Media file namer', function (): void {
 
     it('uses a custom namer from config for originals and conversions', function (): void {
         config(['media.file_namer' => CustomPrefixFileNamer::class]);
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);

@@ -14,7 +14,7 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibilityEnum;
-use Modules\Media\Jobs\ProcessMediaJob;
+use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
@@ -130,8 +130,8 @@ describe('Media responsive images', function (): void {
     });
 
     it('dispatches the job instead of generating inline when queued', function (): void {
-        config(['media.queue' => true]);
-        Bus::fake([ProcessMediaJob::class]);
+        config(['media.queue_conversions_by_default' => true]);
+        Bus::fake([GenerateResponsiveImagesJob::class]);
 
         $owner = responsiveOwner();
 
@@ -140,7 +140,7 @@ describe('Media responsive images', function (): void {
 
         $queuedMedia = Media::query()->where('collection_name', 'gallery')->sole();
 
-        Bus::assertDispatched(fn (ProcessMediaJob $job): bool => $job->mediaId === $queuedMedia->id);
+        Bus::assertDispatched(fn (GenerateResponsiveImagesJob $job): bool => $job->mediaId === $queuedMedia->id);
         expect($queuedMedia->processing_status->value)->toBe('pending');
     });
 
@@ -150,7 +150,7 @@ describe('Media responsive images', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne(['mime_type' => 'image/jpeg']);
         Storage::disk('public')->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.jpg', 100, 80)->getContent());
 
-        new ProcessMediaJob((string) $media->id)->handle(resolve(ConversionGenerator::class), resolve(GenerateResponsiveImagesAction::class));
+        new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionGenerator::class));
 
         $processedMedia = $media->fresh();
         throw_unless($processedMedia instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -165,7 +165,7 @@ describe('Media responsive images', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne(['mime_type' => 'image/jpeg']);
 
         expect(function () use ($media): void {
-            new ProcessMediaJob((string) $media->id)->handle(resolve(ConversionGenerator::class), resolve(GenerateResponsiveImagesAction::class));
+            new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionGenerator::class));
         })
             ->toThrow(RuntimeException::class);
 

@@ -247,9 +247,9 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         assertProblemResponse($response, 422, 'validation');
     })->with([
-        'width below minimum' => '31',
+        'width below minimum' => '0',
         'width above maximum' => '2001',
-        'gif output' => '64/f/gif',
+        'unsupported format' => '64/f/tiff',
         'unknown fit' => '64/fit/stretch',
     ]);
 

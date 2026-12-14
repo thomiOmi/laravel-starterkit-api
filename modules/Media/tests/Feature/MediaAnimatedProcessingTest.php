@@ -11,11 +11,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
-use Modules\Media\Jobs\ProcessMediaJob;
+use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
@@ -91,10 +90,7 @@ describe('animated media in a converting collection', function (): void {
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', $bytes);
 
-        new ProcessMediaJob((string) $media->id)->handle(
-            resolve(ConversionGenerator::class),
-            resolve(GenerateResponsiveImagesAction::class),
-        );
+        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionGenerator::class));
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -120,10 +116,7 @@ describe('animated media in a converting collection', function (): void {
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', substr($valid, 0, 40));
 
-        new ProcessMediaJob((string) $media->id)->handle(
-            resolve(ConversionGenerator::class),
-            resolve(GenerateResponsiveImagesAction::class),
-        );
+        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionGenerator::class));
 
         $failed = $media->fresh();
         throw_unless($failed instanceof Media, RuntimeException::class, 'Failed media was not found.');

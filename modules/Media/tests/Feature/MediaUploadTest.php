@@ -6,7 +6,7 @@ use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Events\MediaUploaded;
+use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
 use Modules\Media\Tests\Support\ConstantFileNamer;
@@ -18,10 +18,11 @@ describe('POST /api/v1/media', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         ensurePermissionExists(PermissionEnum::MediaCreate->value);
+        config(['media.queue_conversions_by_default' => false]);
     });
 
     it('stores the upload and returns the created media', function (): void {
-        Event::fake([MediaUploaded::class]);
+        Event::fake([MediaHasBeenAdded::class]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -35,12 +36,12 @@ describe('POST /api/v1/media', function (): void {
             ->and($response->json('data.media.original_name'))->toBe('photo.png')
             ->and($response->json('data.media.uploaded_by_id'))->toBe($user->id)
             ->and($response->json('data.media.model_id'))->toBe($user->id)
-            ->and($response->json('data.url'))->toEndWith('.webp');
+            ->and($response->json('data.url'))->toEndWith('.png');
 
         $media = Media::query()->sole();
         $meta = is_array($media->meta) ? $media->meta : [];
         expect($media->isOwnedBy($user->id))->toBeTrue()
-            ->and($media->mime_type)->toBe('image/webp')
+            ->and($media->mime_type)->toBe('image/png')
             ->and($media->original_name)->toBe('photo.png')
             ->and($media->processing_status->value)->toBe('processed')
             ->and($media->processed_at)->not->toBeNull()
@@ -51,7 +52,7 @@ describe('POST /api/v1/media', function (): void {
             ->and($meta['height'] ?? 0)->toBeGreaterThan(0);
 
         Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
-        Event::assertDispatched(fn (MediaUploaded $event): bool => $event->media->is($media));
+        Event::assertDispatched(fn (MediaHasBeenAdded $event): bool => $event->media->is($media));
     });
 
     it('omits internal fields from upload, show and list responses', function (): void {
@@ -86,19 +87,22 @@ describe('POST /api/v1/media', function (): void {
             ->not->toHaveKey('fallback_path');
     });
 
-    it('normalizes decodable images to webp regardless of source format', function (): void {
+    it('preserves the source format and bytes of decodable images', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
+        $file = UploadedFile::fake()->image('shot.jpg', 100, 80);
+        $bytes = (string) $file->getContent();
+
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('shot.jpg', 100, 80),
+            'file' => $file,
         ]);
 
         assertSuccessResponse($response, 201);
         $media = Media::query()->sole();
-        expect($media->mime_type)->toBe('image/webp')
-            ->and($media->getPath() ?? '')->toEndWith('.webp');
-        Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
+        expect($media->mime_type)->toBe('image/jpeg')
+            ->and($media->getPath() ?? '')->toEndWith('.jpg')
+            ->and(Storage::disk($media->disk)->get($media->getPath() ?? ''))->toBe($bytes);
     });
 
     it('stores non-image files untouched when their extension is allowed', function (): void {
@@ -272,6 +276,7 @@ describe('non-image uploads', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         ensurePermissionExists(PermissionEnum::MediaCreate->value);
+        config(['media.queue_conversions_by_default' => false]);
     });
 
     it('stores an audio upload without derivatives and deletes it', function (): void {

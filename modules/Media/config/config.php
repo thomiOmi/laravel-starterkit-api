@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Support\DisallowedExtensions;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
@@ -95,7 +96,11 @@ return [
     */
     'disallowed_extensions' => DisallowedExtensions::$defaultDisallowedExtensions,
 
-    'queue' => env('MEDIA_QUEUE', false),
+    'queue_conversions_by_default' => env('QUEUE_CONVERSIONS_BY_DEFAULT', true),
+    'queue_connection_name' => env('MEDIA_QUEUE_CONNECTION', ''),
+    'queue_name' => env('MEDIA_QUEUE_NAME', ''),
+    'queue_conversions_after_database_commit' => env('QUEUE_CONVERSIONS_AFTER_DB_COMMIT', true),
+    'image_generators' => [RasterImageGenerator::class],
 
     /*
     |--------------------------------------------------------------------------

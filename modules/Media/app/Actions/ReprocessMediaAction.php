@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Media\Actions;
 
 use InvalidArgumentException;
-use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionGenerator;
 use RuntimeException;
@@ -52,22 +51,12 @@ final readonly class ReprocessMediaAction
             return;
         }
 
-        if ($queued || config()->boolean('media.queue', false)) {
-            $media->markPending();
-            dispatch(new ProcessMediaJob($media->id));
+        if ($queued || config()->boolean('media.queue_conversions_by_default', true)) {
+            $this->conversionService->dispatch($media, forceQueued: $queued ?: null);
 
             return;
         }
 
-        $media->markProcessing();
-
-        try {
-            $this->conversionService->generate($media);
-            $media->markProcessed();
-        } catch (Throwable $throwable) {
-            $media->markProcessingFailed($throwable->getMessage());
-
-            throw $throwable;
-        }
+        $this->conversionService->dispatch($media, forceQueued: false);
     }
 }

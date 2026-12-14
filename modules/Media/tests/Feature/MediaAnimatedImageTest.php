@@ -69,16 +69,19 @@ describe('animated image uploads', function (): void {
             ->and(Storage::disk($media->disk)->get($media->getPath() ?? ''))->toBe($bytes);
     });
 
-    it('still re-encodes a single frame gif to webp', function (): void {
+    it('stores a single frame gif untouched', function (): void {
+        $bytes = singleFrameGif();
+
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('still.gif', singleFrameGif()),
+            'file' => UploadedFile::fake()->createWithContent('still.gif', $bytes),
             'collection_name' => 'default',
         ]);
 
         assertSuccessResponse($response, 201);
         $media = Media::query()->sole();
-        expect($media->mime_type)->toBe('image/webp')
-            ->and($media->file_name)->toEndWith('.webp');
+        expect($media->mime_type)->toBe('image/gif')
+            ->and($media->file_name)->toEndWith('.gif')
+            ->and(Storage::disk($media->disk)->get($media->getPath() ?? ''))->toBe($bytes);
     });
 
     it('stores an apng with acTL untouched', function (): void {
@@ -94,14 +97,15 @@ describe('animated image uploads', function (): void {
             ->and(Storage::disk($media->disk)->get($media->getPath() ?? ''))->toBe($bytes);
     });
 
-    it('still re-encodes a static png', function (): void {
+    it('stores a static png untouched', function (): void {
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->image('still.png', 32, 32),
             'collection_name' => 'default',
         ]);
 
         assertSuccessResponse($response, 201);
-        expect(Media::query()->sole()->file_name)->toEndWith('.webp');
+        expect(Media::query()->sole()->file_name)->toEndWith('.png')
+            ->and(Media::query()->sole()->mime_type)->toBe('image/png');
     });
 
     it('does not crash or hang on a truncated gif', function (): void {

@@ -19,7 +19,7 @@ describe('media:cleanup missing-file detection across disks', function (): void 
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
     });
 
     function cleanupDiskOwner(): Model&HasMedia

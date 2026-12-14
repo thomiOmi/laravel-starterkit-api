@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
@@ -247,7 +248,7 @@ class Media extends Model
 
         $directory = $this->getConversionsDirectory();
         $disk = Storage::disk($this->conversions_disk ?? $this->disk);
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($this->file_name, $name), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
 
         foreach ($disk->files($directory) as $path) {
             if (str_starts_with(basename($path), $stem.'.')) {
@@ -299,25 +300,11 @@ class Media extends Model
      */
     public function url(?string $conversion = null): ?string
     {
-        if ($conversion !== null) {
-            if (! $this->isPublic()) {
-                return null;
-            }
-
-            $path = $this->conversionPath($conversion);
-
-            if ($path === null) {
-                return null;
-            }
-
-            return $this->versionedUrl(Storage::disk($this->conversions_disk ?? $this->disk)->url($path));
-        }
-
         if (! $this->isPublic()) {
             return null;
         }
 
-        $url = resolve(MediaUrlGenerator::class)->getUrl($this);
+        $url = resolve(MediaUrlGenerator::class)->getUrl($this, $conversion ?? '');
 
         if ($url === null) {
             return null;
@@ -348,13 +335,13 @@ class Media extends Model
     }
 
     /**
-     * Get a temporary signed URL for the original media file.
+     * Get a temporary URL for the media file or a named conversion.
      *
      * The configured MediaUrlGenerator builds the URL, which expires at the given moment.
      */
-    public function getTemporaryUrl(DateTimeInterface $expiration): string
+    public function getTemporaryUrl(DateTimeInterface $expiration, string $conversion = ''): string
     {
-        return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration);
+        return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration, $conversion);
     }
 
     public function getFullUrl(?string $conversion = null): ?string

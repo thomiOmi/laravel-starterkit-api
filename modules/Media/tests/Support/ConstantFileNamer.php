@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Support;
 
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 final class ConstantFileNamer implements MediaFileNamer
@@ -13,9 +14,9 @@ final class ConstantFileNamer implements MediaFileNamer
         return 'fixed.pdf';
     }
 
-    public function conversionFileName(string $fileName, string $conversion): string
+    public function conversionFileName(string $fileName, Conversion $conversion): string
     {
-        return 'fixed-'.$conversion.'.pdf';
+        return 'fixed-'.$conversion->name.'.pdf';
     }
 
     public function responsiveFileName(string $fileName): string

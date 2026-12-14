@@ -7,10 +7,8 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
-use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionGenerator;
 
@@ -22,15 +20,14 @@ describe('processing status when conversions fail', function (): void {
     });
 
     it('marks a corrupt image as failed without retrying the job', function (): void {
-        config(['queue.default' => 'database']);
+        config(['queue.default' => 'database', 'media.queue_conversions_after_database_commit' => false]);
         $user = loginAsUser();
 
         $valid = (string) UploadedFile::fake()->image('seed.png', 40, 40)->getContent();
         $truncated = UploadedFile::fake()->createWithContent('corrupt.png', substr($valid, 0, 40));
         $media = $user->addMedia($truncated)->toMediaCollection('avatars');
 
-        dispatch(new ProcessMediaJob((string) $media->id));
-
+        artisanCommand($this, 'queue:work', ['--once' => true])->assertSuccessful();
         artisanCommand($this, 'queue:work', ['--once' => true])->assertSuccessful();
 
         expect(DB::table('jobs')->count())->toBe(0)
@@ -49,10 +46,7 @@ describe('processing status when conversions fail', function (): void {
         $user = loginAsUser();
         $media = $user->addMedia(UploadedFile::fake()->image('seed.png', 40, 40))->toMediaCollection('avatars');
 
-        new ProcessMediaJob((string) $media->id)->handle(
-            resolve(ConversionGenerator::class),
-            resolve(GenerateResponsiveImagesAction::class),
-        );
+        resolve(ConversionGenerator::class)->dispatch($media, forceQueued: false);
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -64,10 +58,7 @@ describe('processing status when conversions fail', function (): void {
         $media = MediaFactory::new()->createOne(['mime_type' => 'image/png']);
         Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.png', 40, 40)->getContent());
 
-        new ProcessMediaJob((string) $media->id)->handle(
-            resolve(ConversionGenerator::class),
-            resolve(GenerateResponsiveImagesAction::class),
-        );
+        resolve(ConversionGenerator::class)->dispatch($media, forceQueued: false);
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');

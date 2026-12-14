@@ -27,10 +27,12 @@ describe('Media::getTemporaryUrl()', function (): void {
             ->and($url)->not->toContain('conversion');
     });
 
-    it('accepts only the expiration parameter', function (): void {
+    it('accepts an optional conversion parameter after the expiration', function (): void {
         $method = new ReflectionMethod(Media::class, 'getTemporaryUrl');
 
-        expect($method->getNumberOfParameters())->toBe(1)
-            ->and($method->getParameters()[0]->getName())->toBe('expiration');
+        expect($method->getNumberOfParameters())->toBe(2)
+            ->and($method->getParameters()[0]->getName())->toBe('expiration')
+            ->and($method->getParameters()[1]->getName())->toBe('conversion')
+            ->and($method->getParameters()[1]->isOptional())->toBeTrue();
     });
 });

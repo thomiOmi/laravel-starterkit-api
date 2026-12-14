@@ -8,7 +8,7 @@ use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 use Modules\Media\Models\Media;
 
-final readonly class MediaProcessed
+final readonly class ResponsiveImagesGenerated
 {
     use Dispatchable;
     use SerializesModels;

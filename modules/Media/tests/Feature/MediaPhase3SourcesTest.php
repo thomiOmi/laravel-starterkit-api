@@ -22,7 +22,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         Storage::fake('s3');
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
     });
 
     function phase3Owner(bool $persist = true): Model&HasMedia
@@ -136,7 +136,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
             ->toMediaCollection('avatars');
 
         expect($media)->not->toBeNull()
-            ->and($media->mime_type)->toBe('image/webp')
+            ->and($media->mime_type)->toBe('image/jpeg')
             ->and(fn (): mixed => $owner->addMediaFromBase64(base64_encode($jpeg), 'image/png')
                 ->usingFileName('nope.jpg')
                 ->toMediaCollection('avatars'))->toThrow(InvalidArgumentException::class);
@@ -155,7 +155,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
 
         $fromString = $owner->addMediaFromString('plain text content')->toMediaCollection('documents');
 
-        expect($fromStream->mime_type)->toBe('image/webp')
+        expect($fromStream->mime_type)->toBe('image/jpeg')
             ->and($fromString->original_name)->toBe('text.txt');
     });
 

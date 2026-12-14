@@ -7,6 +7,7 @@ namespace Modules\Media\Actions;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\StorageOptions;
@@ -69,6 +70,8 @@ final readonly class GenerateResponsiveImagesAction
         if ($results !== []) {
             $media->responsive_images = $results;
             $media->save();
+
+            event(new ResponsiveImagesGenerated($media));
         }
 
         return $results;

@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Jobs\ProcessMediaJob;
+use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\Traits\InteractsWithMedia;
 
@@ -58,19 +58,17 @@ describe('Media file adder parity', function (): void {
     });
 
     it('forces queued processing per call', function (): void {
-        config(['media.queue' => false]);
-        Bus::fake([ProcessMediaJob::class]);
+        config(['media.queue_conversions_by_default' => false]);
+        Bus::fake([GenerateConversionJob::class]);
 
-        $owner = limitedOwner();
+        $owner = loginAsUser();
 
-        $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 20, 20))
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 20, 20))
             ->onQueue()
-            ->toMediaCollection('gallery');
+            ->toMediaCollection('avatars');
 
-        $mediaId = $owner->getFirstMedia('gallery')?->id;
-        throw_unless(is_string($mediaId), RuntimeException::class, 'Queued gallery media was not found.');
-
-        Bus::assertDispatched(fn (ProcessMediaJob $job): bool => $job->mediaId === $mediaId);
+        Bus::assertDispatched(fn (GenerateConversionJob $job): bool => $job->mediaId === (string) $media->id
+            && $job->conversionName === 'thumbnail');
     });
 
     it('toggles responsive generation per call', function (): void {

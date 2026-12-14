@@ -9,15 +9,24 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Modules\Media\Models\Media;
 use Override;
+use RuntimeException;
 use Throwable;
 
 final readonly class DefaultUrlGenerator implements MediaUrlGenerator
 {
     #[Override]
-    public function getUrl(Media $media): ?string
+    public function getUrl(Media $media, string $conversion = ''): ?string
     {
         if (! $media->isPublic()) {
             return null;
+        }
+
+        if ($conversion !== '') {
+            $path = $media->conversionPath($conversion);
+
+            return is_string($path)
+                ? Storage::disk($media->conversions_disk ?? $media->disk)->url($path)
+                : null;
         }
 
         $path = $media->getPath();
@@ -26,18 +35,21 @@ final readonly class DefaultUrlGenerator implements MediaUrlGenerator
     }
 
     #[Override]
-    public function getTemporaryUrl(Media $media, DateTimeInterface $expiration): string
+    public function getTemporaryUrl(Media $media, DateTimeInterface $expiration, string $conversion = ''): string
     {
-        $disk = Storage::disk($media->disk);
-        $path = $media->getPath();
+        $diskName = $conversion === '' ? $media->disk : ($media->conversions_disk ?? $media->disk);
+        $disk = Storage::disk($diskName);
+        $path = $conversion === '' ? $media->getPath() : $media->conversionPath($conversion);
 
         if (is_string($path)) {
             try {
                 return $disk->temporaryUrl($path, $expiration);
             } catch (Throwable) {
-                // Fall back to signed route for local disks.
+                // Fall through to the signed route for the original file.
             }
         }
+
+        throw_if($conversion !== '', RuntimeException::class, 'Temporary URLs for conversions require a disk that supports them.');
 
         return (string) URL::temporarySignedRoute(
             'api.v1.media.file',
@@ -47,8 +59,8 @@ final readonly class DefaultUrlGenerator implements MediaUrlGenerator
     }
 
     #[Override]
-    public function getTemporaryUrlForMinutes(Media $media, int $ttlMinutes): string
+    public function getTemporaryUrlForMinutes(Media $media, int $ttlMinutes, string $conversion = ''): string
     {
-        return $this->getTemporaryUrl($media, now()->addMinutes($ttlMinutes));
+        return $this->getTemporaryUrl($media, now()->addMinutes($ttlMinutes), $conversion);
     }
 }

@@ -5,13 +5,29 @@ declare(strict_types=1);
 namespace Modules\Media\Services;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Image;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver as GdDriver;
+use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
+use Intervention\Image\Format;
+use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
 use InvalidArgumentException;
+use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\Conversion as MediaConversionDefinition;
+use Modules\Media\Conversions\Conversion;
+use Modules\Media\Conversions\ImageGenerators\ImageGenerator;
+use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
+use Modules\Media\Conversions\Manipulations;
+use Modules\Media\Enums\MediaProcessingStatus;
+use Modules\Media\Events\ConversionHasBeenCompleted;
+use Modules\Media\Events\ConversionWillStart;
+use Modules\Media\Events\MediaProcessingFailed;
+use Modules\Media\Jobs\GenerateConversionJob;
+use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
@@ -19,13 +35,55 @@ use Modules\Media\Support\StorageOptions;
 use RuntimeException;
 use Throwable;
 
+use function Illuminate\Support\defer;
+
 /**
  * Generates configured image conversions for a media item.
+ *
+ * One engine serves named conversions, responsive derivatives, and
+ * on-demand modifiers: callers differ only in where the definition comes
+ * from and where the generated file is written.
  */
 final readonly class ConversionGenerator
 {
-    /** @var list<string> */
-    private const array UNDECODABLE_MIMES = ['image/heic', 'image/heif'];
+    /**
+     * Effective conversion definitions eligible for this media.
+     *
+     * Eligibility includes the performOnCollections filter, image-generator
+     * support for the mime type, and the animated-source gate.
+     *
+     * @return array<string, Conversion>
+     */
+    public function definitionsFor(Media $media): array
+    {
+        if (! str_starts_with($media->mime_type, 'image/')) {
+            return [];
+        }
+
+        $definitions = $this->resolveDefinitions($media);
+        $result = [];
+        $animated = null;
+
+        foreach ($definitions as $name => $definition) {
+            if ($definition->performOnCollections !== [] && ! in_array($media->collection_name, $definition->performOnCollections, true)) {
+                continue;
+            }
+
+            if (! $this->resolveGenerator($media->mime_type) instanceof ImageGenerator) {
+                continue;
+            }
+
+            $animated ??= $this->isAnimatedSource($media);
+
+            if ($animated && ! $definition->allowAnimated) {
+                continue;
+            }
+
+            $result[$name] = $definition;
+        }
+
+        return $result;
+    }
 
     /**
      * Names of the conversions configured for this media, including those
@@ -35,50 +93,21 @@ final readonly class ConversionGenerator
      */
     public function configuredNames(Media $media): array
     {
-        if (! str_starts_with($media->mime_type, 'image/')
-            || $this->isKnownUndecodable($media->mime_type)
-            || $this->isAnimatedSource($media)) {
-            return [];
-        }
-
-        return array_keys($this->resolveConversions($media));
+        return array_keys($this->definitionsFor($media));
     }
 
     /**
-     * Generate all configured conversions for the given media.
+     * Generate all eligible conversions for the given media.
      *
      * @return array<string, bool> Map of conversion name to true for conversions generated in this run.
      */
     public function generate(Media $media): array
     {
-        if (! str_starts_with($media->mime_type, 'image/')
-            || $this->isKnownUndecodable($media->mime_type)
-            || $this->isAnimatedSource($media)) {
-            return [];
-        }
-
-        $conversions = $this->resolveConversions($media);
-
-        if ($conversions === []) {
-            return [];
-        }
-
         $results = [];
 
-        foreach ($conversions as $name => $cfg) {
-            $stringName = (string) $name;
-
-            try {
-                $results[$stringName] = $this->generateOne($media, $stringName, $cfg);
-            } catch (Throwable $exception) {
-                // Skip failed conversions, continue with others.
-                Log::warning('Media conversion failed.', [
-                    'media_id' => $media->id,
-                    'conversion' => $stringName,
-                    'error' => $exception->getMessage(),
-                ]);
-
-                continue;
+        foreach ($this->definitionsFor($media) as $name => $definition) {
+            if ($this->generateOne($media, $definition)) {
+                $results[$name] = true;
             }
         }
 
@@ -88,52 +117,342 @@ final readonly class ConversionGenerator
     /**
      * Generate a single named conversion using the model definitions.
      *
-     * Returns null when the conversion is not defined for the media, and
-     * false when generation was attempted but failed.
+     * Returns null when the conversion is not defined or not eligible for
+     * this media, and false when generation was attempted but failed.
      */
     public function generateNamed(Media $media, string $name): ?bool
     {
-        if (! str_starts_with($media->mime_type, 'image/')) {
+        $definitions = $this->definitionsFor($media);
+
+        if (! array_key_exists($name, $definitions)) {
             return null;
         }
 
-        $conversions = $this->resolveConversions($media);
+        return $this->generateOne($media, $definitions[$name]);
+    }
 
-        if (! array_key_exists($name, $conversions)) {
-            return null;
-        }
+    /**
+     * Generate one conversion definition into its conventional storage path.
+     */
+    public function generateOne(Media $media, Conversion $conversion): bool
+    {
+        $disk = $media->conversions_disk ?? $media->disk;
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        $targetPath = $media->getConversionsDirectory().'/'.$stem.'.'.$this->outputExtension($media, $conversion);
+
+        return $this->generateToPath($media, $conversion, $targetPath, $disk);
+    }
+
+    /**
+     * Generate one conversion definition into an explicit target path.
+     *
+     * Used by the on-demand modifier endpoint, which writes into the derived
+     * cache directory instead of the named conversions directory.
+     */
+    public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk): bool
+    {
+        $this->initializeFlag($media);
+        $tempPath = null;
+        $decodedPath = null;
+        $started = false;
 
         try {
-            return $this->generateOne($media, $name, $conversions[$name]);
+            $tempPath = $this->copySourceToTemp($media);
+            event(new ConversionWillStart($media, $conversion, $tempPath));
+            $started = true;
+
+            $generator = $this->resolveGenerator($media->mime_type);
+            throw_unless($generator instanceof ImageGenerator, RuntimeException::class, 'No image generator supports this media type.');
+
+            $decodedPath = $generator->convert($tempPath, $conversion);
+            $image = $this->imageManager()->decodePath($decodedPath);
+
+            $animated = $this->isAnimatedSource($media);
+
+            if (! $animated) {
+                $image = $image->orient();
+            }
+
+            $image = Manipulations::applyPipeline(
+                $image,
+                Manipulations::legacyToPipeline(is_array($media->manipulations) ? $media->manipulations : [])
+            );
+            $image = Manipulations::applyPipeline($image, $conversion->manipulationPipeline);
+
+            $image = $this->applySizing($image, $conversion);
+
+            $format = $this->outputFormat($media, $conversion);
+            $encoded = $image->encodeUsingFormat($format, quality: $conversion->quality);
+
+            Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
+
+            $this->setFlag($media, $conversion->name, true);
+            event(new ConversionHasBeenCompleted($media, $conversion, true));
+
+            return true;
         } catch (Throwable $throwable) {
+            // Failures before ConversionWillStart (unreadable/missing source)
+            // are infrastructure failures: let the caller (queue job) retry
+            // them instead of recording a deterministic conversion failure.
+            throw_unless($started, $throwable);
+
             Log::warning('Media conversion failed.', [
                 'media_id' => $media->id,
-                'conversion' => $name,
+                'conversion' => $conversion->name,
                 'error' => $throwable->getMessage(),
             ]);
 
+            $this->setFlag($media, $conversion->name, false);
+            event(new ConversionHasBeenCompleted($media, $conversion, false));
+
             return false;
+        } finally {
+            if (is_string($tempPath) && is_file($tempPath)) {
+                File::delete($tempPath);
+            }
+
+            if (is_string($decodedPath) && $decodedPath !== $tempPath && is_file($decodedPath)) {
+                File::delete($decodedPath);
+            }
         }
     }
 
     /**
-     * Formats accepted without a derivative because this install cannot
-     * decode them as a still image. AVIF is only skipped when GD lacks it.
+     * Ensure the generated-conversions column holds a JSON object.
+     *
+     * Atomic JSON path updates require a non-null object to add keys to;
+     * the keys themselves are only created when a conversion is attempted,
+     * so key presence means "attempted" for status aggregation.
      */
-    private function isKnownUndecodable(string $mime): bool
+    public function initializeFlags(Media $media): void
     {
-        if (in_array($mime, self::UNDECODABLE_MIMES, true)) {
-            return true;
+        if (! is_array($media->generated_conversions)) {
+            $media->forceFill(['generated_conversions' => []])->save();
         }
-
-        return $mime === 'image/avif' && (gd_info()['AVIF Support'] ?? false) !== true;
     }
 
     /**
-     * Re-detect animation from the stored bytes. This keeps the upload meta
-     * contract unchanged and also covers media added programmatically.
+     * Plan and dispatch generation work for a media item.
+     *
+     * Each planned conversion honors its own queue mode (queued, nonQueued,
+     * or deferred; the config default applies when none is set), with an
+     * optional force override for callers such as the reprocess command.
+     * Responsive generation follows the queued default unless forced inline.
      */
-    private function isAnimatedSource(Media $media): bool
+    public function dispatch(Media $media, ?string $queueName = null, ?bool $forceQueued = null): void
+    {
+        $definitions = $this->definitionsFor($media);
+        $responsivePlanned = $media->wantsResponsiveImages();
+
+        if ($definitions === [] && ! $responsivePlanned) {
+            $media->markProcessed();
+
+            return;
+        }
+
+        $names = array_keys($definitions);
+        $this->initializeFlags($media);
+
+        $modes = [];
+
+        foreach ($definitions as $name => $definition) {
+            $modes[$name] = $this->resolveMode($definition, $forceQueued, $queueName);
+        }
+
+        $responsiveMode = $this->resolveResponsiveMode($queueName, $forceQueued);
+        $hasAsync = in_array('queued', $modes, true) || in_array('deferred', $modes, true)
+            || ($responsivePlanned && $responsiveMode === 'queued');
+        $hasInline = in_array('nonQueued', $modes, true)
+            || ($responsivePlanned && $responsiveMode === 'nonQueued');
+
+        if ($hasAsync && ! $hasInline) {
+            $media->markPending();
+        } else {
+            $media->markProcessing();
+        }
+
+        foreach ($definitions as $name => $definition) {
+            if ($modes[$name] === 'nonQueued') {
+                $this->generateOne($media, $definition);
+                $this->refreshStatus($media, $names, $responsivePlanned, false, true);
+            } elseif ($modes[$name] === 'deferred') {
+                $mediaId = $media->id;
+                defer(function () use ($definition, $mediaId, $names, $responsivePlanned): void {
+                    $fresh = Media::query()->find($mediaId);
+
+                    if ($fresh === null) {
+                        return;
+                    }
+
+                    $fresh->markProcessing();
+                    $this->generateOne($fresh, $definition);
+                    $this->refreshStatus($fresh, $names, $responsivePlanned, false, true);
+                });
+            } else {
+                $this->dispatchConversionJob($media, $name, $queueName);
+            }
+        }
+
+        if ($responsivePlanned) {
+            if ($responsiveMode === 'nonQueued') {
+                resolve(GenerateResponsiveImagesAction::class)->handle($media);
+                $this->refreshStatus($media, $names, true, true, true);
+            } else {
+                $this->dispatchResponsiveJob($media, $queueName);
+            }
+        }
+    }
+
+    /**
+     * @return 'queued'|'nonQueued'|'deferred'
+     */
+    private function resolveMode(Conversion $definition, ?bool $forceQueued, ?string $queueName = null): string
+    {
+        if ($forceQueued === true) {
+            return 'queued';
+        }
+
+        if ($forceQueued === false) {
+            return 'nonQueued';
+        }
+
+        if ($definition->queueMode !== 'default') {
+            return $definition->queueMode;
+        }
+
+        // An explicit per-call queue name (FileAdder::onQueue) forces queued
+        // processing for definitions without an explicit mode, matching the
+        // historical per-call behaviour.
+        if (is_string($queueName) && $queueName !== '') {
+            return 'queued';
+        }
+
+        return config()->boolean('media.queue_conversions_by_default', true) ? 'queued' : 'nonQueued';
+    }
+
+    /**
+     * @return 'queued'|'nonQueued'
+     */
+    private function resolveResponsiveMode(?string $queueName, ?bool $forceQueued): string
+    {
+        if ($forceQueued === true) {
+            return 'queued';
+        }
+
+        if ($forceQueued === false) {
+            return 'nonQueued';
+        }
+
+        if (is_string($queueName) && $queueName !== '') {
+            return 'queued';
+        }
+
+        return config()->boolean('media.queue_conversions_by_default', true) ? 'queued' : 'nonQueued';
+    }
+
+    private function dispatchConversionJob(Media $media, string $name, ?string $queueName): void
+    {
+        $pending = dispatch(new GenerateConversionJob($media->id, $name));
+        $connection = config()->string('media.queue_connection_name', '');
+
+        if ($connection !== '') {
+            $pending->onConnection($connection);
+        }
+
+        $effectiveQueue = $queueName ?? config()->string('media.queue_name', '');
+
+        if ($effectiveQueue !== '') {
+            $pending->onQueue($effectiveQueue);
+        }
+
+        if (config()->boolean('media.queue_conversions_after_database_commit', true)) {
+            $pending->afterCommit();
+        }
+    }
+
+    private function dispatchResponsiveJob(Media $media, ?string $queueName): void
+    {
+        $pending = dispatch(new GenerateResponsiveImagesJob($media->id));
+        $connection = config()->string('media.queue_connection_name', '');
+
+        if ($connection !== '') {
+            $pending->onConnection($connection);
+        }
+
+        $effectiveQueue = $queueName ?? config()->string('media.queue_name', '');
+
+        if ($effectiveQueue !== '') {
+            $pending->onQueue($effectiveQueue);
+        }
+
+        if (config()->boolean('media.queue_conversions_after_database_commit', true)) {
+            $pending->afterCommit();
+        }
+    }
+
+    /**
+     * Recompute the aggregate processing status from conversion flags.
+     *
+     * Terminal states are reached only when every planned conversion has a
+     * flag and (when responsive work is awaited) responsive generation has
+     * signalled completion. Responsive failures alone never fail the media.
+     *
+     * @param  array<int, string>  $plannedNames
+     */
+    public function refreshStatus(Media $media, array $plannedNames, bool $awaitResponsive = false, bool $responsiveCompleted = false, bool $started = false): void
+    {
+        $fresh = Media::query()->find($media->id);
+
+        if ($fresh === null) {
+            $media->setAttribute('processing_status', MediaProcessingStatus::Failed);
+
+            return;
+        }
+
+        $flags = is_array($fresh->generated_conversions) ? $fresh->generated_conversions : [];
+        $allFlagged = true;
+
+        foreach ($plannedNames as $plannedName) {
+            if (! array_key_exists($plannedName, $flags)) {
+                $allFlagged = false;
+                break;
+            }
+        }
+
+        if ($allFlagged && (! $awaitResponsive || $responsiveCompleted)) {
+            $failed = [];
+
+            foreach ($plannedNames as $plannedName) {
+                if (! (bool) ($flags[$plannedName] ?? false)) {
+                    $failed[] = $plannedName;
+                }
+            }
+
+            if ($failed !== []) {
+                if ($fresh->processing_status !== MediaProcessingStatus::Failed) {
+                    $reason = 'Conversion failed: '.implode(', ', $failed);
+                    $fresh->markProcessingFailed($reason);
+                    event(new MediaProcessingFailed($fresh, $reason));
+                }
+            } else {
+                $fresh->markProcessed();
+            }
+
+            $media->refresh();
+
+            return;
+        }
+
+        if ($started && $fresh->processing_status !== MediaProcessingStatus::Processing) {
+            $fresh->markProcessing();
+            $media->refresh();
+        }
+    }
+
+    /**
+     * Whether the media source carries animation, re-detected from its bytes.
+     */
+    public function isAnimatedSource(Media $media): bool
     {
         $path = $media->getPath();
 
@@ -157,125 +476,181 @@ final readonly class ConversionGenerator
     }
 
     /**
-     * @return array<string, array{width?: int|null, height?: int|null, fit?: string, format?: string, quality?: int}>
+     * @return array<string, Conversion>
      */
-    private function resolveConversions(Media $media): array
+    private function resolveDefinitions(Media $media): array
     {
-        if ($media->model_type !== null && $media->model_id !== null) {
-            $modelClass = $media->model_type;
+        if ($media->model_type === null || $media->model_id === null || $media->model_type === '') {
+            return [];
+        }
 
-            if ($modelClass !== '' && class_exists($modelClass) && is_a($modelClass, Model::class, true)) {
-                /** @var class-string<Model> $modelClass */
-                $model = $modelClass::query()->whereKey($media->model_id)->first();
+        $modelClass = Relation::getMorphedModel($media->model_type) ?? $media->model_type;
 
-                if ($model instanceof HasMedia) {
-                    $definitions = $model->getMediaConversions($media);
+        if (! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
+            return [];
+        }
 
-                    if ($definitions !== []) {
-                        $result = [];
+        /** @var class-string<Model> $modelClass */
+        if (property_exists($modelClass, 'registerMediaConversionsUsingModelInstance')) {
+            $probe = new $modelClass;
+            $useInstance = (get_object_vars($probe)['registerMediaConversionsUsingModelInstance'] ?? false) === true;
+        } else {
+            $useInstance = false;
+        }
 
-                        foreach ($definitions as $name => $definition) {
-                            $stringName = (string) $name;
+        if ($useInstance) {
+            $owner = $modelClass::query()->whereKey($media->model_id)->first();
 
-                            if ($definition->performOnCollections !== [] && ! in_array($media->collection_name, $definition->performOnCollections, true)) {
-                                continue;
-                            }
+            return $owner instanceof HasMedia ? $owner->getMediaConversions($media) : [];
+        }
 
-                            $result[$stringName] = [
-                                'width' => $definition->width,
-                                'height' => $definition->height,
-                                'fit' => $definition->fit,
-                                'format' => $definition->format,
-                                'quality' => $definition->quality,
-                            ];
-                        }
+        $instance = new $modelClass;
 
-                        return $result;
-                    }
+        return $instance instanceof HasMedia ? $instance->getMediaConversions($media) : [];
+    }
+
+    private function resolveGenerator(string $mimeType): ?ImageGenerator
+    {
+        foreach ($this->generators() as $generator) {
+            if ($generator->supports($mimeType)) {
+                return $generator;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<ImageGenerator>
+     */
+    private function generators(): array
+    {
+        $configured = config()->array('media.image_generators', []);
+        $generators = [];
+
+        foreach ($configured as $class) {
+            if (is_string($class) && is_a($class, ImageGenerator::class, true)) {
+                $instance = resolve($class);
+
+                if ($instance instanceof ImageGenerator) {
+                    $generators[] = $instance;
                 }
             }
         }
 
-        return [];
+        return $generators !== [] ? $generators : [new RasterImageGenerator];
     }
 
-    /**
-     * Generate a single conversion.
-     *
-     * @param  array{width?: int|null, height?: int|null, fit?: string, format?: string, quality?: int}  $cfg
-     */
-    public function generateOne(Media $media, string $name, array $cfg): bool
+    private function imageManager(): ImageManager
     {
-        $sourceDisk = $media->disk;
-        $disk = $media->conversions_disk ?? $media->disk;
-        $width = $cfg['width'] ?? null;
-        $height = $cfg['height'] ?? null;
-        $format = $cfg['format'] ?? 'webp';
-        $quality = $cfg['quality'] ?? 80;
-        $fit = $cfg['fit'] ?? 'contain';
+        $driver = config()->string('images.default', 'gd');
 
-        if (is_int($width) && $width < 1) {
-            $width = 1;
+        return new ImageManager(match ($driver) {
+            'imagick' => new ImagickDriver,
+            default => new GdDriver,
+        });
+    }
+
+    private function applySizing(ImageInterface $image, Conversion $conversion): ImageInterface
+    {
+        $width = $conversion->width;
+        $height = $conversion->height;
+
+        if ($width === null && $height === null) {
+            return $image;
         }
 
-        if (is_int($height) && $height < 1) {
-            $height = 1;
+        // Without an explicit fit, sizing preserves aspect ratio without
+        // padding to a containing box (the historical modifier behaviour).
+        if (! $conversion->fitExplicit) {
+            return $image->scaleDown($width, $height);
         }
 
-        if ($quality < 1) {
-            $quality = 1;
+        if ($conversion->fit === 'cover' && $width !== null && $height !== null) {
+            return $image->coverDown($width, $height, $conversion->position);
         }
 
-        if ($quality > 100) {
-            $quality = 100;
+        if ($conversion->fit === 'contain' && $width !== null && $height !== null) {
+            return $image->containDown($width, $height, $conversion->background, $conversion->position);
         }
 
-        if (! in_array($fit, MediaConversionDefinition::ALLOWED_FITS, true)) {
-            throw new InvalidArgumentException('Fit must be one of: '.implode(', ', MediaConversionDefinition::ALLOWED_FITS).'.');
+        if ($conversion->fit === 'fill' && $width !== null && $height !== null) {
+            return $image->resize($width, $height);
         }
 
+        return $image->scaleDown($width, $height);
+    }
+
+    private function outputExtension(Media $media, Conversion $conversion): string
+    {
+        return match ($this->outputFormat($media, $conversion)) {
+            Format::JPEG => 'jpg',
+            Format::PNG => 'png',
+            Format::GIF => 'gif',
+            Format::WEBP => 'webp',
+            Format::AVIF => 'avif',
+            Format::BMP => 'bmp',
+            default => strtolower($this->outputFormat($media, $conversion)->name),
+        };
+    }
+
+    private function outputFormat(Media $media, Conversion $conversion): Format
+    {
+        if ($conversion->keepOriginalImageFormat) {
+            return match ($media->mime_type) {
+                'image/png' => Format::PNG,
+                'image/gif' => Format::GIF,
+                'image/webp' => Format::WEBP,
+                'image/avif' => Format::AVIF,
+                'image/bmp' => Format::BMP,
+                default => Format::JPEG,
+            };
+        }
+
+        $normalized = strtolower($conversion->format);
+
+        return match ($normalized) {
+            'jpg', 'jpeg' => Format::JPEG,
+            'png' => Format::PNG,
+            'webp' => Format::WEBP,
+            'avif' => Format::AVIF,
+            'gif' => Format::GIF,
+            'bmp' => Format::BMP,
+            default => throw new InvalidArgumentException('Format must be one of: '.implode(', ', Conversion::ALLOWED_FORMATS).'.'),
+        };
+    }
+
+    private function copySourceToTemp(Media $media): string
+    {
         $path = $media->getPath();
+        throw_unless(is_string($path) && $path !== '', RuntimeException::class, 'Media path is missing.');
 
-        throw_unless(is_string($path), RuntimeException::class, 'Media path is missing.');
+        $stream = Storage::disk($media->disk)->readStream($path);
+        throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
-        $image = Image::fromStorage($path, $sourceDisk)->orient();
+        $tempPath = tempnam(sys_get_temp_dir(), 'media-conversion-');
+        throw_unless(is_string($tempPath), RuntimeException::class, 'Could not create a temporary file for the conversion source.');
 
-        if ($width !== null || $height !== null) {
-            if ($fit === 'cover' && $width !== null && $height !== null) {
-                $image = $image->cover(width: $width, height: $height);
-            } elseif ($fit === 'contain' && $width !== null && $height !== null) {
-                $image = $image->contain(width: $width, height: $height);
-            } elseif ($fit === 'fill' && $width !== null && $height !== null) {
-                $image = $image->resize(width: $width, height: $height);
-            } else {
-                $image = $image->scale(width: $width, height: $height);
-            }
+        try {
+            $out = fopen($tempPath, 'wb');
+            throw_unless(is_resource($out), RuntimeException::class, 'Could not create a temporary file for the conversion source.');
+            stream_copy_to_stream($stream, $out);
+            fclose($out);
+        } finally {
+            fclose($stream);
         }
 
-        $image = $image->toFormat($format)->quality($quality);
+        return $tempPath;
+    }
 
-        $ext = $format;
-        $baseName = resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $name);
+    private function initializeFlag(Media $media): void
+    {
+        $this->initializeFlags($media);
+    }
 
-        if (pathinfo($baseName, PATHINFO_EXTENSION) === '') {
-            $baseName .= '.'.$ext;
-        }
-
-        $conversionPath = $media->getConversionsDirectory().'/'.$baseName;
-
-        // Store conversion file.
-        $image->storeAs(dirname($conversionPath), basename($conversionPath), $disk, StorageOptions::forVisibility($media->visibility->value));
-
-        $flags = is_array($media->generated_conversions) ? $media->generated_conversions : [];
-
-        if (! array_key_exists($name, $flags)) {
-            $flags[$name] = false;
-            $media->forceFill(['generated_conversions' => $flags])->save();
-        }
-
-        DB::table($media->getTable())->where('id', $media->getKey())->update(['generated_conversions->'.$name => true]);
+    private function setFlag(Media $media, string $name, bool $generated): void
+    {
+        DB::table($media->getTable())->where('id', $media->getKey())->update(['generated_conversions->'.$name => $generated]);
         $media->refresh();
-
-        return true;
     }
 }

@@ -66,7 +66,7 @@ describe('Media generators config', function (): void {
     });
 
     it('stores eager conversions inside the custom conversions directory', function (): void {
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
 
         ensurePermissionExists(PermissionEnum::MediaCreate->value);
 

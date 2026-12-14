@@ -58,7 +58,7 @@ describe('Media storage prefix', function (): void {
 
     it('stores conversions under the prefix with the conversions disk', function (): void {
         config(['media.prefix' => 'tenant-a']);
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 

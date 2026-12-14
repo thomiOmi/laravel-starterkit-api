@@ -105,7 +105,7 @@ describe('Media parity batch', function (): void {
 
     it('stores conversions on the per-call disk', function (): void {
         Storage::fake('attachments');
-        config(['media.queue' => false]);
+        config(['media.queue_conversions_by_default' => false]);
         $user = loginAsUser();
 
         $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
