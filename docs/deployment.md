@@ -286,7 +286,7 @@ Processing:
 - `IMAGE_DRIVER` selects `gd` (default) or `imagick` in `config/images.php`. Verify the extension with `php -m`. Imagick is not verified by the kit's maintainers.
 - `fileinfo`/libmagic is used to detect upload MIME types; uploads are rejected when it cannot identify the content.
 - Dimension limits (`media.image.max_width`, `max_height`, `max_pixels`) reject decompression bombs before decoding. Memory is still the limiting factor: a decoded image can take about width x height x 4 bytes before resize copies. Treat `memory_limit=512M` for workers as a starting point and raise it if large images fail.
-- Animated GIF/APNG/WebP detection scans at most `media.animated_scan_bytes` (2 MiB by default). Keep it at least as large as the image upload limit; if you lower it, a large animated GIF can be treated as static and lose its animation.
+- Animated GIF/APNG/WebP detection scans at most `media.image.animated_scan_bytes` (2 MiB by default). Keep it at least as large as the image upload limit; if you lower it, a large animated GIF can be treated as static and lose its animation.
 
 For media operations (structured logs, retries, cleanup, failure paths), see the [Media operations runbook](../modules/Media/docs/operations.md).
 

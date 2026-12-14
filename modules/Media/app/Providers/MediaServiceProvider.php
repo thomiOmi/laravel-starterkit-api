@@ -105,7 +105,7 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaDownloader {
-            $class = config()->string('media.media_downloader', DefaultDownloader::class);
+            $class = config()->string('media.downloader', DefaultDownloader::class);
 
             if (! is_a($class, MediaDownloader::class, true)) {
                 $class = DefaultDownloader::class;

@@ -62,7 +62,7 @@ describe('AnimatedImage', function (): void {
     });
 
     it('honours a lowered scan budget from config', function (): void {
-        config()->set('media.animated_scan_bytes', 64 * 1024);
+        config()->set('media.image.animated_scan_bytes', 64 * 1024);
 
         expect(probeGif(gifWithFirstFrameBytes(300 * 1024)))->toBeFalse();
     });

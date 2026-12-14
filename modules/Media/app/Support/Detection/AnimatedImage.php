@@ -19,13 +19,13 @@ final readonly class AnimatedImage
     /**
      * Bounded walk budget for GIF/PNG/WebP structure scanning, in bytes.
      *
-     * Read from media.animated_scan_bytes. Keep it at least as large as the
+     * Read from media.image.animated_scan_bytes. Keep it at least as large as the
      * image upload limit, otherwise an accepted animated file could be cut
      * short and classified as static.
      */
     private static function maxScanBytes(): int
     {
-        $configured = config()->integer('media.animated_scan_bytes', 2048 * 1024);
+        $configured = config()->integer('media.image.animated_scan_bytes', 2048 * 1024);
 
         return $configured > 0 ? $configured : 2048 * 1024;
     }

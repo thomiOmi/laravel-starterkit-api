@@ -25,7 +25,7 @@ Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDi
 | `allowed_extensions` | `null` | Final-extension allowlist; `null` disables it |
 | `disallowed_extensions` | registry default | Rejected anywhere in the file name |
 | `image.max_width` / `image.max_height` / `image.max_pixels` | 8000 / 8000 / 25 000 000 | Decompression-bomb limits (pixels) |
-| `animated_scan_bytes` | `2 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
+| `image.animated_scan_bytes` | `2 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
 
 PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply and can be lower.
 
@@ -51,12 +51,11 @@ PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply a
 | `version_urls` | `false` | Append `?v={updated_at}` for cache busting |
 | `temporary_url_default_lifetime` | `10` | Default signed URL lifetime in minutes |
 | `file_remover` | `DefaultFileRemover` | Removes files and derivative directories |
-| `media_downloader` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
-| `media_downloader_ssl` | `true` | Verify TLS certificates when downloading |
+| `downloader` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
+| `downloader_ssl` | `true` | Verify TLS certificates when downloading |
 | `downloader_timeout` | `10` | Download timeout in seconds |
 | `downloader_allow_http` | `false` | Allow plain HTTP downloads |
 | `scanner` | `NullScanner` | Malware scanner hook run before storing |
-| `media_observer` | `MediaObserver` | Handles media model events (file cleanup after delete) |
 | `jobs.generate_conversion` | `GenerateConversionJob` | Queued job for one named conversion |
 | `jobs.generate_responsive_images` | `GenerateResponsiveImagesJob` | Queued job for responsive siblings |
 
@@ -68,7 +67,7 @@ PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply a
 | `responsive.width_calculator` | `FixedWidthCalculator` | Width ladder strategy |
 | `placeholder.enabled` | `false` (`MEDIA_PLACEHOLDER_ENABLED`) | Generate tiny placeholders |
 | `placeholder.generator` | `BlurredPlaceholder` | `TinyPlaceholderGenerator` implementation |
-| `placeholder.width` / `quality` / `format` | 20 / 60 / `jpg` | Blurred placeholder output options |
+| `placeholder.width` / `quality` / `format` | 20 / 60 / `webp` | Blurred placeholder output options |
 | `remote.extra_headers` | `CacheControl: max-age=604800` | Headers added when writing to remote disks |
 
 ## Replacing strategies
@@ -106,15 +105,14 @@ $this->app->singleton(\Modules\Media\Support\Prefix\MediaPrefix::class, \App\Sup
 | File naming | `Support\FileNamer\MediaFileNamer` | `file_namer` |
 | URLs | `Support\UrlGenerator\MediaUrlGenerator` | `url_generator` |
 | File removal | `Support\FileRemover\MediaFileRemover` | `file_remover` |
-| Downloading | `Support\Downloaders\MediaDownloader` | `media_downloader` |
+| Downloading | `Support\Downloaders\MediaDownloader` | `downloader` |
 | Malware scanning | `Support\Scanners\MediaScanner` | `scanner` |
 | Width ladder | `Conversions\WidthCalculator\WidthCalculator` | `responsive.width_calculator` |
 | Placeholder | `Support\Placeholders\TinyPlaceholderGenerator` | `placeholder.generator` |
 | Image extraction | `Conversions\ImageGenerators\ImageGenerator` | `image_generators` (ordered list) |
 | Jobs | `Contracts\GeneratesConversion`, `Contracts\GeneratesResponsiveImages` | `jobs.*` |
-| Observer | Same lifecycle methods as `Observers\MediaObserver` | `media_observer` |
 
-Custom jobs must be queueable, implement the matching contract, and accept the same constructor arguments as the defaults (`mediaId`, `conversionName`). Custom observers are registered on the model at boot; they must expose the `deleted` (and optionally `deleting`) methods they need.
+Custom jobs must be queueable, implement the matching contract, and accept the same constructor arguments as the defaults (`mediaId`, `conversionName`).
 
 ## Extending an owner model
 
@@ -158,4 +156,4 @@ Relation::enforceMorphMap(['member' => User::class]);
 
 ## Testing seams
 
-The module's tests use fake strategies under `tests/Feature/Support` (path generators, file namers, URL generators, downloader, scanner, observer, job). The same pattern applies in an application: bind a fake implementation through the container or config and assert the observable behavior instead of mocking final actions.
+The module's tests use fake strategies under `tests/Feature/Support` (path generators, file namers, URL generators, downloader, scanner, job). The same pattern applies in an application: bind a fake implementation through the container or config and assert the observable behavior instead of mocking final actions.

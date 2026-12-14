@@ -160,7 +160,7 @@ describe('Media downloader', function (): void {
     });
 
     it('uses a custom downloader from config', function (): void {
-        config(['media.media_downloader' => FixedContentDownloaderFake::class]);
+        config(['media.downloader' => FixedContentDownloaderFake::class]);
 
         $owner = loginAsUser();
 

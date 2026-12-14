@@ -25,7 +25,7 @@ final readonly class DefaultDownloader implements MediaDownloader
         try {
             $response = Http::withHeaders($headers)
                 ->withOptions([
-                    'verify' => config()->boolean('media.media_downloader_ssl', true),
+                    'verify' => config()->boolean('media.downloader_ssl', true),
                     // Redirects are disabled so every destination remains subject to SSRF validation.
                     'allow_redirects' => false,
                     'stream' => true,

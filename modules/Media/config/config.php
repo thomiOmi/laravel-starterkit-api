@@ -6,7 +6,6 @@ use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
-use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Support\Detection\FileTypeRegistry;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
@@ -48,11 +47,11 @@ return [
     | apply and can be lower.
     |
     */
-    'max_file_size' => 1024 * 1024 * 10,
+    'max_file_size' => 1024 * 1024 * 10, // 10MB
     'max_file_size_by_type' => [
-        'document' => 10 * 1024 * 1024,
-        'audio' => 20 * 1024 * 1024,
-        'video' => 50 * 1024 * 1024,
+        'document' => 1024 * 1024 * 10, // 10MB
+        'audio' => 1024 * 1024 * 20, // 10MB
+        'video' => 1024 * 1024 * 50, // 10MB
     ],
 
     /*
@@ -81,7 +80,7 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Image dimension limits
+    | Image limits
     |--------------------------------------------------------------------------
     |
     | Images whose probed dimensions exceed these limits are rejected before
@@ -89,24 +88,17 @@ return [
     | protection). Width and height are in PIXELS; pixel count caps
     | width x height regardless of shape.
     |
+    | Animation detection scans at most "animated_scan_bytes" BYTES of a
+    | file. Keep it at least as large as the image upload limit, otherwise a
+    | large animated GIF can be classified as static and lose its animation.
+    |
     */
     'image' => [
         'max_width' => 8000,
         'max_height' => 8000,
         'max_pixels' => 25000000,
+        'animated_scan_bytes' => 2 * 1024 * 1024,
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Animated image scan budget
-    |--------------------------------------------------------------------------
-    |
-    | Animation detection scans at most this many BYTES of a file. Keep it at
-    | least as large as the image upload limit, otherwise a large animated
-    | GIF can be classified as static and lose its animation.
-    |
-    */
-    'animated_scan_bytes' => 2 * 1024 * 1024,
 
     /*
     |--------------------------------------------------------------------------
@@ -139,17 +131,14 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Media model observer and jobs
+    | Generation jobs
     |--------------------------------------------------------------------------
     |
-    | "media_observer" handles media model events (file cleanup after delete).
-    | Custom observers must expose the same lifecycle methods as MediaObserver.
-    | "jobs" lets you substitute the queued classes; custom jobs must implement
-    | the matching contract (GeneratesConversion / GeneratesResponsiveImages)
+    | Substitutes for the queued classes. Custom jobs must implement the
+    | matching contract (GeneratesConversion / GeneratesResponsiveImages)
     | and accept the same constructor arguments as the defaults.
     |
     */
-    'media_observer' => MediaObserver::class,
     'jobs' => [
         'generate_conversion' => GenerateConversionJob::class,
         'generate_responsive_images' => GenerateResponsiveImagesJob::class,
@@ -256,8 +245,8 @@ return [
     | "downloader_allow_http" is enabled.
     |
     */
-    'media_downloader' => DefaultDownloader::class,
-    'media_downloader_ssl' => true,
+    'downloader' => DefaultDownloader::class,
+    'downloader_ssl' => true,
     'downloader_timeout' => 10,
     'downloader_allow_http' => false,
 
@@ -306,7 +295,7 @@ return [
         'generator' => BlurredPlaceholder::class,
         'width' => 20,
         'quality' => 60,
-        'format' => 'jpg',
+        'format' => 'webp',
     ],
 
     /*

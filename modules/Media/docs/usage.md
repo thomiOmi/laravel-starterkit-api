@@ -104,6 +104,14 @@ $media = $user->addMediaFromStream($stream, 'photo.jpg')->toMediaCollection('gal
 $media = $user->addMediaFromString($csv)->toMediaCollection('documents');
 ```
 
+Multiple URLs are not batched: loop over them so every URL keeps its own guard, size check, and cleanup semantics.
+
+```php
+foreach ($urls as $url) {
+    $user->addMediaFromUrl($url)->toMediaCollection('gallery');
+}
+```
+
 Middle methods on the adder: `usingName(string)`, `setName(string)`, `usingFileName(string)`, `setFileName(string)`, `preservingOriginal(bool = true)`, `sanitizingFileName(callable)`, `withCustomProperties(array)`, `withManipulations(array)`, `withProperties(array)`, `withAttributes(array)`, `withDisk(string)`, `storingConversionsOnDisk(string)`, `withResponsiveImages(bool)`, `withResponsiveImagesIf(bool|callable)`, `addCustomHeaders(array)`, `setOrder(?int)`, `onQueue(?string)`.
 
 Finishing method: `toMediaCollection(string $collection = 'default', ?string $disk = null)`.
