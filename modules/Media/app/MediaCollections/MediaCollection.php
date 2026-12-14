@@ -9,7 +9,10 @@ use InvalidArgumentException;
 
 /**
  * Builder for a single media collection definition.
- * Mimics Spatie's MediaCollection API but lightweight.
+ *
+ * Configures single-file mode, size limits, accepted MIME types and
+ * extensions, a custom acceptance callback, disk overrides, fallbacks per
+ * conversion, visibility, collection-level conversions, and responsive opt-in.
  */
 final class MediaCollection
 {

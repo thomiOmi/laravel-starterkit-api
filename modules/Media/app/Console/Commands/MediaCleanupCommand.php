@@ -52,7 +52,7 @@ final class MediaCleanupCommand extends Command
                     continue;
                 }
 
-                // Derived on-demand conversions are regenerable cache — exclude from orphan detection (Spatie pattern).
+                // Derived on-demand conversions are regenerable cache, so they are excluded from orphan detection.
                 // The fixed root covers the default layout (including stray
                 // files without an id level); per-media directories cover
                 // custom path generators.

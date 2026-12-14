@@ -248,4 +248,18 @@ describe('media phase 4 conversion engine', function (): void {
 
         $this->getJson("/api/v1/media/{$media->id}/s/w_40,unknownop_1")->assertUnprocessable();
     });
+
+    it('serves a single frame for static modifiers of animated gifs', function (): void {
+        $owner = loginAsUser();
+        $media = $owner->addMedia(UploadedFile::fake()->createWithContent('anim.gif', phase4RealAnimatedGif()))
+            ->toMediaCollection('avatars');
+
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_16");
+        $response->assertOk();
+
+        $manager = new ImageManager(new Driver);
+        $decoded = $manager->decodeBinary((string) $response->getContent());
+
+        expect($decoded->count())->toBe(1);
+    });
 });

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use Modules\Media\Actions\GenerateOnDemandConversionAction;
+use Modules\Media\Actions\GenerateModifierConversionAction;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,7 +25,7 @@ final readonly class MediaModifierController extends Controller
     private const int MAX_AGE = 31536000;
 
     public function __construct(
-        private GenerateOnDemandConversionAction $conversionAction,
+        private GenerateModifierConversionAction $conversionAction,
     ) {}
 
     public function __invoke(#[CurrentUser] Identity $currentUser, Media $media, string $modifiers): HttpResponse|StreamedResponse

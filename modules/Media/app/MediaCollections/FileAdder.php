@@ -16,7 +16,10 @@ use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Throwable;
 
 /**
- * Fluent builder for attaching media to a model (Spatie FileAdder equivalent).
+ * Fluent builder for attaching a file to a model.
+ *
+ * Carries source normalization, naming, custom properties, manipulations,
+ * disk overrides, queue overrides, and the final dispatch to a collection.
  *
  * Usage:
  * $post->addMedia($file)->usingName('cover')->withCustomProperties(['alt' => '...'])->toMediaCollection('images');

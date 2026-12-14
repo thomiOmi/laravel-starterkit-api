@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Config;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\Format;
@@ -164,9 +165,16 @@ final readonly class ConversionGenerator
             throw_unless($generator instanceof ImageGenerator, RuntimeException::class, 'No image generator supports this media type.');
 
             $decodedPath = $generator->convert($tempPath, $conversion);
-            $image = $this->imageManager()->decodePath($decodedPath);
-
             $animated = $this->isAnimatedSource($media);
+
+            // Only pay the extra resources of decoding every animation frame
+            // when the definition actually allows animated output.
+            $image = $this->imageManager($animated && $conversion->allowAnimated)->decodePath($decodedPath);
+
+            if ($animated && ! $conversion->allowAnimated) {
+                // Deterministic first frame for static derivatives.
+                $image = $image->removeAnimation(0);
+            }
 
             if (! $animated) {
                 $image = $image->orient();
@@ -572,14 +580,17 @@ final readonly class ConversionGenerator
         return $generators !== [] ? $generators : [new RasterImageGenerator];
     }
 
-    private function imageManager(): ImageManager
+    private function imageManager(bool $decodeAnimation = false): ImageManager
     {
         $driver = config()->string('images.default', 'gd');
+        $config = new Config(decodeAnimation: $decodeAnimation);
 
-        return new ImageManager(match ($driver) {
-            'imagick' => new ImagickDriver,
-            default => new GdDriver,
-        });
+        return new ImageManager(
+            match ($driver) {
+                'imagick' => new ImagickDriver($config),
+                default => new GdDriver($config),
+            }
+        );
     }
 
     private function applySizing(ImageInterface $image, Conversion $conversion): ImageInterface

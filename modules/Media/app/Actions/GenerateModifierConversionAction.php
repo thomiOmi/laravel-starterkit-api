@@ -17,7 +17,7 @@ use Modules\Media\Models\Media;
  * If-None-Match, cache headers, derived-path derivation); this action
  * adapts the parsed modifier definition onto the shared conversion engine.
  */
-final readonly class GenerateOnDemandConversionAction
+final readonly class GenerateModifierConversionAction
 {
     public function __construct(
         private ConversionGenerator $generator,

@@ -8,8 +8,8 @@ use Override;
 
 /**
  * Width ladder where each step is roughly 30 percent smaller than the
- * previous one, mirroring the step strategy of Spatie's calculator of the
- * same name without its file-size analysis pass.
+ * previous one, so browsers pick a candidate close to their viewport
+ * without generating a file-size analysis pass.
  */
 final readonly class FileSizeOptimizedWidthCalculator implements WidthCalculator
 {
