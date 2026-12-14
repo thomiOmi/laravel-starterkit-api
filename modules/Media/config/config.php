@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
+use Modules\Media\Jobs\GenerateConversionJob;
+use Modules\Media\Jobs\GenerateResponsiveImagesJob;
+use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Support\Detection\FileTypeRegistry;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
@@ -133,6 +136,24 @@ return [
     |
     */
     'image_generators' => [RasterImageGenerator::class],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Media model observer and jobs
+    |--------------------------------------------------------------------------
+    |
+    | "media_observer" handles media model events (file cleanup after delete).
+    | Custom observers must expose the same lifecycle methods as MediaObserver.
+    | "jobs" lets you substitute the queued classes; custom jobs must implement
+    | the matching contract (GeneratesConversion / GeneratesResponsiveImages)
+    | and accept the same constructor arguments as the defaults.
+    |
+    */
+    'media_observer' => MediaObserver::class,
+    'jobs' => [
+        'generate_conversion' => GenerateConversionJob::class,
+        'generate_responsive_images' => GenerateResponsiveImagesJob::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------

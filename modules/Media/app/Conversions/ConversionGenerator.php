@@ -16,6 +16,8 @@ use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
+use Modules\Media\Contracts\GeneratesConversion;
+use Modules\Media\Contracts\GeneratesResponsiveImages;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ImageGenerators\ImageGenerator;
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
@@ -365,7 +367,11 @@ final readonly class ConversionGenerator
 
     private function dispatchConversionJob(Media $media, string $name, ?string $queueName): void
     {
-        $pending = dispatch(new GenerateConversionJob($media->id, $name));
+        $class = $this->jobClass('generate_conversion', GenerateConversionJob::class, GeneratesConversion::class);
+        $job = app()->makeWith($class, ['mediaId' => $media->id, 'conversionName' => $name]);
+        throw_unless($job instanceof GeneratesConversion, RuntimeException::class, 'The configured conversion job must implement GeneratesConversion.');
+
+        $pending = dispatch($job);
         $connection = config()->string('media.queue_connection_name', '');
 
         if ($connection !== '') {
@@ -385,7 +391,11 @@ final readonly class ConversionGenerator
 
     private function dispatchResponsiveJob(Media $media, ?string $queueName, ?string $conversionName = null): void
     {
-        $pending = dispatch(new GenerateResponsiveImagesJob($media->id, $conversionName));
+        $class = $this->jobClass('generate_responsive_images', GenerateResponsiveImagesJob::class, GeneratesResponsiveImages::class);
+        $job = app()->makeWith($class, ['mediaId' => $media->id, 'conversionName' => $conversionName]);
+        throw_unless($job instanceof GeneratesResponsiveImages, RuntimeException::class, 'The configured responsive job must implement GeneratesResponsiveImages.');
+
+        $pending = dispatch($job);
         $connection = config()->string('media.queue_connection_name', '');
 
         if ($connection !== '') {
@@ -426,6 +436,20 @@ final readonly class ConversionGenerator
         }
 
         return $targets;
+    }
+
+    /**
+     * Resolve a configurable job class, falling back when it does not
+     * implement the expected contract.
+     *
+     * @param  class-string  $default
+     * @param  class-string  $contract
+     */
+    private function jobClass(string $key, string $default, string $contract): string
+    {
+        $configured = config()->string('media.jobs.'.$key, $default);
+
+        return is_a($configured, $contract, true) ? $configured : $default;
     }
 
     /**

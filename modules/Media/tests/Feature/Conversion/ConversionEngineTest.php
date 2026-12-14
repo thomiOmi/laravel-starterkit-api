@@ -17,6 +17,7 @@ use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
+use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
 use Modules\Media\Traits\InteractsWithMedia;
 
 covers(ConversionGenerator::class);
@@ -247,6 +248,19 @@ describe('media phase 4 conversion engine', function (): void {
         expect($response->headers->get('Content-Type'))->toContain('image/webp');
 
         $this->getJson("/api/v1/media/{$media->id}/s/w_40,unknownop_1")->assertUnprocessable();
+    });
+
+    it('uses a custom conversion job from config', function (): void {
+        config([
+            'media.queue_conversions_by_default' => true,
+            'media.jobs.generate_conversion' => CustomGenerateConversionJob::class,
+        ]);
+        Bus::fake();
+
+        $owner = loginAsUser();
+        $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('avatars');
+
+        Bus::assertDispatched(CustomGenerateConversionJob::class);
     });
 
     it('serves a single frame for static modifiers of animated gifs', function (): void {

@@ -12,6 +12,7 @@ use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
+use Modules\Media\Contracts\GeneratesResponsiveImages;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
@@ -27,7 +28,7 @@ use Throwable;
 #[Backoff([10, 30])]
 #[Timeout(60)]
 #[Tries(3)]
-final class GenerateResponsiveImagesJob implements ShouldQueue
+final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, ShouldQueue
 {
     use Queueable;
 

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
@@ -42,6 +43,26 @@ describe('Media generators config', function (): void {
 
         expect($owned->getPath())->toBe('custom/'.$owned->file_name)
             ->and($orphan->getPath())->toBe($orphan->collection_name.'/'.$orphan->file_name);
+    });
+
+    it('resolves custom path generators keyed by morph alias', function (): void {
+        $owner = loginAsUser();
+        Relation::morphMap(['member' => $owner::class]);
+
+        try {
+            config(['media.custom_path_generators' => [
+                'member' => FlatCustomPathGenerator::class,
+            ]]);
+
+            $owned = MediaFactory::new()->forModel($owner)->createOne();
+            $orphan = MediaFactory::new()->createOne();
+
+            expect($owned->model_type)->toBe('member')
+                ->and($owned->getPath())->toBe('custom/'.$owned->file_name)
+                ->and($orphan->getPath())->toBe($orphan->collection_name.'/'.$orphan->file_name);
+        } finally {
+            Relation::morphMap([], false);
+        }
     });
 
     it('falls back to the default generator for invalid config classes', function (): void {

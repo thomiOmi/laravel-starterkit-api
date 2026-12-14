@@ -10,6 +10,7 @@ use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
+use Modules\Media\Contracts\GeneratesConversion;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
@@ -25,7 +26,7 @@ use Throwable;
 #[Backoff([10, 30])]
 #[Timeout(60)]
 #[Tries(3)]
-final class GenerateConversionJob implements ShouldQueue
+final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
 {
     use Queueable;
 

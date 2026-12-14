@@ -8,7 +8,6 @@ use App\Concerns\HasDefaultBehavior;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -70,7 +69,6 @@ use RuntimeException;
 #[UseEloquentBuilder(MediaBuilder::class)]
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
-#[ObservedBy([MediaObserver::class])]
 class Media extends Model
 {
     use HasDefaultBehavior;
@@ -80,6 +78,8 @@ class Media extends Model
 
     protected static function booted(): void
     {
+        static::observe(self::resolveMediaObserver());
+
         static::creating(static function (self $model): void {
             if (empty($model->name) && ! empty($model->file_name)) {
                 $model->name = pathinfo($model->file_name, PATHINFO_FILENAME);
@@ -90,6 +90,19 @@ class Media extends Model
                 $model->file_name = $model->name.'.'.$ext;
             }
         });
+    }
+
+    /**
+     * Observer registered for media model events, configurable through
+     * media.media_observer. Unknown classes fall back to the default.
+     *
+     * @return class-string
+     */
+    private static function resolveMediaObserver(): string
+    {
+        $configured = config()->string('media.media_observer', MediaObserver::class);
+
+        return class_exists($configured) ? $configured : MediaObserver::class;
     }
 
     /**

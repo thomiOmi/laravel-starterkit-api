@@ -10,6 +10,7 @@ use Modules\Media\Events\MediaDeleted;
 use Modules\Media\Http\Controllers\V1\MediaDeleteController;
 use Modules\Media\Models\Media;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator;
+use Modules\Media\Tests\Feature\Support\RecordingMediaObserver;
 
 covers(MediaDeleteController::class);
 
@@ -120,5 +121,20 @@ describe('DELETE /api/v1/media/{media}', function (): void {
         Storage::disk($media->disk)->assertMissing($media->getPath() ?? '');
         Storage::disk('local')->assertMissing('custom-prefix/default/conversions/'.$media->id);
         Storage::disk('local')->assertMissing('custom-prefix/default/conversions/derived/'.$media->id);
+    });
+
+    it('uses the configured media observer', function (): void {
+        config(['media.media_observer' => RecordingMediaObserver::class]);
+        Media::clearBootedModels();
+        RecordingMediaObserver::$deletedIds = [];
+
+        try {
+            $media = MediaFactory::new()->createOne();
+            $media->delete();
+
+            expect(RecordingMediaObserver::$deletedIds)->toContain((string) $media->id);
+        } finally {
+            RecordingMediaObserver::$deletedIds = [];
+        }
     });
 });
