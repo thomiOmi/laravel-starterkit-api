@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Prefix\MediaPrefix;
 
-#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files}')]
+#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files} {--prune-empty-directories : After deleting orphans, remove empty media directories}')]
 #[Description('Report orphan media files without DB records (deletes only with --force)')]
 final class MediaCleanupCommand extends Command
 {
@@ -99,6 +99,10 @@ final class MediaCleanupCommand extends Command
             ]);
         }
 
+        if ($destructive && (bool) $this->option('prune-empty-directories')) {
+            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($disks, $scanDirectories)));
+        }
+
         // Also check for DB records with missing files.
         $missing = 0;
         $missingIds = [];
@@ -149,6 +153,42 @@ final class MediaCleanupCommand extends Command
         $directories[] = $this->mediaPrefix->join('conversions');
 
         return array_values(array_unique($directories));
+    }
+
+    /**
+     * Remove empty directories under the scanned media roots.
+     *
+     * Directories are visited deepest first so a parent that only contained
+     * empty children is removed in the same pass.
+     *
+     * @param  array<int, string>  $disks
+     * @param  array<int, string>  $scanDirectories
+     */
+    private function pruneEmptyDirectories(array $disks, array $scanDirectories): int
+    {
+        $removed = 0;
+
+        foreach ($disks as $disk) {
+            $storage = Storage::disk($disk);
+
+            foreach ($scanDirectories as $directory) {
+                $directories = collect($storage->allDirectories($directory))
+                    ->sortByDesc(static fn (string $path): int => substr_count($path, '/'))
+                    ->values();
+
+                foreach ($directories as $path) {
+                    if ($storage->allFiles($path) !== [] || $storage->allDirectories($path) !== []) {
+                        continue;
+                    }
+
+                    if ($storage->deleteDirectory($path)) {
+                        $removed++;
+                    }
+                }
+            }
+        }
+
+        return $removed;
     }
 
     /**

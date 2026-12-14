@@ -69,6 +69,20 @@ describe('media:cleanup', function (): void {
         Storage::disk('public')->assertExists('other-module/file.txt');
     });
 
+    it('prunes empty media directories only when asked', function (): void {
+        $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
+        Storage::disk('public')->makeDirectory('avatars/empty-nested/deeper');
+        Storage::disk('public')->makeDirectory('conversions/01orphanid');
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])->assertSuccessful();
+        expect(Storage::disk('public')->directoryExists('avatars/empty-nested/deeper'))->toBeTrue();
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-empty-directories' => true])->assertSuccessful();
+        expect(Storage::disk('public')->directoryExists('avatars/empty-nested'))->toBeFalse()
+            ->and(Storage::disk('public')->directoryExists('conversions/01orphanid'))->toBeFalse();
+    });
+
     it('warns about database records with missing files', function (): void {
         $media = MediaFactory::new()->createOne();
 
