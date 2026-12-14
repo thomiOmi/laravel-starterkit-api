@@ -16,47 +16,10 @@ use Override;
 /**
  * API representation of one media item.
  *
- * Fields are grouped and emitted in this order: identity and placement,
- * file facts, access, original upload, payloads and derivatives, processing,
- * ownership, timestamp. Every key is documented below with its type,
- * meaning, and an example value.
+ * Every emitted key is documented above it with a description and an
+ * example value.
  *
- * Field reference (key, type, description, @example):
- *
- * | key | type | description | @example |
- * | --- | --- | --- | --- |
- * | id | string | Media ULID primary key. | "01j9z6v8m3k4q2w7x1y0a5b6cd" |
- * | collection_name | string | Logical collection the item belongs to. | "gallery" |
- * | name | string | Display name (defaults to the stored file name without extension). | "hero" |
- * | file_name | string | Stored file name on the media disk. | "01j9z6v8m3k4q2w7x1y0a5b6cd.webp" |
- * | mime_type | string | MIME type detected from the stored bytes. | "image/webp" |
- * | type | string | Coarse classification from the MIME: image, document, video, audio, other. | "image" |
- * | size | int | Stored file size in bytes (same unit as max_file_size). | 183245 |
- * | width | int\|null | Oriented pixel width recorded in metadata at upload. | 1600 |
- * | height | int\|null | Oriented pixel height recorded in metadata at upload. | 900 |
- * | visibility | string | Access policy: public or private. | "public" |
- * | url | string\|null | Public URL, a pre-resolved signed URL, or the collection fallback; null for private media without one. | "https://cdn.example.com/media/gallery/01j9....webp" |
- * | fallback_url | string\|null | Fallback URL declared by the owning collection, if any. | "/images/default-cover.jpg" |
- * | original_name | string\|null | Client-provided file name at upload time. | "team-photo.jpg" |
- * | original_extension | string\|null | Extension derived from the original name (no column). | "jpg" |
- * | sha256 | string\|null | SHA-256 checksum of the stored bytes. | "9f86d081884c7d65..." |
- * | custom_properties | array\|null | Application metadata attached by callers. | {"alt": "Team at the office"} |
- * | generated_conversions | array<string, bool> | Per-conversion outcome: true generated, false attempted and failed. | {"thumb": true, "medium": false} |
- * | conversions | array<string, string\|null> | Conversion URLs for generated names (null when not generated). | {"thumb": "https://cdn.example.com/...-thumb.webp", "medium": null} |
- * | srcset | string\|null | Srcset of the original responsive widths. | "https://cdn.example.com/320-a.webp 320w, https://cdn.example.com/640-a.webp 640w" |
- * | responsive | array<int, string> | Responsive URLs of the original keyed by width. | {"320": "https://cdn.example.com/320-a.webp"} |
- * | placeholder | string\|null | Tiny placeholder data URI when placeholders are enabled. | "data:image/webp;base64,UklGR..." |
- * | placeholder_color | string\|null | Dominant placeholder color. | "#3b4a5a" |
- * | processing_status | string | Aggregate state: pending, processing, processed, failed. | "processed" |
- * | processed_at | string\|null | Completion time in Y-m-d H:i:s, null while unfinished or failed. | "2026-12-14 10:30:00" |
- * | order_column | int | Ordering within the collection. | 1 |
- * | model_type | string\|null | Owning model morph class (alias when a morph map is used). | "App\\Models\\Post" |
- * | model_id | string\|null | Owning model key. | "01j8x2p9c4v6b7n8m5q0w3e1rt" |
- * | uploaded_by_type | string\|null | Uploader morph class. | "Modules\\IAM\\Models\\User" |
- * | uploaded_by_id | string\|null | Uploader key. | "01j7a1b2c3d4e5f6g7h8j9k0mn" |
- * | created_at | string\|null | Creation time in Y-m-d H:i:s. | "2026-12-14 10:29:59" |
- *
- * @property Media $resource
+ * @property-read Media $resource
  *
  * @mixin Media
  */
@@ -84,8 +47,7 @@ class MediaResource extends JsonResource
      *
      * The url is only resolved for publicly visible media; private media
      * yields null until a caller explicitly passes a pre-resolved url such
-     * as a temporary signed link. See the class docblock for the field
-     * reference with examples.
+     * as a temporary signed link.
      *
      * @return array{id: string, collection_name: string, name: string, file_name: string, mime_type: string, type: string, size: int, width: int|null, height: int|null, visibility: string, url: string|null, fallback_url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, generated_conversions: array<string, bool>, conversions: array<string, string|null>, srcset: string|null, responsive: array<int, string>, placeholder: string|null, placeholder_color: string|null, processing_status: string, processed_at: ?string, order_column: int, model_type: string|null, model_id: string|null, uploaded_by_type: string|null, uploaded_by_id: string|null, created_at: ?string}
      */
@@ -130,50 +92,186 @@ class MediaResource extends JsonResource
         }
 
         return [
-            // Identity and placement.
+            /**
+             * Media ULID primary key.
+             *
+             * @example 01j9z6v8m3k4q2w7x1y0a5b6cd
+             */
             'id' => $media->id,
+            /**
+             * Logical collection the item belongs to.
+             *
+             * @example gallery
+             */
             'collection_name' => $media->collection_name,
-
-            // File facts of the stored original.
+            /**
+             * Display name (defaults to the stored file name without extension).
+             *
+             * @example hero
+             */
             'name' => $media->name,
+            /**
+             * Stored file name on the media disk.
+             *
+             * @example 01j9z6v8m3k4q2w7x1y0a5b6cd.webp
+             */
             'file_name' => $media->file_name,
+            /**
+             * MIME type detected from the stored bytes.
+             *
+             * @example image/webp
+             */
             'mime_type' => $media->mime_type,
+            /**
+             * Coarse classification from the MIME: image, document, video, audio, other.
+             *
+             * @example image
+             */
             'type' => MediaType::fromMime((string) $media->mime_type)->value,
+            /**
+             * Stored file size in bytes (same unit as max_file_size).
+             *
+             * @example 183245
+             */
             'size' => $media->size,
+            /**
+             * Oriented pixel width recorded in metadata at upload.
+             *
+             * @example 1600
+             */
             'width' => $media->width(),
+            /**
+             * Oriented pixel height recorded in metadata at upload.
+             *
+             * @example 900
+             */
             'height' => $media->height(),
-
-            // Access.
+            /**
+             * Access policy: public or private.
+             *
+             * @example public
+             */
             'visibility' => $media->visibility->value,
+            /**
+             * Public URL, a pre-resolved signed URL, or the collection fallback;
+             * null for private media without one.
+             *
+             * @example https://cdn.example.com/media/gallery/01j9z6v8m3k4q2w7x1y0a5b6cd.webp
+             */
             'url' => $this->resolvedUrl ?? $media->url() ?? $fallbackUrl,
+            /**
+             * Fallback URL declared by the owning collection, if any.
+             *
+             * @example /images/default-cover.jpg
+             */
             'fallback_url' => $fallbackUrl,
-
-            // Original upload.
+            /**
+             * Client-provided file name at upload time.
+             *
+             * @example team-photo.jpg
+             */
             'original_name' => $media->original_name,
+            /**
+             * Extension derived from the original name (there is no column for it).
+             *
+             * @example jpg
+             */
             'original_extension' => strtolower(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION)) ?: null,
+            /**
+             * SHA-256 checksum of the stored bytes.
+             *
+             * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+             */
             'sha256' => $media->sha256,
-
-            // Payloads and derivatives.
+            /**
+             * Application metadata attached by callers.
+             *
+             * @example {"alt": "Team at the office"}
+             */
             'custom_properties' => $media->custom_properties,
+            /**
+             * Per-conversion outcome: true generated, false attempted and failed.
+             *
+             * @example {"thumb": true, "medium": false}
+             */
             'generated_conversions' => $generatedConversions,
+            /**
+             * Conversion URLs keyed by conversion name; null when not generated.
+             *
+             * @example {"thumb": "https://cdn.example.com/media/conversions/01j9.../01j9...-thumb.webp", "medium": null}
+             */
             'conversions' => $conversions,
+            /**
+             * Srcset of the original responsive widths.
+             *
+             * @example "https://cdn.example.com/media/gallery/responsive-images/320-01j9....webp 320w, https://cdn.example.com/media/gallery/responsive-images/640-01j9....webp 640w"
+             */
             'srcset' => $media->getSrcset(),
+            /**
+             * Responsive URLs of the original keyed by width.
+             *
+             * @example {"320": "https://cdn.example.com/media/gallery/responsive-images/320-01j9....webp", "640": "https://cdn.example.com/media/gallery/responsive-images/640-01j9....webp"}
+             */
             'responsive' => $media->getResponsiveImageUrls(),
+            /**
+             * Tiny placeholder data URI when placeholders are enabled.
+             *
+             * @example data:image/webp;base64,UklGRiQAAABXRUJQVlA4...
+             */
             'placeholder' => $media->getPlaceholder(),
+            /**
+             * Dominant placeholder color.
+             *
+             * @example #3b4a5a
+             */
             'placeholder_color' => $media->getPlaceholderColor(),
-
-            // Processing.
+            /**
+             * Aggregate processing state: pending, processing, processed, failed.
+             *
+             * @example processed
+             */
             'processing_status' => $media->processing_status->value,
+            /**
+             * Completion time in Y-m-d H:i:s; null while unfinished or failed.
+             *
+             * @example 2026-12-14 10:30:00
+             */
             'processed_at' => $media->processed_at?->toDateTimeString(),
+            /**
+             * Ordering within the collection.
+             *
+             * @example 1
+             */
             'order_column' => $media->order_column,
-
-            // Ownership.
+            /**
+             * Owning model morph class (alias when a morph map is used).
+             *
+             * @example App\Models\Post
+             */
             'model_type' => $media->model_type,
+            /**
+             * Owning model key.
+             *
+             * @example 01j8x2p9c4v6b7n8m5q0w3e1rt
+             */
             'model_id' => $media->model_id,
+            /**
+             * Uploader morph class.
+             *
+             * @example Modules\IAM\Models\User
+             */
             'uploaded_by_type' => $media->uploaded_by_type,
+            /**
+             * Uploader key.
+             *
+             * @example 01j7a1b2c3d4e5f6g7h8j9k0mn
+             */
             'uploaded_by_id' => $media->uploaded_by_id,
-
-            // Timestamp.
+            /**
+             * Creation time in Y-m-d H:i:s.
+             *
+             * @example 2026-12-14 10:29:59
+             */
             'created_at' => $this->formatDate($media->created_at),
         ];
     }
