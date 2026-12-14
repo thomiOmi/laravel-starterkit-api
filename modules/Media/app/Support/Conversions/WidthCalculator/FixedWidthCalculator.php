@@ -6,6 +6,11 @@ namespace Modules\Media\Support\Conversions\WidthCalculator;
 
 use Override;
 
+/**
+ * Responsive width ladder taken from the configured fixed list.
+ *
+ * Widths above the source are dropped so images are never upscaled.
+ */
 final readonly class FixedWidthCalculator implements WidthCalculator
 {
     #[Override]

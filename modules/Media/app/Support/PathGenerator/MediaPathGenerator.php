@@ -6,6 +6,12 @@ namespace Modules\Media\Support\PathGenerator;
 
 use Modules\Media\Models\Media;
 
+/**
+ * Owns every storage directory used by a media item.
+ *
+ * Swappable globally or per model through media.storage.path_generator and
+ * media.storage.custom_path_generators.
+ */
 interface MediaPathGenerator
 {
     /**

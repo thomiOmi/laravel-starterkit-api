@@ -7,6 +7,9 @@ namespace Modules\Media\Support\Detection;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
+/**
+ * Streams a stored file through SHA-256 without loading it into memory.
+ */
 final class FileHash
 {
     public static function hash(string $disk, string $path): ?string

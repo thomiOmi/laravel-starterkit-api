@@ -7,6 +7,14 @@ namespace Modules\Media\Support\PathGenerator;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Prefix\MediaPrefix;
 
+/**
+ * Collection-scoped originals with id-scoped conversion directories.
+ *
+ * Originals (and their responsive siblings) live under
+ * {prefix}/{collection_name}, while eager conversions and the derived cache
+ * are addressed from the media id, so moving a media between collections
+ * never strands its derivatives.
+ */
 final readonly class DefaultPathGenerator implements MediaPathGenerator
 {
     public function __construct(

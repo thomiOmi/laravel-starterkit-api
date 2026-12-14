@@ -11,6 +11,12 @@ use Modules\Media\Models\Media;
 use Override;
 use Throwable;
 
+/**
+ * Resolves URLs for stored media through the configured disk.
+ *
+ * Public media gets a direct disk URL; private media has none until a caller
+ * asks for a temporary signed URL.
+ */
 final readonly class DefaultUrlGenerator implements MediaUrlGenerator
 {
     #[Override]

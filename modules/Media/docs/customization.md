@@ -101,6 +101,33 @@ Every strategy is resolved from the container or config, so an application (or m
 
 Implement `Modules\Media\Support\PathGenerator\MediaPathGenerator`: original path plus eager conversions, derived cache, and responsive directories.
 
+A Spatie-style layout (everything for one media under its id) is a small custom generator:
+
+```php
+final class IdGroupedPathGenerator implements MediaPathGenerator
+{
+    public function getPath(Media $media): string
+    {
+        return $media->id.'/'.$media->file_name;
+    }
+
+    public function getPathForConversions(Media $media): string
+    {
+        return $media->id.'/conversions';
+    }
+
+    public function getPathForDerivedConversions(Media $media): string
+    {
+        return $media->id.'/conversions/derived';
+    }
+
+    public function getPathForResponsiveImages(Media $media): string
+    {
+        return $media->id.'/responsive-images';
+    }
+}
+```
+
 ### Prefix strategy
 
 `MediaPrefix` is an interface with `DefaultMediaPrefix` (reads `media.storage.prefix`). To compute prefixes differently (for example per tenant), bind your own implementation:

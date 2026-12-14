@@ -7,6 +7,12 @@ namespace Modules\Media\Support\Conversions\ImageGenerators;
 use Modules\Media\Support\Conversions\Conversion;
 use Override;
 
+/**
+ * Hands the stored raster file to the image pipeline unchanged.
+ *
+ * Formats the active driver cannot decode are rejected up front, so a
+ * conversion is never attempted against undecodable bytes.
+ */
 final readonly class RasterImageGenerator implements ImageGenerator
 {
     /** @var array<int, string> */

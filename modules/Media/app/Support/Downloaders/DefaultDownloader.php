@@ -12,6 +12,13 @@ use Modules\Media\Support\TemporaryFiles;
 use Override;
 use Throwable;
 
+/**
+ * Streams a remote file into a local temporary file for addMediaFromUrl.
+ *
+ * Enforces the media size limit while streaming, honors the configured
+ * timeout, verifies TLS unless disabled, and only fetches https unless
+ * plain HTTP is explicitly allowed.
+ */
 final readonly class DefaultDownloader implements MediaDownloader
 {
     #[Override]
