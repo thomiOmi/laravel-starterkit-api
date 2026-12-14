@@ -6,55 +6,65 @@ Reference for every configuration key and for replacing the module's strategy se
 
 All keys live in `modules/Media/config/config.php` and are read as `media.*`.
 
-### Disks
+### Limits
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `disk` | `public` (env `MEDIA_DISK`) | Disk for public media (fallback when no collection/upload disk is set) |
-| `private_disk` | `local` (env `MEDIA_PRIVATE_DISK`) | Disk for everything that is not public |
-| `conversions_disk_name` | `null` (env `MEDIA_CONVERSIONS_DISK`) | Disk for derivatives; `null` keeps them on the original disk |
-
-Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDisk()`, then the visibility fallback. Conversions follow `storingConversionsOnDisk()`, collection `storeConversionsOnDisk()`, `conversions_disk_name`, then the original disk.
-
-### Upload limits (bytes)
-
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `max_file_size` | `1024 * 1024 * 10` (10 MB) | Global upload limit |
-| `max_file_size_by_type` | document 10 MB, audio 20 MB, video 50 MB | Per `MediaType` limit; a missing type (including `other` and `image`) uses `max_file_size` |
-| `allowed_extensions` | `null` | Final-extension allowlist; `null` disables it |
-| `disallowed_extensions` | registry default | Rejected anywhere in the file name |
-| `image.max_width` / `image.max_height` / `image.max_pixels` | 8000 / 8000 / 25 000 000 | Decompression-bomb limits (pixels) |
-| `image.animated_scan_bytes` | `2 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
+| `limits.max_file_size` | `1024 * 1024 * 10` (10 MB) | Global upload limit |
+| `limits.max_file_size_by_type` | document 10 MB, audio 20 MB, video 50 MB | Per `MediaType` limit; a missing type (including `other` and `image`) uses `limits.max_file_size` |
+| `limits.allowed_extensions` | `null` | Final-extension allowlist; `null` disables it |
+| `limits.disallowed_extensions` | registry default | Rejected anywhere in the file name |
+| `limits.image.max_width` / `max_height` / `max_pixels` | 8000 / 8000 / 25 000 000 | Decompression-bomb limits (pixels) |
+| `limits.image.animated_scan_bytes` | `2 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
 
 PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply and can be lower.
+
+### Storage
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `storage.disk` | `public` (env `MEDIA_DISK`) | Disk for public media (fallback when no collection/upload disk is set) |
+| `storage.private_disk` | `local` (env `MEDIA_PRIVATE_DISK`) | Disk for everything that is not public |
+| `storage.conversions_disk` | `null` (env `MEDIA_CONVERSIONS_DISK`) | Disk for derivatives; `null` keeps them on the original disk |
+| `storage.prefix` | `''` (env `MEDIA_PREFIX`) | Storage path prefix read by the default `MediaPrefix` strategy |
+| `storage.path_generator` | `DefaultPathGenerator` | Owns original and derivative directories |
+| `storage.custom_path_generators` | `[]` | Per-model override keyed by class or morph alias |
+| `storage.file_namer` | `DefaultFileNamer` | Names original, conversion, and responsive files |
+| `storage.file_remover` | `DefaultFileRemover` | Removes files and derivative directories |
+
+Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDisk()`, then the visibility fallback. Conversions follow `storingConversionsOnDisk()`, collection `storeConversionsOnDisk()`, `storage.conversions_disk`, then the original disk.
 
 ### Queue
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `queue_conversions_by_default` | `true` | Queue conversions unless a definition says otherwise |
-| `queue_connection_name` | `''` | Queue connection; empty uses the app default |
-| `queue_name` | `''` | Queue name; empty uses the app default |
-| `queue_conversions_after_database_commit` | `true` | Dispatch after the surrounding transaction commits |
+| `queue.conversions_by_default` | `true` (env `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT`) | Queue conversions unless a definition says otherwise |
+| `queue.connection` | `''` (env `MEDIA_QUEUE_CONNECTION`) | Queue connection; empty uses the app default |
+| `queue.name` | `''` (env `MEDIA_QUEUE_NAME`) | Queue name; empty uses the app default |
+| `queue.after_commit` | `true` (env `MEDIA_QUEUE_AFTER_COMMIT`) | Dispatch after the surrounding transaction commits |
 
-### Engine and strategies
+### URLs
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `urls.generator` | `DefaultUrlGenerator` | Builds public, temporary, and conversion URLs |
+| `urls.versioned` | `false` | Append `?v={updated_at}` for cache busting |
+| `urls.temporary_lifetime` | `10` (env `MEDIA_TEMPORARY_URL_LIFETIME`) | Default signed URL lifetime in minutes |
+
+### Downloader
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `downloader.class` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
+| `downloader.ssl` | `true` | Verify TLS certificates when downloading |
+| `downloader.timeout` | `10` | Download timeout in seconds |
+| `downloader.allow_http` | `false` | Allow plain HTTP downloads |
+
+### Engine
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `image_generators` | raster generator | Ordered generators that turn a stored file into a decodable image |
-| `path_generator` | `DefaultPathGenerator` | Owns original and derivative directories |
-| `custom_path_generators` | `[]` | Per-model override keyed by class or morph alias |
-| `prefix` | `''` | Storage path prefix read by the default `MediaPrefix` strategy |
-| `file_namer` | `DefaultFileNamer` | Names original, conversion, and responsive files |
-| `url_generator` | `DefaultUrlGenerator` | Builds public, temporary, and conversion URLs |
-| `version_urls` | `false` | Append `?v={updated_at}` for cache busting |
-| `temporary_url_default_lifetime` | `10` | Default signed URL lifetime in minutes |
-| `file_remover` | `DefaultFileRemover` | Removes files and derivative directories |
-| `downloader` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
-| `downloader_ssl` | `true` | Verify TLS certificates when downloading |
-| `downloader_timeout` | `10` | Download timeout in seconds |
-| `downloader_allow_http` | `false` | Allow plain HTTP downloads |
 | `scanner` | `NullScanner` | Malware scanner hook run before storing |
 | `jobs.generate_conversion` | `GenerateConversionJob` | Queued job for one named conversion |
 | `jobs.generate_responsive_images` | `GenerateResponsiveImagesJob` | Queued job for responsive siblings |
@@ -78,12 +88,14 @@ Every strategy is resolved from the container or config, so an application (or m
 
 ```php
 // modules/Media/config/config.php
-'path_generator' => \App\Support\Media\CdnPathGenerator::class,
+'storage' => [
+    'path_generator' => \App\Support\Media\CdnPathGenerator::class,
 
-// per model, by class or by morph alias
-'custom_path_generators' => [
-    \App\Models\Post::class => \App\Support\Media\PostPathGenerator::class,
-    'member' => \App\Support\Media\MemberPathGenerator::class,
+    // per model, by class or by morph alias
+    'custom_path_generators' => [
+        \App\Models\Post::class => \App\Support\Media\PostPathGenerator::class,
+        'member' => \App\Support\Media\MemberPathGenerator::class,
+    ],
 ],
 ```
 
@@ -91,7 +103,7 @@ Implement `Modules\Media\Support\PathGenerator\MediaPathGenerator`: original pat
 
 ### Prefix strategy
 
-`MediaPrefix` is an interface with `DefaultMediaPrefix` (reads `media.prefix`). To compute prefixes differently (for example per tenant), bind your own implementation:
+`MediaPrefix` is an interface with `DefaultMediaPrefix` (reads `media.storage.prefix`). To compute prefixes differently (for example per tenant), bind your own implementation:
 
 ```php
 // AppServiceProvider::register()
@@ -102,14 +114,14 @@ $this->app->singleton(\Modules\Media\Support\Prefix\MediaPrefix::class, \App\Sup
 
 | Seam | Interface | Config key |
 | --- | --- | --- |
-| File naming | `Support\FileNamer\MediaFileNamer` | `file_namer` |
-| URLs | `Support\UrlGenerator\MediaUrlGenerator` | `url_generator` |
-| File removal | `Support\FileRemover\MediaFileRemover` | `file_remover` |
-| Downloading | `Support\Downloaders\MediaDownloader` | `downloader` |
+| File naming | `Support\FileNamer\MediaFileNamer` | `storage.file_namer` |
+| URLs | `Support\UrlGenerator\MediaUrlGenerator` | `urls.generator` |
+| File removal | `Support\FileRemover\MediaFileRemover` | `storage.file_remover` |
+| Downloading | `Support\Downloaders\MediaDownloader` | `downloader.class` |
 | Malware scanning | `Support\Scanners\MediaScanner` | `scanner` |
-| Width ladder | `Conversions\WidthCalculator\WidthCalculator` | `responsive.width_calculator` |
+| Width ladder | `Support\Conversions\WidthCalculator\WidthCalculator` | `responsive.width_calculator` |
 | Placeholder | `Support\Placeholders\TinyPlaceholderGenerator` | `placeholder.generator` |
-| Image extraction | `Conversions\ImageGenerators\ImageGenerator` | `image_generators` (ordered list) |
+| Image extraction | `Support\Conversions\ImageGenerators\ImageGenerator` | `image_generators` (ordered list) |
 | Jobs | `Contracts\GeneratesConversion`, `Contracts\GeneratesResponsiveImages` | `jobs.*` |
 
 Custom jobs must be queueable, implement the matching contract, and accept the same constructor arguments as the defaults (`mediaId`, `conversionName`).

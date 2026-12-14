@@ -258,7 +258,7 @@ final readonly class UploadMediaAction
      */
     private function guardAllowedExtension(string $filename): void
     {
-        $configured = config('media.allowed_extensions');
+        $configured = config('media.limits.allowed_extensions');
 
         if (! is_array($configured)) {
             return;
@@ -331,9 +331,9 @@ final readonly class UploadMediaAction
             return;
         }
 
-        $maxWidth = config()->integer('media.image.max_width', 8000);
-        $maxHeight = config()->integer('media.image.max_height', 8000);
-        $maxPixels = config()->integer('media.image.max_pixels', 25000000);
+        $maxWidth = config()->integer('media.limits.image.max_width', 8000);
+        $maxHeight = config()->integer('media.limits.image.max_height', 8000);
+        $maxPixels = config()->integer('media.limits.image.max_pixels', 25000000);
 
         if (ImageDimensions::exceedsLimits($realPath, $maxWidth, $maxHeight, $maxPixels)) {
             throw new InvalidArgumentException(__('validation.media_dimensions_exceeded'));
@@ -388,8 +388,8 @@ final readonly class UploadMediaAction
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
-        $publicDisk = config()->string('media.disk', 'public');
-        $privateDisk = config()->string('media.private_disk', 'local');
+        $publicDisk = config()->string('media.storage.disk', 'public');
+        $privateDisk = config()->string('media.storage.private_disk', 'local');
 
         if ($visibility === MediaVisibilityEnum::Private && $disk === $publicDisk) {
             throw new RuntimeException(__('validation.media_store_failed'));
@@ -479,10 +479,10 @@ final readonly class UploadMediaAction
         }
 
         if ($visibility !== MediaVisibilityEnum::Public) {
-            return config()->string('media.private_disk', 'local');
+            return config()->string('media.storage.private_disk', 'local');
         }
 
-        return config()->string('media.disk', 'public');
+        return config()->string('media.storage.disk', 'public');
     }
 
     private function resolveVisibility(string $collectionName, ?Model $model = null): MediaVisibilityEnum
@@ -559,7 +559,7 @@ final readonly class UploadMediaAction
     private function persistRow(MediaUploadPayload $payload, Model $model, ?Model $uploader, string $disk, string $fullPath, string $mimeType, int $size, array $metadata): Media
     {
         $isSingle = $this->isSingleFileCollection($payload->collectionName, $model);
-        $configuredDisk = config('media.conversions_disk_name');
+        $configuredDisk = config('media.storage.conversions_disk');
         $perCallDisk = $payload->conversionsDisk;
         $collectionConversionsDisk = null;
 

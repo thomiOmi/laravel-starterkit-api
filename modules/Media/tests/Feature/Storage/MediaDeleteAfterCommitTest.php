@@ -51,7 +51,7 @@ describe('media delete after commit', function (): void {
     });
 
     it('keeps the row and the file when the transaction rolls back', function (): void {
-        config(['media.file_remover' => RecordingOrderFileRemoverSpy::class]);
+        config(['media.storage.file_remover' => RecordingOrderFileRemoverSpy::class]);
         app()->forgetInstance(MediaFileRemover::class);
         RecordingOrderFileRemoverSpy::$observations = [];
 
@@ -111,7 +111,7 @@ describe('media delete after commit', function (): void {
             },
         );
 
-        config(['media.file_remover' => ThrowingFileRemoverFake::class]);
+        config(['media.storage.file_remover' => ThrowingFileRemoverFake::class]);
         app()->forgetInstance(MediaFileRemover::class);
 
         $media = MediaFactory::new()->createOne();
@@ -155,7 +155,7 @@ describe('media delete after commit', function (): void {
     });
 
     it('removes files only after the row is gone without a transaction', function (): void {
-        config(['media.file_remover' => RecordingOrderFileRemoverSpy::class]);
+        config(['media.storage.file_remover' => RecordingOrderFileRemoverSpy::class]);
         app()->forgetInstance(MediaFileRemover::class);
         RecordingOrderFileRemoverSpy::$observations = [];
 
@@ -210,7 +210,7 @@ describe('media delete after commit', function (): void {
     });
 
     it('waits for commit when deleting inside a transaction', function (): void {
-        config(['media.file_remover' => RecordingOrderFileRemoverSpy::class]);
+        config(['media.storage.file_remover' => RecordingOrderFileRemoverSpy::class]);
         app()->forgetInstance(MediaFileRemover::class);
         RecordingOrderFileRemoverSpy::$observations = [];
 

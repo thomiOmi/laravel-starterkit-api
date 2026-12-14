@@ -18,7 +18,7 @@ describe('POST /api/v1/media', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         ensurePermissionExists(PermissionEnum::MediaCreate->value);
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
     });
 
     it('stores the upload and returns the created media', function (): void {
@@ -106,7 +106,7 @@ describe('POST /api/v1/media', function (): void {
     });
 
     it('stores non-image files untouched when their extension is allowed', function (): void {
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -124,7 +124,7 @@ describe('POST /api/v1/media', function (): void {
     });
 
     it('stores private uploads off the public disk', function (): void {
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -198,7 +198,7 @@ describe('POST /api/v1/media', function (): void {
     });
 
     it('rejects extensions outside the global allowlist', function (): void {
-        config(['media.allowed_extensions' => ['png', 'jpg']]);
+        config(['media.limits.allowed_extensions' => ['png', 'jpg']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -227,7 +227,7 @@ describe('POST /api/v1/media', function (): void {
     });
 
     it('rejects a custom namer collision instead of overwriting', function (): void {
-        config(['media.file_namer' => ConstantFileNamer::class]);
+        config(['media.storage.file_namer' => ConstantFileNamer::class]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -245,7 +245,7 @@ describe('POST /api/v1/media', function (): void {
     });
 
     it('rejects files above the size limit', function (): void {
-        config(['media.max_file_size' => 2048 * 1024]);
+        config(['media.limits.max_file_size' => 2048 * 1024]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -277,7 +277,7 @@ describe('non-image uploads', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         ensurePermissionExists(PermissionEnum::MediaCreate->value);
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
     });
 
     it('stores an audio upload without derivatives and deletes it', function (): void {
@@ -335,7 +335,7 @@ describe('non-image uploads', function (): void {
     it('rejects an audio upload above its type limit', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-        config(['media.max_file_size_by_type' => ['audio' => 1]]);
+        config(['media.limits.max_file_size_by_type' => ['audio' => 1]]);
 
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('too-big.mp3', audioUploadBytes(2048)),
@@ -349,7 +349,7 @@ describe('non-image uploads', function (): void {
     it('rejects a video upload above its type limit', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-        config(['media.max_file_size_by_type' => ['video' => 1]]);
+        config(['media.limits.max_file_size_by_type' => ['video' => 1]]);
 
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('too-big.mp4', videoUploadBytes(2048)),

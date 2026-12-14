@@ -26,8 +26,8 @@ final class MediaCleanupCommand extends Command
     {
         $destructive = (bool) $this->option('force') && ! (bool) $this->option('dry-run');
         $disks = array_values(array_unique(array_filter([
-            config()->string('media.disk', 'public'),
-            config()->string('media.private_disk', 'local'),
+            config()->string('media.storage.disk', 'public'),
+            config()->string('media.storage.private_disk', 'local'),
         ], static fn (string $disk): bool => $disk !== '')));
 
         $known = $this->knownPathsAndDirectories();

@@ -45,7 +45,7 @@ describe('DefaultPathGenerator derivative directories', function (): void {
     });
 
     it('prepends the configured prefix to the original path and every derivative directory', function (): void {
-        config(['media.prefix' => 'media']);
+        config(['media.storage.prefix' => 'media']);
 
         $generator = new DefaultPathGenerator(new DefaultMediaPrefix);
         $media = generatorProbeMedia();

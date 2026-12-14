@@ -57,7 +57,7 @@ class UpdateProfileRequest extends FormRequest
                 'file',
                 'image',
                 // The media limit is stored in bytes; Laravel's max rule for files is in kilobytes.
-                'max:'.intdiv(config()->integer('media.max_file_size'), 1024),
+                'max:'.intdiv(config()->integer('media.limits.max_file_size'), 1024),
                 Rule::dimensions()->minWidth(32)->minHeight(32)->ratio(1),
                 new AllowedFileName,
             ],

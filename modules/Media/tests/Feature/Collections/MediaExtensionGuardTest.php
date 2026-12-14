@@ -36,7 +36,7 @@ describe('Media extension guard', function (): void {
     });
 
     it('falls back to the static default when the config key is missing', function (): void {
-        config()->offsetUnset('media.disallowed_extensions');
+        config()->offsetUnset('media.limits.disallowed_extensions');
 
         expect(DisallowedExtensions::contains('shell.php.jpg'))->toBeTrue()
             ->and(DisallowedExtensions::contains('photo.webp'))->toBeFalse();
@@ -55,7 +55,7 @@ describe('Media extension guard', function (): void {
     });
 
     it('rejects files the target collection does not accept', function (): void {
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -136,8 +136,8 @@ describe('Media extension guard', function (): void {
     });
 
     it('rejects a custom namer that produces an executable name and removes the file', function (): void {
-        config(['media.file_namer' => EvilPhpFileNamerFake::class]);
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.storage.file_namer' => EvilPhpFileNamerFake::class]);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 

@@ -66,7 +66,7 @@ Notes:
 - Deterministic generation failures (undecodable source, unsupported format) are caught by the generator, recorded as a false `generated_conversions` flag, and do not consume retries. Only unexpected throwables release the job with backoff.
 - Keep `$timeout` strictly less than the connection `retry_after`, otherwise the connection re-delivers the job while it is still running (double execution).
 - After `$tries` is exhausted the job is written to `failed_jobs` (`QUEUE_FAILED_DRIVER`, default `database-uuids`) and the media row stays `failed`.
-- Queue conversion is the default (`media.queue_conversions_by_default`, env `QUEUE_CONVERSIONS_BY_DEFAULT=true`); set it to `false` to run conversions inline during upload. Per-conversion `queued()`/`nonQueued()`/`deferred()` definitions and a per-upload `onQueue()` override take precedence over the default. Connection and queue name come from `media.queue_connection_name` / `media.queue_name`.
+- Queue conversion is the default (`media.queue.conversions_by_default`, env `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT=true`); set it to `false` to run conversions inline during upload. Per-conversion `queued()`/`nonQueued()`/`deferred()` definitions and a per-upload `onQueue()` override take precedence over the default. Connection and queue name come from `media.queue.connection` / `media.queue.name`.
 
 Worker:
 
@@ -127,7 +127,7 @@ php artisan schedule:list
 
 ### Uploads return 201 but media never becomes processed
 
-1. Confirm queue mode: `config('media.queue_conversions_by_default')` / `QUEUE_CONVERSIONS_BY_DEFAULT`, plus the per-conversion mode in the owner's definition.
+1. Confirm queue mode: `config('media.queue.conversions_by_default')` / `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT`, plus the per-conversion mode in the owner's definition.
 2. Check worker is running for the configured queue name.
 3. Search logs for `Media conversion failed.` or the job error messages with the `media_id`.
 4. Check `media.processing_error` for the stored message.
@@ -137,7 +137,7 @@ php artisan schedule:list
 
 1. Filter by `conversion` name to see if one definition is bad.
 2. Check available disk/memory on the worker (GD/Imagick decode limits).
-3. Compare with `media.image.*` limits and the configured conversion dimensions.
+3. Compare with `media.limits.image.*` limits and the configured conversion dimensions.
 4. Reprocess the affected collection after correcting the definition.
 
 ### Orphan report grows every day

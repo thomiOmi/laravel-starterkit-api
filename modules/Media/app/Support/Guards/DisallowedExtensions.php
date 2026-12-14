@@ -45,7 +45,7 @@ final class DisallowedExtensions
      */
     private static function deniedExtensions(): array
     {
-        $configured = config('media.disallowed_extensions');
+        $configured = config('media.limits.disallowed_extensions');
 
         $extensions = is_array($configured) ? $configured : FileTypeRegistry::DEFAULT_DISALLOWED_EXTENSIONS;
 

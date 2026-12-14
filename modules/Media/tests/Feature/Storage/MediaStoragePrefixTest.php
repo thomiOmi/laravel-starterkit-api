@@ -45,8 +45,8 @@ describe('Media storage prefix', function (): void {
     });
 
     it('stores and resolves uploads under the configured prefix', function (): void {
-        config(['media.prefix' => 'tenant-a']);
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.storage.prefix' => 'tenant-a']);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -63,8 +63,8 @@ describe('Media storage prefix', function (): void {
     });
 
     it('stores conversions under the prefix with the conversions disk', function (): void {
-        config(['media.prefix' => 'tenant-a']);
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.storage.prefix' => 'tenant-a']);
+        config(['media.queue.conversions_by_default' => false]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -85,8 +85,8 @@ describe('Media storage prefix', function (): void {
     });
 
     it('uses the configured conversions disk when set', function (): void {
-        config(['media.conversions_disk_name' => 'public']);
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.storage.conversions_disk' => 'public']);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 

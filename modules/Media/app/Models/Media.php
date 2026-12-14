@@ -342,11 +342,11 @@ class Media extends Model
     /**
      * Get a temporary signed URL for streaming the media.
      *
-     * A null TTL falls back to the media.temporary_url_default_lifetime config.
+     * A null TTL falls back to the media.urls.temporary_lifetime config.
      */
     public function signedUrl(?int $ttlMinutes = null, string $conversion = ''): string
     {
-        $ttlMinutes ??= config()->integer('media.temporary_url_default_lifetime', 10);
+        $ttlMinutes ??= config()->integer('media.urls.temporary_lifetime', 10);
 
         if ($conversion !== '') {
             return (string) URL::temporarySignedRoute(
@@ -418,13 +418,13 @@ class Media extends Model
 
     /**
      * Resolve the path generator, honoring per-model overrides from
-     * the media.custom_path_generators config (keyed by model class
+     * the media.storage.custom_path_generators config (keyed by model class
      * or morph alias as stored in media.model_type).
      */
     private function resolvePathGenerator(): MediaPathGenerator
     {
         /** @var array<array-key, mixed> $overrides */
-        $overrides = config()->array('media.custom_path_generators', []);
+        $overrides = config()->array('media.storage.custom_path_generators', []);
 
         $modelType = $this->model_type;
 
@@ -451,7 +451,7 @@ class Media extends Model
      */
     private function versionedUrl(string $url): string
     {
-        if (! config()->boolean('media.version_urls', false)) {
+        if (! config()->boolean('media.urls.versioned', false)) {
             return $url;
         }
 

@@ -349,7 +349,7 @@ final readonly class ConversionService
             return 'queued';
         }
 
-        return config()->boolean('media.queue_conversions_by_default', true) ? 'queued' : 'nonQueued';
+        return config()->boolean('media.queue.conversions_by_default', true) ? 'queued' : 'nonQueued';
     }
 
     /**
@@ -369,7 +369,7 @@ final readonly class ConversionService
             return 'queued';
         }
 
-        return config()->boolean('media.queue_conversions_by_default', true) ? 'queued' : 'nonQueued';
+        return config()->boolean('media.queue.conversions_by_default', true) ? 'queued' : 'nonQueued';
     }
 
     private function dispatchConversionJob(Media $media, string $name, ?string $queueName): void
@@ -379,19 +379,19 @@ final readonly class ConversionService
         throw_unless($job instanceof GeneratesConversion, RuntimeException::class, 'The configured conversion job must implement GeneratesConversion.');
 
         $pending = dispatch($job);
-        $connection = config()->string('media.queue_connection_name', '');
+        $connection = config()->string('media.queue.connection', '');
 
         if ($connection !== '') {
             $pending->onConnection($connection);
         }
 
-        $effectiveQueue = $queueName ?? config()->string('media.queue_name', '');
+        $effectiveQueue = $queueName ?? config()->string('media.queue.name', '');
 
         if ($effectiveQueue !== '') {
             $pending->onQueue($effectiveQueue);
         }
 
-        if (config()->boolean('media.queue_conversions_after_database_commit', true)) {
+        if (config()->boolean('media.queue.after_commit', true)) {
             $pending->afterCommit();
         }
     }
@@ -403,19 +403,19 @@ final readonly class ConversionService
         throw_unless($job instanceof GeneratesResponsiveImages, RuntimeException::class, 'The configured responsive job must implement GeneratesResponsiveImages.');
 
         $pending = dispatch($job);
-        $connection = config()->string('media.queue_connection_name', '');
+        $connection = config()->string('media.queue.connection', '');
 
         if ($connection !== '') {
             $pending->onConnection($connection);
         }
 
-        $effectiveQueue = $queueName ?? config()->string('media.queue_name', '');
+        $effectiveQueue = $queueName ?? config()->string('media.queue.name', '');
 
         if ($effectiveQueue !== '') {
             $pending->onQueue($effectiveQueue);
         }
 
-        if (config()->boolean('media.queue_conversions_after_database_commit', true)) {
+        if (config()->boolean('media.queue.after_commit', true)) {
             $pending->afterCommit();
         }
     }

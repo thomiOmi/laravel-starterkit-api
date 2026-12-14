@@ -25,7 +25,7 @@ describe('Media generators config', function (): void {
     });
 
     it('uses a custom path generator from config', function (): void {
-        config(['media.path_generator' => FlatCustomPathGenerator::class]);
+        config(['media.storage.path_generator' => FlatCustomPathGenerator::class]);
 
         $media = MediaFactory::new()->public()->createOne();
 
@@ -34,7 +34,7 @@ describe('Media generators config', function (): void {
 
     it('uses a custom path generator only for the configured model', function (): void {
         $owner = loginAsUser();
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $owner->getMorphClass() => FlatCustomPathGenerator::class,
         ]]);
 
@@ -50,7 +50,7 @@ describe('Media generators config', function (): void {
         Relation::morphMap(['member' => $owner::class]);
 
         try {
-            config(['media.custom_path_generators' => [
+            config(['media.storage.custom_path_generators' => [
                 'member' => FlatCustomPathGenerator::class,
             ]]);
 
@@ -66,7 +66,7 @@ describe('Media generators config', function (): void {
     });
 
     it('falls back to the default generator for invalid config classes', function (): void {
-        config(['media.path_generator' => stdClass::class]);
+        config(['media.storage.path_generator' => stdClass::class]);
 
         $media = MediaFactory::new()->createOne();
 
@@ -75,7 +75,7 @@ describe('Media generators config', function (): void {
 
     it('resolves derivative directories through the per-model path generator', function (): void {
         $owner = loginAsUser();
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $owner->getMorphClass() => SupportCustomPrefixPathGenerator::class,
         ]]);
 
@@ -87,13 +87,13 @@ describe('Media generators config', function (): void {
     });
 
     it('stores eager conversions inside the custom conversions directory', function (): void {
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
 
         ensurePermissionExists(PermissionEnum::MediaCreate->value);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $user->getMorphClass() => SupportCustomPrefixPathGenerator::class,
         ]]);
 
@@ -120,7 +120,7 @@ describe('Media generators config', function (): void {
 
     it('removes replaced custom originals on single-file replacement', function (): void {
         $user = loginAsUser();
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $user->getMorphClass() => SupportCustomPrefixPathGenerator::class,
         ]]);
 
@@ -143,7 +143,7 @@ describe('Media generators config', function (): void {
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $user->getMorphClass() => SupportCustomPrefixPathGenerator::class,
         ]]);
 
@@ -163,7 +163,7 @@ describe('Media generators config', function (): void {
     });
     it('stores on-demand derived conversions inside the custom derived directory', function (): void {
         $owner = loginAsUser();
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $owner->getMorphClass() => SupportCustomPrefixPathGenerator::class,
         ]]);
 
@@ -178,7 +178,7 @@ describe('Media generators config', function (): void {
     });
 
     it('uses a custom url generator from config', function (): void {
-        config(['media.url_generator' => FixedUrlGeneratorFake::class]);
+        config(['media.urls.generator' => FixedUrlGeneratorFake::class]);
 
         $media = MediaFactory::new()->public()->createOne();
         $expiration = now()->addMinutes(15);
@@ -189,7 +189,7 @@ describe('Media generators config', function (): void {
     });
 
     it('appends a version query string when version_urls is enabled', function (): void {
-        config(['media.version_urls' => true]);
+        config(['media.urls.versioned' => true]);
 
         $media = MediaFactory::new()->public()->createOne();
 
@@ -203,7 +203,7 @@ describe('Media generators config', function (): void {
     });
 
     it('uses the configured default lifetime for signed urls', function (): void {
-        config(['media.temporary_url_default_lifetime' => 60]);
+        config(['media.urls.temporary_lifetime' => 60]);
 
         $media = MediaFactory::new()->createOne();
         parse_str((string) parse_url($media->signedUrl(), PHP_URL_QUERY), $query);

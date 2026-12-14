@@ -34,7 +34,7 @@ final class MaxFileSizeByType implements ValidationRule
 
         $limit = is_string($detected) && $detected !== ''
             ? FileSizeLimit::forMime($detected)
-            : config()->integer('media.max_file_size');
+            : config()->integer('media.limits.max_file_size');
 
         if ($value->getSize() > $limit) {
             $fail(__('validation.max.file', [

@@ -30,7 +30,7 @@ class MediaUploadRequest extends FormRequest
     public function rules(): array
     {
         $allowed = [];
-        $configured = config('media.allowed_extensions');
+        $configured = config('media.limits.allowed_extensions');
 
         if (is_array($configured)) {
             foreach ($configured as $extension) {
@@ -52,8 +52,8 @@ class MediaUploadRequest extends FormRequest
         // getimagesize cannot probe (AVIF/HEIC), which this endpoint accepts
         // as raw files, so it is added only for measurable images.
         if ($this->uploadedFileIsMeasurableImage()) {
-            $fileRules[] = 'dimensions:max_width='.config()->integer('media.image.max_width', 8000)
-                .',max_height='.config()->integer('media.image.max_height', 8000);
+            $fileRules[] = 'dimensions:max_width='.config()->integer('media.limits.image.max_width', 8000)
+                .',max_height='.config()->integer('media.limits.image.max_height', 8000);
         }
 
         $fileRules[] = new MaxImagePixelCount;

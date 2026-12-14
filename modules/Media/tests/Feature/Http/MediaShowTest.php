@@ -82,7 +82,7 @@ describe('GET /api/v1/media/{media}', function (): void {
     });
 
     it('applies the requested expiry rather than the configured default', function (): void {
-        config(['media.temporary_url_default_lifetime' => 60]);
+        config(['media.urls.temporary_lifetime' => 60]);
 
         $user = loginAsUser();
         $media = MediaFactory::new()->forModel($user)->createOne();

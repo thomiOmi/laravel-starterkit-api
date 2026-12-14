@@ -105,7 +105,7 @@ describe('media:cleanup', function (): void {
     });
 
     it('scans the media disk and the private disk', function (): void {
-        config(['media.disk' => 'public', 'media.private_disk' => 'local']);
+        config(['media.storage.disk' => 'public', 'media.storage.private_disk' => 'local']);
 
         $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
         Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
@@ -121,7 +121,7 @@ describe('media:cleanup', function (): void {
     });
 
     it('does not scan the same disk twice when both settings match', function (): void {
-        config(['media.disk' => 'public', 'media.private_disk' => 'public']);
+        config(['media.storage.disk' => 'public', 'media.storage.private_disk' => 'public']);
 
         $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
         Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
@@ -138,7 +138,7 @@ describe('media:cleanup', function (): void {
     });
 
     it('applies the media prefix when scanning for orphans', function (): void {
-        config(['media.prefix' => 'media']);
+        config(['media.storage.prefix' => 'media']);
 
         $media = MediaFactory::new()->public()->inCollection('avatars')->createOne(['file_name' => 'photo.png']);
 
@@ -157,7 +157,7 @@ describe('media:cleanup', function (): void {
 
     it('deletes orphans inside custom conversion directories but keeps the custom derived cache', function (): void {
         $owner = loginAsUser();
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $owner->getMorphClass() => CustomPrefixPathGenerator::class,
         ]]);
 

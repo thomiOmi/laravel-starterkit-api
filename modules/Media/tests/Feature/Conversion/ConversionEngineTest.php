@@ -26,7 +26,7 @@ describe('media phase 4 conversion engine', function (): void {
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
     });
 
     function phase4Owner(): Model&HasMedia
@@ -252,7 +252,7 @@ describe('media phase 4 conversion engine', function (): void {
 
     it('uses a custom conversion job from config', function (): void {
         config([
-            'media.queue_conversions_by_default' => true,
+            'media.queue.conversions_by_default' => true,
             'media.jobs.generate_conversion' => CustomGenerateConversionJob::class,
         ]);
         Bus::fake();

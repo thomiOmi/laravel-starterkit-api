@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Override;
 
 /**
- * Prefix strategy backed by the media.prefix configuration value.
+ * Prefix strategy backed by the media.storage.prefix configuration value.
  */
 final readonly class DefaultMediaPrefix implements MediaPrefix
 {
@@ -16,7 +16,7 @@ final readonly class DefaultMediaPrefix implements MediaPrefix
     #[Override]
     public function prefix(): string
     {
-        return trim(config()->string('media.prefix', ''));
+        return trim(config()->string('media.storage.prefix', ''));
     }
 
     /** Join segments under the prefix, rejecting traversal segments. */

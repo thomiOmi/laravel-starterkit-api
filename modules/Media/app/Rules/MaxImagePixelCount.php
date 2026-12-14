@@ -40,7 +40,7 @@ final class MaxImagePixelCount implements ValidationRule
         }
 
         $dimensions = ImageDimensions::measure($realPath);
-        $maxPixels = config()->integer('media.image.max_pixels', 25000000);
+        $maxPixels = config()->integer('media.limits.image.max_pixels', 25000000);
 
         if ($dimensions !== null && $maxPixels < $dimensions['width'] * $dimensions['height']) {
             $fail(__('validation.media_dimensions_exceeded'));

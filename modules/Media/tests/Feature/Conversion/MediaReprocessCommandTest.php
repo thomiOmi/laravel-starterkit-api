@@ -12,7 +12,7 @@ describe('media:reprocess', function (): void {
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
     });
 
     it('regenerates a single named conversion', function (): void {

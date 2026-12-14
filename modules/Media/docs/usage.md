@@ -203,7 +203,7 @@ Enable per collection with `->withResponsiveImages()` or per conversion. Widths 
 
 ## Queue modes
 
-Conversions are queued by default (`queue_conversions_by_default`). A conversion can override this with `queued()`, `nonQueued()` (inline during the request), or `deferred()` (after the response through Laravel `defer()`; no retry). `FileAdder::onQueue('name')` forces queued processing for definitions without an explicit mode and selects the queue.
+Conversions are queued by default (`media.queue.conversions_by_default`). A conversion can override this with `queued()`, `nonQueued()` (inline during the request), or `deferred()` (after the response through Laravel `defer()`; no retry). `FileAdder::onQueue('name')` forces queued processing for definitions without an explicit mode and selects the queue.
 
 ## Artisan commands
 

@@ -20,7 +20,7 @@ describe('media phase 6 http and commands', function (): void {
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
     });
 
     it('partially updates name custom properties and order for the owner', function (): void {

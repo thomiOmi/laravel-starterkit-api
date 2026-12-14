@@ -18,7 +18,7 @@ describe('Media conversions', function (): void {
     });
 
     it('generates conversions synchronously on upload when queue is false', function (): void {
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
@@ -50,7 +50,7 @@ describe('Media conversions', function (): void {
     });
 
     it('marks the named conversion generated after regeneration', function (): void {
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);

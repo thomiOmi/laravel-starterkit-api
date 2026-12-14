@@ -22,7 +22,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         Storage::fake('s3');
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
     });
 
     function phase3Owner(bool $persist = true): Model&HasMedia
@@ -226,7 +226,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
     });
 
     it('enforces the per-type size limit for programmatic uploads', function (): void {
-        config(['media.max_file_size_by_type' => ['image' => 1]]);
+        config(['media.limits.max_file_size_by_type' => ['image' => 1]]);
         $owner = phase3Owner();
 
         expect(fn (): mixed => $owner->addMedia(UploadedFile::fake()->image('big.jpg', 800, 800))->toMediaCollection('avatars'))

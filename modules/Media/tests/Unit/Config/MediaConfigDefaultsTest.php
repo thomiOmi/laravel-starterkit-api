@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+it('ships the documented media defaults', function (): void {
+    expect(config('media.storage.disk'))->toBe('public')
+        ->and(config('media.storage.private_disk'))->toBe('local')
+        ->and(config('media.storage.conversions_disk'))->toBeNull()
+        ->and(config('media.limits.max_file_size'))->toBe(1024 * 1024 * 10)
+        ->and(config('media.queue.conversions_by_default'))->toBeTrue()
+        ->and(config('media.queue.after_commit'))->toBeTrue();
+});

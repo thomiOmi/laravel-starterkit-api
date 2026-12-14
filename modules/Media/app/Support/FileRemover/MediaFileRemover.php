@@ -10,7 +10,7 @@ use Modules\Media\Models\Media;
  * Strategy for removing stored media files and derivative directories.
  *
  * Snapshots are captured while the row still exists, because paths cannot be
- * resolved after deletion. Swappable through media.file_remover.
+ * resolved after deletion. Swappable through media.storage.file_remover.
  */
 interface MediaFileRemover
 {

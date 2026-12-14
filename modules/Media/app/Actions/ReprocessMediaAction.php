@@ -51,7 +51,7 @@ final readonly class ReprocessMediaAction
             return;
         }
 
-        if ($queued || config()->boolean('media.queue_conversions_by_default', true)) {
+        if ($queued || config()->boolean('media.queue.conversions_by_default', true)) {
             $this->conversionService->dispatch($media, forceQueued: $queued ?: null);
 
             return;

@@ -10,7 +10,7 @@ use Modules\Media\Support\Conversions\Conversion;
  * Strategy for naming stored media files.
  *
  * Original, conversion, and responsive names are separate so a namer can
- * apply different rules per kind. Swappable through media.file_namer.
+ * apply different rules per kind. Swappable through media.storage.file_namer.
  */
 interface MediaFileNamer
 {

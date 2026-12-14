@@ -43,7 +43,7 @@ describe('Media parity batch', function (): void {
     });
 
     it('uses a custom file remover from config on delete', function (): void {
-        config(['media.file_remover' => RecordingFileRemoverSpy::class]);
+        config(['media.storage.file_remover' => RecordingFileRemoverSpy::class]);
 
         $media = MediaFactory::new()->forModel(loginAsUser())->createOne();
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
@@ -105,7 +105,7 @@ describe('Media parity batch', function (): void {
 
     it('stores conversions on the per-call disk', function (): void {
         Storage::fake('attachments');
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
         $user = loginAsUser();
 
         $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))

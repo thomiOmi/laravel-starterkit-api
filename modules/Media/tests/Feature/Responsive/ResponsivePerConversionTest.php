@@ -28,7 +28,7 @@ describe('media phase 5 responsive images', function (): void {
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
-        config(['media.queue_conversions_by_default' => false, 'media.responsive.widths' => [32, 64]]);
+        config(['media.queue.conversions_by_default' => false, 'media.responsive.widths' => [32, 64]]);
     });
 
     function phase5Owner(): Model&HasMedia

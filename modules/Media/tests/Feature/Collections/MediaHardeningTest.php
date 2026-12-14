@@ -61,7 +61,7 @@ describe('Media hardening', function (): void {
 
     describe('image dimension limits', function (): void {
         it('rejects images wider than the configured maximum', function (): void {
-            config(['media.image.max_width' => 10]);
+            config(['media.limits.image.max_width' => 10]);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -76,7 +76,7 @@ describe('Media hardening', function (): void {
         });
 
         it('rejects images taller than the configured maximum', function (): void {
-            config(['media.image.max_height' => 10]);
+            config(['media.limits.image.max_height' => 10]);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -91,7 +91,7 @@ describe('Media hardening', function (): void {
         });
 
         it('rejects images exceeding the pixel budget', function (): void {
-            config(['media.image.max_pixels' => 100]);
+            config(['media.limits.image.max_pixels' => 100]);
             $user = loginAsUser();
 
             expect(fn (): mixed => $user->addMedia(UploadedFile::fake()->image('photo.jpg', 64, 48))->toMediaCollection('avatars'))
@@ -165,7 +165,7 @@ describe('Media hardening', function (): void {
 
     describe('partial storage failures', function (): void {
         it('removes the processed file when the namer collides after storing', function (): void {
-            config(['media.file_namer' => TakenNameFileNamerFake::class]);
+            config(['media.storage.file_namer' => TakenNameFileNamerFake::class]);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
             Storage::disk('public')->put('avatars/taken.webp', 'taken');
@@ -181,8 +181,8 @@ describe('Media hardening', function (): void {
         });
 
         it('removes the raw file when the database write fails validation after storing', function (): void {
-            config(['media.file_namer' => EvilPhpFileNamerFake::class]);
-            config(['media.allowed_extensions' => ['txt']]);
+            config(['media.storage.file_namer' => EvilPhpFileNamerFake::class]);
+            config(['media.limits.allowed_extensions' => ['txt']]);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 

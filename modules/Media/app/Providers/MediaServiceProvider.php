@@ -72,7 +72,7 @@ class MediaServiceProvider extends ModuleServiceProvider
         parent::register();
 
         $this->app->singleton(function (): MediaUrlGenerator {
-            $class = config()->string('media.url_generator', DefaultUrlGenerator::class);
+            $class = config()->string('media.urls.generator', DefaultUrlGenerator::class);
 
             if (! is_a($class, MediaUrlGenerator::class, true)) {
                 $class = DefaultUrlGenerator::class;
@@ -81,7 +81,7 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaPathGenerator {
-            $class = config()->string('media.path_generator', DefaultPathGenerator::class);
+            $class = config()->string('media.storage.path_generator', DefaultPathGenerator::class);
 
             if (! is_a($class, MediaPathGenerator::class, true)) {
                 $class = DefaultPathGenerator::class;
@@ -96,7 +96,7 @@ class MediaServiceProvider extends ModuleServiceProvider
                 : $this->app->make(DefaultPathGenerator::class);
         });
         $this->app->singleton(function (): MediaFileNamer {
-            $class = config()->string('media.file_namer', DefaultFileNamer::class);
+            $class = config()->string('media.storage.file_namer', DefaultFileNamer::class);
 
             if (! is_a($class, MediaFileNamer::class, true)) {
                 $class = DefaultFileNamer::class;
@@ -105,7 +105,7 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaDownloader {
-            $class = config()->string('media.downloader', DefaultDownloader::class);
+            $class = config()->string('media.downloader.class', DefaultDownloader::class);
 
             if (! is_a($class, MediaDownloader::class, true)) {
                 $class = DefaultDownloader::class;
@@ -114,7 +114,7 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaFileRemover {
-            $class = config()->string('media.file_remover', DefaultFileRemover::class);
+            $class = config()->string('media.storage.file_remover', DefaultFileRemover::class);
 
             if (! is_a($class, MediaFileRemover::class, true)) {
                 $class = DefaultFileRemover::class;

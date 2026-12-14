@@ -102,7 +102,7 @@ describe('DELETE /api/v1/media/{media}', function (): void {
 
     it('removes custom conversion directories when their media record is deleted', function (): void {
         $owner = loginAsUser();
-        config(['media.custom_path_generators' => [
+        config(['media.storage.custom_path_generators' => [
             $owner->getMorphClass() => CustomPrefixPathGenerator::class,
         ]]);
 

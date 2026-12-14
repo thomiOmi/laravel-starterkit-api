@@ -19,7 +19,7 @@ final class FileSizeLimit
     {
         // Raw read: a malformed map (for example a string from env) is
         // ignored and falls back to the global limit instead of throwing.
-        $byType = config('media.max_file_size_by_type');
+        $byType = config('media.limits.max_file_size_by_type');
         $type = MediaType::fromMime($mimeType)->value;
         $configured = is_array($byType) ? ($byType[$type] ?? null) : null;
 
@@ -27,6 +27,6 @@ final class FileSizeLimit
             return (int) $configured;
         }
 
-        return config()->integer('media.max_file_size');
+        return config()->integer('media.limits.max_file_size');
     }
 }

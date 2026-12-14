@@ -58,7 +58,7 @@ describe('Media file adder parity', function (): void {
     });
 
     it('forces queued processing per call', function (): void {
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.queue.conversions_by_default' => false]);
         Bus::fake([GenerateConversionJob::class]);
 
         $owner = loginAsUser();

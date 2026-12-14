@@ -12,7 +12,7 @@ use Modules\Media\Models\Media;
  *
  * Receives the media model and an optional conversion name, and returns null
  * for an original when no public URL exists. Swappable through
- * media.url_generator.
+ * media.urls.generator.
  */
 interface MediaUrlGenerator
 {

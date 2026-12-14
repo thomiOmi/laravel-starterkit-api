@@ -28,7 +28,7 @@ describe('Media file namer', function (): void {
     });
 
     it('keeps hash-based paths by default on upload', function (): void {
-        config(['media.allowed_extensions' => ['pdf']]);
+        config(['media.limits.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -45,8 +45,8 @@ describe('Media file namer', function (): void {
     });
 
     it('uses a custom namer from config for originals and conversions', function (): void {
-        config(['media.file_namer' => CustomPrefixFileNamer::class]);
-        config(['media.queue_conversions_by_default' => false]);
+        config(['media.storage.file_namer' => CustomPrefixFileNamer::class]);
+        config(['media.queue.conversions_by_default' => false]);
 
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
@@ -72,7 +72,7 @@ describe('Media file namer', function (): void {
     });
 
     it('lets an explicit usingFileName win over the namer for the original name', function (): void {
-        config(['media.file_namer' => CustomPrefixFileNamer::class]);
+        config(['media.storage.file_namer' => CustomPrefixFileNamer::class]);
 
         $user = loginAsUser();
 

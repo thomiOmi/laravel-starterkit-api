@@ -130,7 +130,7 @@ describe('Media responsive images', function (): void {
     });
 
     it('dispatches the job instead of generating inline when queued', function (): void {
-        config(['media.queue_conversions_by_default' => true]);
+        config(['media.queue.conversions_by_default' => true]);
         Bus::fake([GenerateResponsiveImagesJob::class]);
 
         $owner = responsiveOwner();

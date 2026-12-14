@@ -20,7 +20,7 @@ describe('processing status when conversions fail', function (): void {
     });
 
     it('marks a corrupt image as failed without retrying the job', function (): void {
-        config(['queue.default' => 'database', 'media.queue_conversions_after_database_commit' => false]);
+        config(['queue.default' => 'database', 'media.queue.after_commit' => false]);
         $user = loginAsUser();
 
         $valid = (string) UploadedFile::fake()->image('seed.png', 40, 40)->getContent();
