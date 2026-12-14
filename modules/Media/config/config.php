@@ -50,8 +50,8 @@ return [
     'max_file_size' => 1024 * 1024 * 10, // 10MB
     'max_file_size_by_type' => [
         'document' => 1024 * 1024 * 10, // 10MB
-        'audio' => 1024 * 1024 * 20, // 10MB
-        'video' => 1024 * 1024 * 50, // 10MB
+        'audio' => 1024 * 1024 * 20, // 20MB
+        'video' => 1024 * 1024 * 50, // 50MB
     ],
 
     /*

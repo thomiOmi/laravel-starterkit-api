@@ -40,6 +40,14 @@ use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use RuntimeException;
 
 /**
+ * One stored file owned by any Eloquent model.
+ *
+ * Owns the original file descriptor, access policy (visibility), derivative
+ * bookkeeping (generated_conversions, responsive_images), processing state,
+ * ordering, and the optional uploader. Conversions and responsive entries are
+ * derived files stored under the directories owned by the configured
+ * MediaPathGenerator.
+ *
  * @property string $id The unique identifier for the media item.
  * @property string|null $model_type The owning model class.
  * @property string|null $model_id The owning model key.

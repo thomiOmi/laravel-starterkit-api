@@ -6,11 +6,20 @@ namespace Modules\Media\Support\FileNamer;
 
 use Modules\Media\Conversions\Conversion;
 
+/**
+ * Strategy for naming stored media files.
+ *
+ * Original, conversion, and responsive names are separate so a namer can
+ * apply different rules per kind. Swappable through media.file_namer.
+ */
 interface MediaFileNamer
 {
+    /** Name the stored original file. */
     public function originalFileName(string $fileName): string;
 
+    /** Name a generated conversion file. */
     public function conversionFileName(string $fileName, Conversion $conversion): string;
 
+    /** Name a responsive sibling file. */
     public function responsiveFileName(string $fileName): string;
 }

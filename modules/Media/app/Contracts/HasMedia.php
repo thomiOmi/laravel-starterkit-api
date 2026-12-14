@@ -40,10 +40,13 @@ interface HasMedia
      */
     public function registerMediaConversions(?Media $media = null): void;
 
+    /** Register (or start defining) a media collection and return its definition. */
     public function addMediaCollection(string $name): MediaCollection;
 
+    /** Register a named conversion for the model and return its definition. */
     public function addMediaConversion(string $name): Conversion;
 
+    /** Get a registered collection definition by name. */
     public function getMediaCollection(string $name): ?MediaCollection;
 
     /**
@@ -61,6 +64,7 @@ interface HasMedia
      */
     public function getMediaConversions(?Media $media = null): array;
 
+    /** Determine whether the model has media in the given collection ('*' checks all). */
     public function hasMedia(string $collection = 'default'): bool;
 
     /**
@@ -104,12 +108,16 @@ interface HasMedia
      */
     public function clearMediaCollectionExcept(string $collection, array $exceptIds): int;
 
+    /** Get the first media URL, falling back to the collection fallback when empty. */
     public function getFirstMediaUrl(string $collection = 'default', string $conversion = ''): ?string;
 
+    /** Get the media URL when present, otherwise the collection fallback URL. */
     public function getFallbackMediaUrl(string $collection, string $conversion = ''): ?string;
 
+    /** Get the media path when present, otherwise the collection fallback path. */
     public function getFallbackMediaPath(string $collection, string $conversion = ''): ?string;
 
+    /** Attach the uploaded file stored under the given request key. */
     public function addMediaFromRequest(string $key): FileAdder;
 
     /**
@@ -129,6 +137,7 @@ interface HasMedia
      */
     public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder;
 
+    /** Attach raw string content (default file name text.txt). */
     public function addMediaFromString(string $content, ?string $filename = null): FileAdder;
 
     /**
@@ -136,16 +145,22 @@ interface HasMedia
      */
     public function getMedia(string $collection = 'default'): Collection;
 
+    /** Get the first media item of a collection ordered by order_column. */
     public function getFirstMedia(string $collection = 'default'): ?Media;
 
+    /** Get the last media item of a collection ordered by order_column. */
     public function getLastMedia(string $collection = 'default'): ?Media;
 
+    /** Get the stored path of the first media item (or a conversion). */
     public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string;
 
+    /** Get the stored path of the last media item (or a conversion). */
     public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string;
 
+    /** Get the URL of the last media item (or a conversion). */
     public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string;
 
+    /** Get a signed URL for the first media item, valid for the given minutes. */
     public function getFirstMediaSignedUrl(string $collection = 'default', ?int $ttlMinutes = null): ?string;
 
     /**
@@ -186,6 +201,7 @@ interface HasMedia
      */
     public function handleMediaAfterModelForceDeleted(): void;
 
+    /** Delete all media in a collection and return the deleted count. */
     public function clearMediaCollection(string $collection = 'default'): int;
 
     /**

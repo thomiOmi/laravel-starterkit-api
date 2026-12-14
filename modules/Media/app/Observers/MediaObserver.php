@@ -12,6 +12,13 @@ use Modules\Media\Support\FileRemover\MediaFilesSnapshot;
 use Throwable;
 use WeakMap;
 
+/**
+ * Keeps stored files in sync with media rows.
+ *
+ * Captures every storage target in "deleting" (before paths become
+ * unreadable), then removes them in the after-commit "deleted" handler so a
+ * rolled-back delete never loses files.
+ */
 final class MediaObserver implements ShouldHandleEventsAfterCommit
 {
     /** @var WeakMap<Media, MediaFilesSnapshot> */
@@ -22,6 +29,7 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
         self::$snapshots ??= new WeakMap;
     }
 
+    /** Capture storage targets before the row is removed. */
     public function deleting(Media $media): void
     {
         // Conversion rows cascade with the row, so capture paths before the
@@ -29,6 +37,7 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
         self::$snapshots[$media] = MediaFilesSnapshot::capture($media);
     }
 
+    /** Remove captured files after the row removal commits. */
     public function deleted(Media $media): void
     {
         $snapshot = self::$snapshots[$media] ?? null;

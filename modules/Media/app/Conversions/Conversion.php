@@ -10,9 +10,13 @@ use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 
 /**
- * Builder for a single media conversion definition.
+ * Definition of one media conversion, named or anonymous.
  *
- * Also parses on-the-fly modifiers (previously MediaModifier) via fromModifiers().
+ * Collects sizing (width/height/fit), output (format/quality), scope
+ * (performOnCollections), execution mode (queued/nonQueued/deferred),
+ * responsive opt-in, animation policy, and a recorded manipulation pipeline
+ * that ConversionGenerator applies. The same class parses on-the-fly
+ * modifier strings through fromModifiers().
  */
 final class Conversion
 {

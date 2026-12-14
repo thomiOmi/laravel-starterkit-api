@@ -9,6 +9,12 @@ use Modules\Media\Models\Media;
 use Override;
 
 /**
+ * Query builder for media listings.
+ *
+ * Whitelists filters, sorts, fields, includes, and searchable columns for the
+ * list endpoint, and keeps the columns MediaResource needs selected when the
+ * client narrows fields.
+ *
  * @extends BaseQueryBuilder<Media>
  */
 class MediaBuilder extends BaseQueryBuilder
