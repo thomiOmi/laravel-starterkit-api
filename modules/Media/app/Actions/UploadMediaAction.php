@@ -142,8 +142,8 @@ final readonly class UploadMediaAction
             throw $throwable;
         }
 
-        /** @var array<string, mixed> $meta */
-        $meta = array_filter([
+        /** @var array<string, mixed> $metadata */
+        $metadata = array_filter([
             'width' => $image->width(),
             'height' => $image->height(),
         ]);
@@ -156,7 +156,7 @@ final readonly class UploadMediaAction
             fullPath: $fullPath,
             mimeType: $image->mimeType(),
             size: (int) Storage::disk($disk)->size($fullPath),
-            meta: $meta,
+            metadata: $metadata,
         );
 
         return ['media' => $media, 'url' => $media->url()];
@@ -198,7 +198,7 @@ final readonly class UploadMediaAction
             fullPath: $fullPath,
             mimeType: $detectedMime,
             size: (int) $file->getSize(),
-            meta: $dimensions ?? [],
+            metadata: $dimensions ?? [],
         );
 
         return ['media' => $media, 'url' => $media->url()];
@@ -581,11 +581,11 @@ final readonly class UploadMediaAction
     }
 
     /**
-     * @param  array<string, mixed>  $meta
+     * @param  array<string, mixed>  $metadata
      *
      * @throws Throwable When the media row cannot be persisted.
      */
-    private function persistRow(MediaUploadPayload $payload, Model $model, ?Model $uploader, string $disk, string $fullPath, string $mimeType, int $size, array $meta): Media
+    private function persistRow(MediaUploadPayload $payload, Model $model, ?Model $uploader, string $disk, string $fullPath, string $mimeType, int $size, array $metadata): Media
     {
         $isSingle = $this->isSingleFileCollection($payload->collectionName, $model);
         $configuredDisk = config('media.conversions_disk_name');
@@ -615,7 +615,7 @@ final readonly class UploadMediaAction
             $replacedDisk = null;
             $replacedConversionsDisk = null;
             $replacedResponsive = null;
-            $media = DB::transaction(function () use ($payload, $model, $uploader, $disk, $conversionsDisk, $fullPath, $mimeType, $size, $meta, $isSingle, &$replacedFileName, &$replacedDisk, &$replacedConversionsDisk, &$replacedResponsive): Media {
+            $media = DB::transaction(function () use ($payload, $model, $uploader, $disk, $conversionsDisk, $fullPath, $mimeType, $size, $metadata, $isSingle, &$replacedFileName, &$replacedDisk, &$replacedConversionsDisk, &$replacedResponsive): Media {
                 $file = $payload->file;
 
                 if ($isSingle) {
@@ -644,7 +644,7 @@ final readonly class UploadMediaAction
                             'visibility' => $this->resolveVisibility($payload->collectionName, $model)->value,
                             'original_name' => $file->getClientOriginalName(),
                             'sha256' => $this->hashStoredFile($disk, $fullPath),
-                            'meta' => $meta,
+                            'metadata' => $metadata,
                             'manipulations' => $payload->manipulations,
                             'custom_properties' => $existing->custom_properties,
                             'generated_conversions' => [],
@@ -691,7 +691,7 @@ final readonly class UploadMediaAction
                     'manipulations' => $payload->manipulations,
                     'generated_conversions' => [],
                     'responsive_images' => [],
-                    'meta' => $meta,
+                    'metadata' => $metadata,
                     'custom_properties' => null,
                     'order_column' => $nextOrder,
                 ]);

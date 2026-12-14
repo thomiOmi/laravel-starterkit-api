@@ -45,7 +45,7 @@ class MediaFactory extends Factory
             'custom_properties' => null,
             'generated_conversions' => [],
             'responsive_images' => [],
-            'meta' => null,
+            'metadata' => null,
             'processing_status' => MediaProcessingStatus::Processed,
             'processing_error' => null,
             'processed_at' => now(),

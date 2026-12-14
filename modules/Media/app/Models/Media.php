@@ -59,15 +59,15 @@ use RuntimeException;
  * @property array<string, mixed>|null $custom_properties Application-level metadata.
  * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
  * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
- * @property array<string, mixed>|null $meta Free-form metadata (dimensions, etc.).
- * @property MediaProcessingStatus $processing_status Conversion processing state.
- * @property string|null $processing_error Last processing failure message.
+ * @property array<string, mixed>|null $metadata Probe-derived metadata: oriented `width`/`height` at upload, plus any future non-queryable facts.
+ * @property MediaProcessingStatus $processing_status Aggregate conversion processing state.
+ * @property string|null $processing_error Short diagnostic of the last failure: failed conversion names (e.g. "Conversion failed: thumb") or an exception message. No stack traces; cleared whenever the media is marked pending, processing, or processed.
  * @property Carbon|null $processed_at Processing completion time.
  * @property int $order_column Ordering within the collection.
  * @property string|null $uploaded_by_type The uploader model class.
  * @property string|null $uploaded_by_id The uploader model key.
  */
-#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'sha256', 'manipulations', 'custom_properties', 'generated_conversions', 'responsive_images', 'meta', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
+#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'sha256', 'manipulations', 'custom_properties', 'generated_conversions', 'responsive_images', 'metadata', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
 #[UseEloquentBuilder(MediaBuilder::class)]
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
@@ -261,29 +261,29 @@ class Media extends Model
     }
 
     /**
-     * Oriented pixel width recorded in meta at upload, if known.
+     * Oriented pixel width recorded in metadata at upload, if known.
      */
     public function width(): ?int
     {
-        $meta = is_array($this->meta) ? $this->meta : [];
-        $width = $meta['width'] ?? null;
+        $metadata = is_array($this->metadata) ? $this->metadata : [];
+        $width = $metadata['width'] ?? null;
 
         return is_numeric($width) ? (int) $width : null;
     }
 
     /**
-     * Oriented pixel height recorded in meta at upload, if known.
+     * Oriented pixel height recorded in metadata at upload, if known.
      */
     public function height(): ?int
     {
-        $meta = is_array($this->meta) ? $this->meta : [];
-        $height = $meta['height'] ?? null;
+        $metadata = is_array($this->metadata) ? $this->metadata : [];
+        $height = $metadata['height'] ?? null;
 
         return is_numeric($height) ? (int) $height : null;
     }
 
     /**
-     * Oriented dimensions recorded in meta at upload, if both are known.
+     * Oriented dimensions recorded in metadata at upload, if both are known.
      *
      * @return array{width: int, height: int}|null
      */
@@ -694,7 +694,7 @@ class Media extends Model
         return [
             'size' => 'integer',
             'visibility' => MediaVisibilityEnum::class,
-            'meta' => 'array',
+            'metadata' => 'array',
             'manipulations' => 'array',
             'custom_properties' => 'array',
             'generated_conversions' => 'array',

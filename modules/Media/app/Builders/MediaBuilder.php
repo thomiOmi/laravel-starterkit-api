@@ -25,7 +25,7 @@ class MediaBuilder extends BaseQueryBuilder
         'visibility', 'disk', 'conversions_disk', 'original_name',
         'sha256', 'custom_properties', 'generated_conversions', 'processing_status',
         'processed_at', 'order_column', 'uploaded_by_type',
-        'uploaded_by_id', 'model_type', 'model_id', 'responsive_images', 'meta',
+        'uploaded_by_id', 'model_type', 'model_id', 'responsive_images', 'metadata',
         'created_at', 'updated_at',
     ];
 

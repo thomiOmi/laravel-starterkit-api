@@ -39,7 +39,7 @@ describe('POST /api/v1/media', function (): void {
             ->and($response->json('data.url'))->toEndWith('.png');
 
         $media = Media::query()->sole();
-        $meta = is_array($media->meta) ? $media->meta : [];
+        $meta = is_array($media->metadata) ? $media->metadata : [];
         expect($media->isOwnedBy($user->id))->toBeTrue()
             ->and($media->mime_type)->toBe('image/png')
             ->and($media->original_name)->toBe('photo.png')
@@ -119,7 +119,7 @@ describe('POST /api/v1/media', function (): void {
         expect($media->mime_type)->toBe('application/pdf')
             ->and($media->getPath() ?? '')->toEndWith('.pdf')
             ->and($media->original_name)->toBe('doc.pdf')
-            ->and($media->meta)->not->toHaveKey('original_name');
+            ->and($media->metadata)->not->toHaveKey('original_name');
         Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
     });
 
