@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Modules\Media\Conversions;
 
 use InvalidArgumentException;
+use Modules\Media\Enums\Fit;
+use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 
 /**
@@ -14,21 +16,15 @@ use Modules\Media\Models\Media;
  */
 final class Conversion
 {
-    /** @var array<int, string> */
-    public const array ALLOWED_FITS = ['contain', 'cover', 'fill'];
-
-    /** @var array<int, string> */
-    public const array ALLOWED_FORMATS = ['webp', 'jpg', 'jpeg', 'png', 'avif', 'gif'];
-
     public ?int $width = null;
 
     public ?int $height = null;
 
-    public string $fit = 'contain';
+    public Fit $fit = Fit::Contain;
 
     public bool $fitExplicit = false;
 
-    public string $format = 'webp';
+    public ImageFormat $format = ImageFormat::Webp;
 
     public int $quality = 80;
 
@@ -77,11 +73,7 @@ final class Conversion
 
     public function fit(string $fit): self
     {
-        if (! in_array($fit, self::ALLOWED_FITS, true)) {
-            throw new InvalidArgumentException('Fit must be one of: '.implode(', ', self::ALLOWED_FITS).'.');
-        }
-
-        $this->fit = $fit;
+        $this->fit = Fit::fromName($fit);
         $this->fitExplicit = true;
 
         return $this;
@@ -89,13 +81,7 @@ final class Conversion
 
     public function format(string $format): self
     {
-        $format = strtolower($format);
-
-        if (! in_array($format, self::ALLOWED_FORMATS, true)) {
-            throw new InvalidArgumentException('Format must be one of: '.implode(', ', self::ALLOWED_FORMATS).'.');
-        }
-
-        $this->format = $format;
+        $this->format = ImageFormat::fromName($format);
 
         return $this;
     }
@@ -737,14 +723,14 @@ final class Conversion
 
         throw_if(isset($result['h']) && ($result['h'] < 1 || $result['h'] > 2000), InvalidArgumentException::class, 'Height must be between 1 and 2000.');
 
-        if (isset($result['f']) && ! in_array($result['f'], self::ALLOWED_FORMATS, true)) {
-            throw new InvalidArgumentException('Format must be one of: '.implode(', ', self::ALLOWED_FORMATS).'.');
+        if (isset($result['f'])) {
+            ImageFormat::fromName($result['f']);
         }
 
         throw_if(isset($result['q']) && ($result['q'] < 1 || $result['q'] > 100), InvalidArgumentException::class, 'Quality must be between 1 and 100.');
 
-        if (isset($result['fit']) && ! in_array($result['fit'], self::ALLOWED_FITS, true)) {
-            throw new InvalidArgumentException('Fit must be one of: '.implode(', ', self::ALLOWED_FITS).'.');
+        if (isset($result['fit'])) {
+            Fit::fromName($result['fit']);
         }
 
         throw_if($result === [], InvalidArgumentException::class, 'At least one modifier must be provided.');

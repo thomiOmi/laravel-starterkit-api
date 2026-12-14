@@ -2,31 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Support;
+namespace Modules\Media\Support\Guards;
+
+use Modules\Media\Support\Detection\FileTypeRegistry;
 
 /**
  * Guards file names against executable or scriptable extensions and ASCII
  * control characters.
  *
- * Every dot-separated segment is inspected, so shell.php.jpg is
- * rejected even though its final extension looks harmless.
- *
- * The default list lives here so the shipped config and the in-code
- * fallback cannot drift; config/media.php references this static.
+ * Every dot-separated segment is inspected, so shell.php.jpg is rejected
+ * even though its final extension looks harmless. The default list lives in
+ * FileTypeRegistry so config and the in-code fallback cannot drift.
  */
 final class DisallowedExtensions
 {
-    /** @var array<int, string> */
-    public static array $defaultDisallowedExtensions = [
-        'php', 'php3', 'php4', 'php5', 'php6', 'php7', 'php8',
-        'phtml', 'phtm', 'pht', 'phps', 'phar',
-        'shtml', 'shtm', 'stm',
-        'htaccess', 'htpasswd',
-        'cgi', 'pl', 'asp', 'aspx', 'jsp', 'jspx',
-        'exe', 'msi', 'com', 'bat', 'cmd', 'sh', 'dll',
-        'js', 'html', 'htm', 'xhtml', 'svg',
-    ];
-
     public static function contains(string $filename): bool
     {
         if (preg_match('/[\x00-\x1F\x7F]/', $filename) === 1) {
@@ -58,7 +47,7 @@ final class DisallowedExtensions
     {
         $configured = config('media.disallowed_extensions');
 
-        $extensions = is_array($configured) ? $configured : self::$defaultDisallowedExtensions;
+        $extensions = is_array($configured) ? $configured : FileTypeRegistry::DEFAULT_DISALLOWED_EXTENSIONS;
 
         $denied = [];
 

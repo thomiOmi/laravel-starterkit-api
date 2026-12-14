@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Conversions\WidthCalculator\WidthCalculator;
+use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
@@ -134,7 +135,7 @@ final readonly class GenerateResponsiveImagesAction
     {
         $width = max(1, $width);
         $format = $conversion instanceof Conversion
-            ? $this->formatFromExtension(pathinfo($path, PATHINFO_EXTENSION))
+            ? (ImageFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? ImageFormat::Webp)->encoderName()
             : $this->responsiveFormat($media);
 
         $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality(80);
@@ -157,18 +158,6 @@ final readonly class GenerateResponsiveImagesAction
         return ['path' => $responsivePath, 'size' => $size];
     }
 
-    private function formatFromExtension(string $extension): string
-    {
-        return match (strtolower($extension)) {
-            'jpg', 'jpeg' => 'jpg',
-            'png' => 'png',
-            'webp' => 'webp',
-            'gif' => 'gif',
-            'avif' => 'avif',
-            default => 'webp',
-        };
-    }
-
     /**
      * Keep a failed sibling visible without failing the whole conversion job.
      *
@@ -187,16 +176,13 @@ final readonly class GenerateResponsiveImagesAction
 
     private function responsiveFormat(Media $media): string
     {
-        $extension = strtolower(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION));
+        $format = ImageFormat::fromExtension(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION));
 
-        if ($extension === 'jpeg') {
-            return 'jpg';
+        // Responsive siblings stay on jpg/png/webp; other sources use webp.
+        if ($format instanceof ImageFormat && in_array($format, [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::Webp], true)) {
+            return $format->encoderName();
         }
 
-        if (in_array($extension, ['jpg', 'png', 'webp'], true)) {
-            return $extension;
-        }
-
-        return 'webp';
+        return ImageFormat::Webp->encoderName();
     }
 }

@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Modules\Media\Conversions\Conversion;
+use Modules\Media\Enums\Fit;
+use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 
 covers(Conversion::class);
@@ -18,8 +20,8 @@ describe('Conversion builder', function (): void {
 
         expect($conversion->width)->toBe(320)
             ->and($conversion->height)->toBe(200)
-            ->and($conversion->fit)->toBe('cover')
-            ->and($conversion->format)->toBe('jpg')
+            ->and($conversion->fit)->toBe(Fit::Cover)
+            ->and($conversion->format)->toBe(ImageFormat::Jpeg)
             ->and($conversion->quality)->toBe(85);
     });
 
@@ -49,7 +51,7 @@ describe('Conversion builder', function (): void {
     it('normalizes format to lowercase', function (): void {
         $conversion = new Conversion('thumb')->format('JPG');
 
-        expect($conversion->format)->toBe('jpg');
+        expect($conversion->format)->toBe(ImageFormat::Jpeg);
     });
 
     it('rejects out of bounds quality', function (): void {
@@ -120,9 +122,9 @@ describe('Conversion modifiers', function (): void {
         $conversion = Conversion::fromModifiers('w_320,f_webp,q_70,fit_cover');
 
         expect($conversion->width)->toBe(320)
-            ->and($conversion->format)->toBe('webp')
+            ->and($conversion->format)->toBe(ImageFormat::Webp)
             ->and($conversion->quality)->toBe(70)
-            ->and($conversion->fit)->toBe('cover');
+            ->and($conversion->fit)->toBe(Fit::Cover);
     });
 
     it('changes derived path when fit differs', function (): void {

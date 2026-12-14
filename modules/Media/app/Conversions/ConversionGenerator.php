@@ -13,14 +13,14 @@ use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Config;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
-use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
-use InvalidArgumentException;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ImageGenerators\ImageGenerator;
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
+use Modules\Media\Enums\Fit;
+use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\ConversionWillStart;
@@ -188,8 +188,7 @@ final readonly class ConversionGenerator
 
             $image = $this->applySizing($image, $conversion);
 
-            $format = $this->outputFormat($media, $conversion);
-            $encoded = $image->encodeUsingFormat($format, quality: $conversion->quality);
+            $encoded = $image->encodeUsingFormat($this->outputImageFormat($media, $conversion)->interventionFormat(), quality: $conversion->quality);
 
             Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
 
@@ -608,58 +607,29 @@ final readonly class ConversionGenerator
             return $image->scaleDown($width, $height);
         }
 
-        if ($conversion->fit === 'cover' && $width !== null && $height !== null) {
-            return $image->coverDown($width, $height, $conversion->position);
+        if ($width === null || $height === null) {
+            return $image->scaleDown($width, $height);
         }
 
-        if ($conversion->fit === 'contain' && $width !== null && $height !== null) {
-            return $image->containDown($width, $height, $conversion->background, $conversion->position);
-        }
-
-        if ($conversion->fit === 'fill' && $width !== null && $height !== null) {
-            return $image->resize($width, $height);
-        }
-
-        return $image->scaleDown($width, $height);
+        return match ($conversion->fit) {
+            Fit::Cover => $image->coverDown($width, $height, $conversion->position),
+            Fit::Contain => $image->containDown($width, $height, $conversion->background, $conversion->position),
+            Fit::Fill => $image->resize($width, $height),
+        };
     }
 
     private function outputExtension(Media $media, Conversion $conversion): string
     {
-        return match ($this->outputFormat($media, $conversion)) {
-            Format::JPEG => 'jpg',
-            Format::PNG => 'png',
-            Format::GIF => 'gif',
-            Format::WEBP => 'webp',
-            Format::AVIF => 'avif',
-            Format::BMP => 'bmp',
-            default => strtolower($this->outputFormat($media, $conversion)->name),
-        };
+        return $this->outputImageFormat($media, $conversion)->extension();
     }
 
-    private function outputFormat(Media $media, Conversion $conversion): Format
+    private function outputImageFormat(Media $media, Conversion $conversion): ImageFormat
     {
         if ($conversion->keepOriginalImageFormat) {
-            return match ($media->mime_type) {
-                'image/png' => Format::PNG,
-                'image/gif' => Format::GIF,
-                'image/webp' => Format::WEBP,
-                'image/avif' => Format::AVIF,
-                'image/bmp' => Format::BMP,
-                default => Format::JPEG,
-            };
+            return ImageFormat::fromMime($media->mime_type) ?? ImageFormat::Jpeg;
         }
 
-        $normalized = strtolower($conversion->format);
-
-        return match ($normalized) {
-            'jpg', 'jpeg' => Format::JPEG,
-            'png' => Format::PNG,
-            'webp' => Format::WEBP,
-            'avif' => Format::AVIF,
-            'gif' => Format::GIF,
-            'bmp' => Format::BMP,
-            default => throw new InvalidArgumentException('Format must be one of: '.implode(', ', Conversion::ALLOWED_FORMATS).'.'),
-        };
+        return $conversion->format;
     }
 
     private function copySourceToTemp(Media $media): string

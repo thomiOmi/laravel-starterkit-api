@@ -7,7 +7,7 @@ namespace Modules\Media\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Support\DisallowedExtensions;
+use Modules\Media\Support\Guards\DisallowedExtensions;
 
 final class AllowedFileName implements ValidationRule
 {

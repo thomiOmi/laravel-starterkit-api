@@ -17,45 +17,6 @@ use Throwable;
  */
 final class MediaMimeType
 {
-    /**
-     * Extension to detected-MIME pairs accepted on top of Symfony's map.
-     * Mimes here are still subject to BLOCKED_MIMES before this check runs.
-     *
-     * @var array<string, list<string>>
-     */
-    private const array EXTENSION_MIME_ALIASES = [
-        'md' => ['text/plain'],
-        'wmv' => ['video/x-ms-asf'],
-    ];
-
-    /**
-     * Content mimes that are never accepted regardless of extension.
-     *
-     * SVG is blocked because it can embed scripts; executable and markup
-     * types are blocked even when the file extension looks innocent.
-     *
-     * @var array<int, string>
-     */
-    private const array BLOCKED_MIMES = [
-        'application/x-php',
-        'application/php',
-        'text/x-php',
-        'text/php',
-        'application/x-sh',
-        'application/x-bash',
-        'text/x-shellscript',
-        'application/x-msdownload',
-        'application/x-ms-dos-executable',
-        'application/vnd.microsoft.portable-executable',
-        'application/x-phar',
-        'text/html',
-        'application/xhtml+xml',
-        'application/javascript',
-        'text/javascript',
-        'application/x-javascript',
-        'image/svg+xml',
-    ];
-
     public static function detect(string $realPath): ?string
     {
         try {
@@ -100,7 +61,7 @@ final class MediaMimeType
 
     public static function isBlocked(string $mime): bool
     {
-        return in_array(strtolower($mime), self::BLOCKED_MIMES, true);
+        return in_array(strtolower($mime), FileTypeRegistry::BLOCKED_MIMES, true);
     }
 
     public static function isImage(string $mime): bool
@@ -123,7 +84,7 @@ final class MediaMimeType
             return false;
         }
 
-        if (in_array($mime, self::EXTENSION_MIME_ALIASES[$extension] ?? [], true)) {
+        if (in_array($mime, FileTypeRegistry::EXTENSION_MIME_ALIASES[$extension] ?? [], true)) {
             return true;
         }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
-use Modules\Media\Support\DisallowedExtensions;
+use Modules\Media\Support\Detection\FileTypeRegistry;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
@@ -73,7 +73,7 @@ return [
     | default so config and code cannot drift.
     |
     */
-    'disallowed_extensions' => DisallowedExtensions::$defaultDisallowedExtensions,
+    'disallowed_extensions' => FileTypeRegistry::DEFAULT_DISALLOWED_EXTENSIONS,
 
     /*
     |--------------------------------------------------------------------------

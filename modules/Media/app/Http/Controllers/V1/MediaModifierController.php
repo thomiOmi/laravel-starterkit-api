@@ -16,6 +16,7 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Media\Actions\GenerateModifierConversionAction;
 use Modules\Media\Conversions\Conversion;
+use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -43,11 +44,7 @@ final readonly class MediaModifierController extends Controller
             throw ValidationException::withMessages(['modifiers' => $invalidArgumentException->getMessage()]);
         }
 
-        $format = isset($parsed['f']) && is_string($parsed['f']) ? $parsed['f'] : 'webp';
-
-        if ($format === 'jpeg') {
-            $format = 'jpg';
-        }
+        $format = ImageFormat::fromName(isset($parsed['f']) && is_string($parsed['f']) ? $parsed['f'] : 'webp')->extension();
 
         $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
         $cacheKey = Conversion::toCacheKey($parsed, $version);
