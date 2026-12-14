@@ -33,8 +33,8 @@ final readonly class MediaUploadController extends Controller
 
         try {
             $result = $this->uploadMedia->handle($request->payload(), $currentUser, $currentUser);
-        } catch (MediaCollectionRejectsFile $exception) {
-            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
+        } catch (MediaCollectionRejectsFile $mediaCollectionRejectsFile) {
+            throw ValidationException::withMessages(['file' => $mediaCollectionRejectsFile->getMessage()]);
         }
 
         $result['media']->loadMissing('model');
