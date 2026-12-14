@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 
 describe('formats with no decodable still image', function (): void {
     beforeEach(function (): void {
@@ -88,7 +88,7 @@ describe('formats with no decodable still image', function (): void {
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', fixtureBytes($kind));
 
-        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionGenerator::class));
+        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionService::class));
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -114,7 +114,7 @@ describe('formats with no decodable still image', function (): void {
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', 'heic fixture');
 
-        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionGenerator::class));
+        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionService::class));
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');

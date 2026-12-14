@@ -5,11 +5,11 @@ declare(strict_types=1);
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Http\Controllers\V1\MediaFileController;
 use Modules\Media\Http\Controllers\V1\MediaUpdateController;
+use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 covers(MediaUpdateController::class);

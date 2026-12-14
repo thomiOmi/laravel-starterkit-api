@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Conversions\WidthCalculator;
+namespace Modules\Media\Support\Conversions\WidthCalculator;
 
 /**
  * Calculates responsive target widths for a source image.

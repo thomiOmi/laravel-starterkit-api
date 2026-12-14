@@ -2,12 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Conversions;
+namespace Modules\Media\Support\Conversions;
 
 use InvalidArgumentException;
 use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
-use Modules\Media\Models\Media;
 
 /**
  * Definition of one media conversion, named or anonymous.
@@ -15,7 +14,7 @@ use Modules\Media\Models\Media;
  * Collects sizing (width/height/fit), output (format/quality), scope
  * (performOnCollections), execution mode (queued/nonQueued/deferred),
  * responsive opt-in, animation policy, and a recorded manipulation pipeline
- * that ConversionGenerator applies. The same class parses on-the-fly
+ * that ConversionService applies. The same class parses on-the-fly
  * modifier strings through fromModifiers().
  */
 final class Conversion
@@ -455,11 +454,14 @@ final class Conversion
     }
 
     /**
-     * Build the storage path for a derived on-demand conversion.
+     * Build the file name for a derived on-demand conversion.
+     *
+     * The storage directory is owned by the Media model, so callers compose
+     * the final path with getDerivedConversionsDirectory().
      *
      * @param  array<string, mixed>  $modifiers
      */
-    public static function derivedPath(Media $media, array $modifiers, string $cacheKey, string $format): string
+    public static function derivedFileName(array $modifiers, string $cacheKey, string $format): string
     {
         /** @var int<1, 2000>|null $width */
         $width = isset($modifiers['w']) && is_int($modifiers['w']) ? $modifiers['w'] : null;
@@ -511,7 +513,7 @@ final class Conversion
 
         $extension = $format;
 
-        return $media->getDerivedConversionsDirectory().'/'.$readable.'-'.substr($cacheKey, 0, 8).'.'.$extension;
+        return $readable.'-'.substr($cacheKey, 0, 8).'.'.$extension;
     }
 
     /**

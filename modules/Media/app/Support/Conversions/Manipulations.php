@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Conversions;
+namespace Modules\Media\Support\Conversions;
 
 use Illuminate\Image\Image;
 use Intervention\Image\Direction;

@@ -13,11 +13,11 @@ use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 
 covers(GenerateResponsiveImagesAction::class);
 
@@ -150,7 +150,7 @@ describe('Media responsive images', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne(['mime_type' => 'image/jpeg']);
         Storage::disk('public')->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.jpg', 100, 80)->getContent());
 
-        new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionGenerator::class));
+        new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionService::class));
 
         $processedMedia = $media->fresh();
         throw_unless($processedMedia instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -165,7 +165,7 @@ describe('Media responsive images', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne(['mime_type' => 'image/jpeg']);
 
         expect(function () use ($media): void {
-            new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionGenerator::class));
+            new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionService::class));
         })
             ->toThrow(RuntimeException::class);
 

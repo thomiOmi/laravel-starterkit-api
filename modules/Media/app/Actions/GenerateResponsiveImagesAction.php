@@ -7,12 +7,12 @@ namespace Modules\Media\Actions;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Conversions\Conversion;
-use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
-use Modules\Media\Conversions\WidthCalculator\WidthCalculator;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\Conversions\WidthCalculator\FixedWidthCalculator;
+use Modules\Media\Support\Conversions\WidthCalculator\WidthCalculator;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\Placeholders\BlurredPlaceholder;
 use Modules\Media\Support\Placeholders\TinyPlaceholderGenerator;
@@ -172,7 +172,7 @@ final readonly class GenerateResponsiveImagesAction
     /**
      * Keep a failed sibling visible without failing the whole conversion job.
      *
-     * Responsive siblings are optional, and ConversionGenerator already
+     * Responsive siblings are optional, and ConversionService already
      * logs and skips failed named conversions, so matching that behavior
      * avoids turning a partial image failure into a failed media record.
      */

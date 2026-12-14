@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Conversions\WidthCalculator;
+namespace Modules\Media\Support\Conversions\WidthCalculator;
 
 use Override;
 

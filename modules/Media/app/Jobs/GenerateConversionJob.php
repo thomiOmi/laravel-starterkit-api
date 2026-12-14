@@ -11,9 +11,9 @@ use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
 use Modules\Media\Contracts\GeneratesConversion;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 use Throwable;
 
 /**
@@ -36,7 +36,7 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
     ) {}
 
     /** Generate the configured conversion and refresh the aggregate media status. */
-    public function handle(ConversionGenerator $generator): void
+    public function handle(ConversionService $generator): void
     {
         $media = Media::query()->find($this->mediaId);
 

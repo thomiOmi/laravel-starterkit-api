@@ -8,10 +8,10 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\MediaCollections\FileAdder;
-use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\MediaCollections\MediaCollection;
 
 /**
  * Contract for models that own media.

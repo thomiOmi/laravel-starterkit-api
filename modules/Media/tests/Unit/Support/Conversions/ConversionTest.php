@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
 
 covers(Conversion::class);
 
@@ -127,15 +127,12 @@ describe('Conversion modifiers', function (): void {
             ->and($conversion->fit)->toBe(Fit::Cover);
     });
 
-    it('changes derived path when fit differs', function (): void {
-        $media = new Media;
-        $media->forceFill(['id' => 'm1']);
-
+    it('changes derived file name when fit differs', function (): void {
         $modifiers = ['w' => 320, 'fit' => 'cover'];
-        $withCover = Conversion::derivedPath($media, $modifiers, 'abc123456789', 'webp');
+        $withCover = Conversion::derivedFileName($modifiers, 'abc123456789', 'webp');
 
         $modifiers['fit'] = 'contain';
-        $withContain = Conversion::derivedPath($media, $modifiers, 'abc123456789', 'webp');
+        $withContain = Conversion::derivedFileName($modifiers, 'abc123456789', 'webp');
 
         expect($withCover)->toContain('fit_cover')
             ->and($withContain)->toContain('fit_contain')
@@ -146,7 +143,7 @@ describe('Conversion modifiers', function (): void {
         $media = new Media;
         $media->forceFill(['id' => 'm1']);
 
-        $path = Conversion::derivedPath($media, ['w' => 320], 'abc123456789', 'webp');
+        $path = $media->getDerivedConversionsDirectory().'/'.Conversion::derivedFileName(['w' => 320], 'abc123456789', 'webp');
 
         expect($path)->toStartWith('conversions/derived/m1/');
     });

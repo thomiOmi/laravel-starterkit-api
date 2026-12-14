@@ -5,8 +5,8 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Tests\Feature\Support\CustomPrefixFileNamer;
 

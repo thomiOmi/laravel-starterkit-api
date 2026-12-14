@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Modules\Media\Actions;
 
 use InvalidArgumentException;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 use RuntimeException;
 use Throwable;
 
@@ -16,7 +16,7 @@ use Throwable;
 final readonly class ReprocessMediaAction
 {
     public function __construct(
-        private ConversionGenerator $conversionService,
+        private ConversionService $conversionService,
     ) {}
 
     public function handle(Media $media, bool $queued = false, ?string $conversion = null): void

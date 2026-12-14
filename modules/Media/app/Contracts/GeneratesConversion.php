@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Contracts;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
-use Modules\Media\Conversions\ConversionGenerator;
+use Modules\Media\Services\ConversionService;
 
 /**
  * Contract for queued jobs that generate one named media conversion.
@@ -17,5 +17,5 @@ use Modules\Media\Conversions\ConversionGenerator;
  */
 interface GeneratesConversion extends ShouldQueue
 {
-    public function handle(ConversionGenerator $generator): void;
+    public function handle(ConversionService $generator): void;
 }

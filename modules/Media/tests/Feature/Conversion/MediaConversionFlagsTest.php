@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
+use Modules\Media\Services\ConversionService;
 
 describe('Media conversion flag persistence', function (): void {
     beforeEach(function (): void {
@@ -60,7 +60,7 @@ describe('Media conversion flag persistence', function (): void {
         DB::table('media')->where('id', $media->id)->update(['generated_conversions' => '[]']);
         $media->refresh();
 
-        resolve(ConversionGenerator::class)->initializeFlags($media);
+        resolve(ConversionService::class)->initializeFlags($media);
 
         expect(rawGeneratedFlags($media->id))->toStartWith('{');
     });

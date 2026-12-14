@@ -17,13 +17,13 @@ use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 
 covers(GenerateConversionJob::class);
 covers(GenerateResponsiveImagesJob::class);
@@ -93,7 +93,7 @@ describe('generation jobs', function (): void {
     });
 
     it('logs and returns when the media row no longer exists', function (): void {
-        new GenerateConversionJob('01MISSING', 'thumb')->handle(resolve(ConversionGenerator::class));
+        new GenerateConversionJob('01MISSING', 'thumb')->handle(resolve(ConversionService::class));
 
         Event::assertDispatched(fn (MessageLogged $event): bool => $event->level === 'info'
             && str_contains((string) $event->message, 'Media conversion skipped: media not found.')
@@ -104,7 +104,7 @@ describe('generation jobs', function (): void {
         $owner = generationJobOwner();
         $media = seededGalleryMedia($owner);
 
-        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionGenerator::class));
+        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionService::class));
 
         expect($media->fresh()?->hasGeneratedConversion('thumb'))->toBeTrue();
         Event::assertDispatched(fn (ConversionHasBeenCompleted $event): bool => $event->conversion->name === 'thumb'
@@ -118,7 +118,7 @@ describe('generation jobs', function (): void {
         Storage::disk($seeded->disk)->delete($seeded->getPath() ?? '');
 
         expect(function () use ($seeded): void {
-            new GenerateConversionJob((string) $seeded->id, 'thumb')->handle(resolve(ConversionGenerator::class));
+            new GenerateConversionJob((string) $seeded->id, 'thumb')->handle(resolve(ConversionService::class));
         })->toThrow(RuntimeException::class);
 
         $failed = $seeded->fresh();
@@ -134,9 +134,9 @@ describe('generation jobs', function (): void {
         $media = seededGalleryMedia($owner);
 
         new GenerateConversionJob((string) $media->id, 'thumb')
-            ->handle(resolve(ConversionGenerator::class));
+            ->handle(resolve(ConversionService::class));
         new GenerateResponsiveImagesJob((string) $media->id)
-            ->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionGenerator::class));
+            ->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionService::class));
 
         $first = $media->fresh();
         throw_unless($first instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -144,9 +144,9 @@ describe('generation jobs', function (): void {
         $afterFirstRun = array_keys($first->responsive_images);
 
         new GenerateConversionJob((string) $media->id, 'thumb')
-            ->handle(resolve(ConversionGenerator::class));
+            ->handle(resolve(ConversionService::class));
         new GenerateResponsiveImagesJob((string) $media->id)
-            ->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionGenerator::class));
+            ->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionService::class));
 
         $second = $media->fresh();
         throw_unless($second instanceof Media, RuntimeException::class, 'Reprocessed media was not found.');

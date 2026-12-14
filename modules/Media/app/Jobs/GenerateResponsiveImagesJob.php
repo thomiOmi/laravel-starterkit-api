@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\GeneratesResponsiveImages;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 use RuntimeException;
 use Throwable;
 
@@ -38,7 +38,7 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
     ) {}
 
     /** Generate responsive siblings for the target and refresh the aggregate media status. */
-    public function handle(GenerateResponsiveImagesAction $responsive, ConversionGenerator $generator): void
+    public function handle(GenerateResponsiveImagesAction $responsive, ConversionService $generator): void
     {
         $media = Media::query()->find($this->mediaId);
 

@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Media\Actions\GenerateModifierConversionAction;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -56,7 +56,7 @@ final readonly class MediaModifierController extends Controller
             return $notModified;
         }
 
-        $conversionPath = Conversion::derivedPath($media, $parsed, $cacheKey, $format);
+        $conversionPath = $media->getDerivedConversionsDirectory().'/'.Conversion::derivedFileName($parsed, $cacheKey, $format);
         $disk = Storage::disk($media->conversions_disk ?? $media->disk);
         $isPublic = $media->isPublic();
 

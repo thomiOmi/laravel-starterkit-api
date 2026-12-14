@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Media\Actions;
 
-use Modules\Media\Conversions\Conversion;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Conversions\Conversion;
 
 /**
  * Generate a single named conversion for a media item.
@@ -14,7 +14,7 @@ use Modules\Media\Models\Media;
 final readonly class GenerateConversionAction
 {
     public function __construct(
-        private ConversionGenerator $generator,
+        private ConversionService $generator,
     ) {}
 
     public function handle(Media $media, Conversion $conversion): bool

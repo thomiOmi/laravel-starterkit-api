@@ -12,21 +12,21 @@ use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
-use Modules\Media\Conversions\Manipulations;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Events\MediaHasBeenAdded;
-use Modules\Media\MediaCollections\File;
-use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\MediaCollections\MediaCollectionRejectsFile;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
+use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Conversions\Manipulations;
 use Modules\Media\Support\Detection\FileHash;
 use Modules\Media\Support\Detection\ImageDimensions;
 use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\Guards\DisallowedExtensions;
 use Modules\Media\Support\Limits\FileSizeLimit;
+use Modules\Media\Support\MediaCollections\File;
+use Modules\Media\Support\MediaCollections\MediaCollection;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\StorageOptions;
 use RuntimeException;
@@ -92,7 +92,7 @@ final readonly class UploadMediaAction
 
     private function dispatchConversions(Media $media, ?string $queue = null): void
     {
-        resolve(ConversionGenerator::class)->dispatch($media, $queue);
+        resolve(ConversionService::class)->dispatch($media, $queue);
     }
 
     /**

@@ -12,7 +12,7 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | info | `Responsive image generation skipped: media not found.` | `media_id` | `GenerateResponsiveImagesJob` |
 | error | `Media conversion job failed.` | `media_id`, `conversion`, `error` | `GenerateConversionJob` (unexpected exception; the job is re-thrown for retry) |
 | error | `Responsive image generation job failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesJob` (unexpected exception; the job is re-thrown for retry) |
-| warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `ConversionGenerator` (deterministic per-conversion failure; flag recorded, no retry) |
+| warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `ConversionService` (deterministic per-conversion failure; flag recorded, no retry) |
 | warning | `Media responsive image generation failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesAction` (per-width failure; siblings are optional) |
 | warning | `Media orphan files detected.` | `count`, `destructive`, `files` | `media:cleanup` |
 | warning | `Media records with missing files.` | `count`, `media_ids` | `media:cleanup` |

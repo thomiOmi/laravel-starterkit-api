@@ -15,12 +15,12 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
 
-covers(ConversionGenerator::class);
+covers(ConversionService::class);
 
 describe('media phase 4 conversion engine', function (): void {
     beforeEach(function (): void {

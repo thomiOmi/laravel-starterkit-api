@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Support\FileNamer;
 
-use Modules\Media\Conversions\Conversion;
+use Modules\Media\Support\Conversions\Conversion;
 
 final readonly class DefaultFileNamer implements MediaFileNamer
 {

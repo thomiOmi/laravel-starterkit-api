@@ -6,8 +6,8 @@ namespace Modules\Media\Events;
 
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
 
 final readonly class ConversionHasBeenCompleted
 {

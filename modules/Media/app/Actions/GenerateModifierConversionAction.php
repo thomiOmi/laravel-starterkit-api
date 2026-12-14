@@ -6,9 +6,9 @@ namespace Modules\Media\Actions;
 
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Conversions\Conversion;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Conversions\Conversion;
 
 /**
  * Generate an on-demand conversion for the given media.
@@ -20,7 +20,7 @@ use Modules\Media\Models\Media;
 final readonly class GenerateModifierConversionAction
 {
     public function __construct(
-        private ConversionGenerator $generator,
+        private ConversionService $generator,
     ) {}
 
     public function handle(Media $media, Conversion $conversion, string $conversionPath): bool

@@ -6,8 +6,8 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
+use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator;
 

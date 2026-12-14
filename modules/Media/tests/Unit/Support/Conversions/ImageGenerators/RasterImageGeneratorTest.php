@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
+use Modules\Media\Support\Conversions\ImageGenerators\RasterImageGenerator;
 
 covers(RasterImageGenerator::class);
 

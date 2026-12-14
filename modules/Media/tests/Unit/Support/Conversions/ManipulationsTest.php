@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\UploadedFile;
 use Illuminate\Image\Image;
 use Illuminate\Support\Facades\Image as ImageFacade;
-use Modules\Media\Conversions\Manipulations;
+use Modules\Media\Support\Conversions\Manipulations;
 
 covers(Manipulations::class);
 

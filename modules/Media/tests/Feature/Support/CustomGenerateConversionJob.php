@@ -7,7 +7,7 @@ namespace Modules\Media\Tests\Feature\Support;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Modules\Media\Contracts\GeneratesConversion;
-use Modules\Media\Conversions\ConversionGenerator;
+use Modules\Media\Services\ConversionService;
 
 final class CustomGenerateConversionJob implements GeneratesConversion, ShouldQueue
 {
@@ -18,7 +18,7 @@ final class CustomGenerateConversionJob implements GeneratesConversion, ShouldQu
         public readonly string $conversionName,
     ) {}
 
-    public function handle(ConversionGenerator $generator): void
+    public function handle(ConversionService $generator): void
     {
         // Marker job: the test only asserts that config-selected jobs dispatch.
     }

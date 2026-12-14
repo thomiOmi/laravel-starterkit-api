@@ -7,10 +7,10 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 
 describe('processing status when conversions fail', function (): void {
     beforeEach(function (): void {
@@ -46,7 +46,7 @@ describe('processing status when conversions fail', function (): void {
         $user = loginAsUser();
         $media = $user->addMedia(UploadedFile::fake()->image('seed.png', 40, 40))->toMediaCollection('avatars');
 
-        resolve(ConversionGenerator::class)->dispatch($media, forceQueued: false);
+        resolve(ConversionService::class)->dispatch($media, forceQueued: false);
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
@@ -58,7 +58,7 @@ describe('processing status when conversions fail', function (): void {
         $media = MediaFactory::new()->createOne(['mime_type' => 'image/png']);
         Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('seed.png', 40, 40)->getContent());
 
-        resolve(ConversionGenerator::class)->dispatch($media, forceQueued: false);
+        resolve(ConversionService::class)->dispatch($media, forceQueued: false);
 
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-use Modules\Media\Conversions\Conversion;
+use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 final class ConstantFileNamer implements MediaFileNamer

@@ -6,7 +6,7 @@ namespace Modules\Media\Contracts;
 
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
-use Modules\Media\Conversions\ConversionGenerator;
+use Modules\Media\Services\ConversionService;
 
 /**
  * Contract for queued jobs that generate responsive image siblings.
@@ -18,5 +18,5 @@ use Modules\Media\Conversions\ConversionGenerator;
  */
 interface GeneratesResponsiveImages extends ShouldQueue
 {
-    public function handle(GenerateResponsiveImagesAction $responsive, ConversionGenerator $generator): void;
+    public function handle(GenerateResponsiveImagesAction $responsive, ConversionService $generator): void;
 }

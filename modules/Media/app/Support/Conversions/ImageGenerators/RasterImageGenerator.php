@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Conversions\ImageGenerators;
+namespace Modules\Media\Support\Conversions\ImageGenerators;
 
-use Modules\Media\Conversions\Conversion;
+use Modules\Media\Support\Conversions\Conversion;
 use Override;
 
 final readonly class RasterImageGenerator implements ImageGenerator

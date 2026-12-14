@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
 
 /**
  * AVIF bytes are produced by GD when the driver supports the format. HEIC has
@@ -91,7 +91,7 @@ describe('AVIF and HEIC conversion pipeline (observed behavior)', function (): v
         $media = $owner->addMedia(UploadedFile::fake()->createWithContent('still.avif', mediaFormatBytes('avif')))
             ->toMediaCollection('gallery');
 
-        $conversions = resolve(ConversionGenerator::class)->generate($media);
+        $conversions = resolve(ConversionService::class)->generate($media);
         $responsive = resolve(GenerateResponsiveImagesAction::class)->handle($media);
         $stored = Media::query()->findOrFail($media->id);
 
@@ -114,7 +114,7 @@ describe('AVIF and HEIC conversion pipeline (observed behavior)', function (): v
         $media = $owner->addMedia(UploadedFile::fake()->createWithContent('still.heic', mediaFormatBytes('heic')))
             ->toMediaCollection('gallery');
 
-        $conversions = resolve(ConversionGenerator::class)->generate($media);
+        $conversions = resolve(ConversionService::class)->generate($media);
         $responsive = resolve(GenerateResponsiveImagesAction::class)->handle($media);
         $stored = Media::query()->findOrFail($media->id);
 

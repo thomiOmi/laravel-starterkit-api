@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Conversions;
+namespace Modules\Media\Services;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -19,8 +19,6 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\GeneratesConversion;
 use Modules\Media\Contracts\GeneratesResponsiveImages;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\ImageGenerators\ImageGenerator;
-use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Enums\MediaProcessingStatus;
@@ -30,6 +28,10 @@ use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
+use Modules\Media\Support\Conversions\ImageGenerators\RasterImageGenerator;
+use Modules\Media\Support\Conversions\Manipulations;
 use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\StorageOptions;
@@ -46,7 +48,7 @@ use function Illuminate\Support\defer;
  * on-demand modifiers: callers differ only in where the definition comes
  * from and where the generated file is written.
  */
-final readonly class ConversionGenerator
+final readonly class ConversionService
 {
     /**
      * Effective conversion definitions eligible for this media.

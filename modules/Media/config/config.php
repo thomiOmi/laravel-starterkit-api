@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
-use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
+use Modules\Media\Support\Conversions\ImageGenerators\RasterImageGenerator;
+use Modules\Media\Support\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Support\Detection\FileTypeRegistry;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
