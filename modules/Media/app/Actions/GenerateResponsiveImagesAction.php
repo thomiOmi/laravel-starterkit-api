@@ -14,6 +14,8 @@ use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\Placeholders\BlurredPlaceholder;
+use Modules\Media\Support\Placeholders\TinyPlaceholderGenerator;
 use Modules\Media\Support\StorageOptions;
 use Throwable;
 
@@ -29,7 +31,7 @@ use Throwable;
 final readonly class GenerateResponsiveImagesAction
 {
     /**
-     * @return array<int, array{path: string, size: int|null, placeholder?: string}>
+     * @return array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>
      */
     public function handle(Media $media, ?Conversion $conversion = null): array
     {
@@ -70,8 +72,8 @@ final readonly class GenerateResponsiveImagesAction
             try {
                 $entry = $this->generateOne($media, $sourceDisk, $conversionDisk, $sourcePath, $width, $conversion);
 
-                if (is_string($placeholder)) {
-                    $entry['placeholder'] = $placeholder;
+                if (is_array($placeholder)) {
+                    $entry = array_merge($entry, $placeholder);
                 }
 
                 $results[$width] = $entry;
@@ -110,22 +112,26 @@ final readonly class GenerateResponsiveImagesAction
         return new FixedWidthCalculator;
     }
 
-    private function tinyPlaceholder(string $sourcePath, string $sourceDisk): ?string
+    /**
+     * @return array{placeholder?: string, color?: string}|null
+     */
+    private function tinyPlaceholder(string $sourcePath, string $sourceDisk): ?array
     {
-        if (! config()->boolean('media.responsive.use_tiny_placeholders', false)) {
+        if (! config()->boolean('media.placeholder.enabled', false)) {
             return null;
         }
 
-        try {
-            return Image::fromStorage($sourcePath, $sourceDisk)
-                ->scale(width: 20)
-                ->blur(5)
-                ->toJpg()
-                ->quality(60)
-                ->toDataUri();
-        } catch (Throwable) {
-            return null;
+        $configured = config()->string('media.placeholder.generator', BlurredPlaceholder::class);
+
+        if (is_a($configured, TinyPlaceholderGenerator::class, true)) {
+            $generator = resolve($configured);
+
+            if ($generator instanceof TinyPlaceholderGenerator) {
+                return $generator->generate($sourcePath, $sourceDisk);
+            }
         }
+
+        return (new BlurredPlaceholder)->generate($sourcePath, $sourceDisk);
     }
 
     /**
@@ -135,12 +141,17 @@ final readonly class GenerateResponsiveImagesAction
     {
         $width = max(1, $width);
         $format = $conversion instanceof Conversion
-            ? (ImageFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? ImageFormat::Webp)->encoderName()
+            ? (ImageFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? $conversion->format)->encoderName()
             : $this->responsiveFormat($media);
 
-        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality(80);
+        // Per-conversion siblings follow the conversion's format and quality
+        // (C16); originals keep the historical quality default.
+        $quality = $conversion instanceof Conversion ? $conversion->quality : 80;
+        $quality = min(100, max(1, $quality));
 
-        $fileName = $width.'-'.resolve(MediaFileNamer::class)->responsiveFileName($media->file_name);
+        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality($quality);
+
+        $fileName = pathinfo(resolve(MediaFileNamer::class)->responsiveFileName($media->file_name), PATHINFO_FILENAME).'.'.$format;
         $directory = $conversion instanceof Conversion
             ? $media->getResponsiveImagesDirectory().'/'.$conversion->name
             : $media->getResponsiveImagesDirectory();

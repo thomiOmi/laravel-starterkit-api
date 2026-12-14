@@ -9,6 +9,7 @@ use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
+use Modules\Media\Support\Placeholders\BlurredPlaceholder;
 use Modules\Media\Support\Scanners\NullScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 
@@ -265,7 +266,26 @@ return [
     'responsive' => [
         'widths' => [320, 640, 1024, 1600],
         'width_calculator' => FixedWidthCalculator::class,
-        'use_tiny_placeholders' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Tiny placeholders
+    |--------------------------------------------------------------------------
+    |
+    | Low-quality image placeholders stored next to each responsive entry so
+    | clients can show something while the full image loads. "generator" is
+    | any TinyPlaceholderGenerator implementation; the blurred one uses
+    | width/quality/format below. Independent from responsive generation:
+    | enable it even when you only want placeholders for originals.
+    |
+    */
+    'placeholder' => [
+        'enabled' => env('MEDIA_PLACEHOLDER_ENABLED', false),
+        'generator' => BlurredPlaceholder::class,
+        'width' => 20,
+        'quality' => 60,
+        'format' => 'jpg',
     ],
 
     /*

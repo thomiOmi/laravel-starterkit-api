@@ -11,9 +11,14 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\Conversion;
 use Modules\Media\Conversions\WidthCalculator\FileSizeOptimizedWidthCalculator;
+use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\Placeholders\DominantColorPlaceholder;
+use Modules\Media\Tests\Feature\Support\AlwaysPlaceholderGeneratorFake;
 use Modules\Media\Traits\InteractsWithMedia;
 
 covers(GenerateResponsiveImagesAction::class);
@@ -86,14 +91,84 @@ describe('media phase 5 responsive images', function (): void {
     });
 
     it('embeds a tiny placeholder when placeholders are enabled', function (): void {
-        config(['media.responsive.use_tiny_placeholders' => true]);
+        config(['media.placeholder.enabled' => true]);
         $owner = phase5Owner();
 
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
         $entry = $media->fresh()?->responsive_images['original'][32] ?? null;
 
         expect($entry)->toBeArray()
-            ->and($entry['placeholder'] ?? '')->toStartWith('data:image');
+            ->and($entry['placeholder'] ?? '')->toStartWith('data:image')
+            ->and($media->fresh()?->getPlaceholder())->toStartWith('data:image');
+    });
+
+    it('does not generate placeholders by default', function (): void {
+        $owner = phase5Owner();
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
+        $entry = $media->fresh()?->responsive_images['original'][32] ?? null;
+
+        expect($entry)->toBeArray()
+            ->and($entry)->not->toHaveKey('placeholder')
+            ->and($media->fresh()?->getPlaceholder())->toBeNull();
+    });
+
+    it('uses a custom placeholder generator from config', function (): void {
+        config([
+            'media.placeholder.enabled' => true,
+            'media.placeholder.generator' => AlwaysPlaceholderGeneratorFake::class,
+        ]);
+        $owner = phase5Owner();
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
+        $fresh = $media->fresh();
+
+        expect($fresh?->getPlaceholder())->toBe('data:image/png;base64,ZmFrZQ==')
+            ->and($fresh?->getPlaceholderColor())->toBe('#112233');
+    });
+
+    it('supports the dominant color placeholder strategy', function (): void {
+        config([
+            'media.placeholder.enabled' => true,
+            'media.placeholder.generator' => DominantColorPlaceholder::class,
+        ]);
+        $owner = phase5Owner();
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
+
+        expect($media->fresh()?->getPlaceholderColor())->toBeString();
+    });
+
+    it('generates placeholders for conversion targets too', function (): void {
+        config(['media.placeholder.enabled' => true]);
+        $owner = phase5Owner();
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
+
+        expect($media->fresh()?->responsive_images['thumb'][32]['placeholder'] ?? '')->toStartWith('data:image');
+    });
+
+    it('uses the conversion format for its responsive siblings', function (): void {
+        $media = MediaFactory::new()->public()->createOne([
+            'generated_conversions' => ['thumb' => true],
+        ]);
+        $conversion = new Conversion('thumb');
+        $conversion->format('png')->quality(90)->withResponsiveImages();
+
+        $conversionDisk = $media->conversions_disk ?? $media->disk;
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        Storage::disk($conversionDisk)->put(
+            $media->getConversionsDirectory().'/'.$stem.'.png',
+            (string) UploadedFile::fake()->image('seed.png', 300, 150)->getContent(),
+        );
+
+        resolve(GenerateResponsiveImagesAction::class)->handle($media, $conversion);
+
+        $siblingPath = $media->fresh()?->responsive_images['thumb'][32]['path'] ?? null;
+        throw_unless(is_string($siblingPath), RuntimeException::class, 'Responsive sibling was not generated.');
+
+        expect($siblingPath)->toEndWith('.png')
+            ->and(Storage::disk($conversionDisk)->get($siblingPath))->toStartWith("\x89PNG");
     });
 
     it('keeps private media responsive urls empty', function (): void {

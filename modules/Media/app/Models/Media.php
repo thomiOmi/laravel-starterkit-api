@@ -57,7 +57,7 @@ use RuntimeException;
  * @property array<string, mixed>|null $manipulations JSON manipulations per conversion.
  * @property array<string, mixed>|null $custom_properties Application-level metadata.
  * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
- * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
+ * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
  * @property array<string, mixed>|null $metadata Probe-derived metadata: oriented `width`/`height` at upload, plus any future non-queryable facts.
  * @property MediaProcessingStatus $processing_status Aggregate conversion processing state.
  * @property string|null $processing_error Short diagnostic of the last failure: failed conversion names (e.g. "Conversion failed: thumb") or an exception message. No stack traces; cleared whenever the media is marked pending, processing, or processed.
@@ -618,9 +618,33 @@ class Media extends Model
     }
 
     /**
+     * Tiny placeholder data URI for one conversion key ('original' by default).
+     */
+    public function getPlaceholder(?string $conversion = null): ?string
+    {
+        $entries = $this->responsiveEntries($conversion);
+        $first = $entries === [] ? null : reset($entries);
+        $placeholder = is_array($first) ? ($first['placeholder'] ?? null) : null;
+
+        return is_string($placeholder) ? $placeholder : null;
+    }
+
+    /**
+     * Dominant placeholder color for one conversion key ('original' by default).
+     */
+    public function getPlaceholderColor(?string $conversion = null): ?string
+    {
+        $entries = $this->responsiveEntries($conversion);
+        $first = $entries === [] ? null : reset($entries);
+        $color = is_array($first) ? ($first['color'] ?? null) : null;
+
+        return is_string($color) ? $color : null;
+    }
+
+    /**
      * Responsive entries for one conversion key ('original' by default).
      *
-     * @return array<int, array{path: string, size: int|null, placeholder?: string}>
+     * @return array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>
      */
     private function responsiveEntries(?string $conversion = null): array
     {

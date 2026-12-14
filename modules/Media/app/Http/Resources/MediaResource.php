@@ -47,7 +47,7 @@ class MediaResource extends JsonResource
      * The `type` field is derived from `mime_type` through `MediaType::fromMime()`.
      * Its values are `image`, `document`, `video`, `audio`, and `other`.
      *
-     * @return array{id: string, name: string, file_name: string, collection_name: string, mime_type: string, type: string, size: int, width: int|null, height: int|null, visibility: string, url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, generated_conversions: array<string, bool>, processing_status: string, processed_at: ?string, order_column: int, uploaded_by_type: string|null, uploaded_by_id: string|null, model_type: string|null, model_id: string|null, conversions: array<string, string|null>, srcset: string|null, responsive: array<int, string>, fallback_url: string|null, created_at: ?string}
+     * @return array{id: string, name: string, file_name: string, collection_name: string, mime_type: string, type: string, size: int, width: int|null, height: int|null, visibility: string, url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, generated_conversions: array<string, bool>, processing_status: string, processed_at: ?string, order_column: int, uploaded_by_type: string|null, uploaded_by_id: string|null, model_type: string|null, model_id: string|null, conversions: array<string, string|null>, srcset: string|null, responsive: array<int, string>, placeholder: string|null, placeholder_color: string|null, fallback_url: string|null, created_at: ?string}
      */
     #[Override]
     public function toArray(Request $request): array
@@ -116,6 +116,8 @@ class MediaResource extends JsonResource
             'conversions' => $conversions,
             'srcset' => $media->getSrcset(),
             'responsive' => $media->getResponsiveImageUrls(),
+            'placeholder' => $media->getPlaceholder(),
+            'placeholder_color' => $media->getPlaceholderColor(),
             'fallback_url' => $fallbackUrl,
             'created_at' => $this->formatDate($media->created_at),
         ];
