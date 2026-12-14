@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Modules\Media\Models\Media;
 use Override;
-use RuntimeException;
 use Throwable;
 
 final readonly class DefaultUrlGenerator implements MediaUrlGenerator
@@ -49,7 +48,13 @@ final readonly class DefaultUrlGenerator implements MediaUrlGenerator
             }
         }
 
-        throw_if($conversion !== '', RuntimeException::class, 'Temporary URLs for conversions require a disk that supports them.');
+        if ($conversion !== '') {
+            return (string) URL::temporarySignedRoute(
+                'api.v1.media.file.conversion',
+                $expiration,
+                ['media' => $media->getKey(), 'conversion' => $conversion],
+            );
+        }
 
         return (string) URL::temporarySignedRoute(
             'api.v1.media.file',

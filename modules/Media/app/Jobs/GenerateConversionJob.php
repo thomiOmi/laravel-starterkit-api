@@ -10,9 +10,9 @@ use Illuminate\Queue\Attributes\Backoff;
 use Illuminate\Queue\Attributes\Timeout;
 use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
+use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\ConversionGenerator;
 use Throwable;
 
 /**

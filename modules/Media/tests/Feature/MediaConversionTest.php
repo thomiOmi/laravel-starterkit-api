@@ -6,9 +6,9 @@ use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Conversions\Conversion;
+use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\ConversionGenerator;
 
 describe('Media conversions', function (): void {
     beforeEach(function (): void {

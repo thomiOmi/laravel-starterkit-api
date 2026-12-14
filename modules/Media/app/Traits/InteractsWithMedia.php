@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
 use Modules\Media\Actions\DeleteMediaAction;
@@ -152,8 +153,7 @@ trait InteractsWithMedia
      */
     private function addMediaFromTempSource(string $content, ?string $filename = null, array $allowedMimeTypes = [], mixed $streamSource = null): FileAdder
     {
-        $tempPath = tempnam(sys_get_temp_dir(), 'media-source-');
-        throw_unless(is_string($tempPath), LogicException::class, 'Could not create a temporary file for the media source.');
+        $tempPath = $this->localTempPath('media-source');
 
         try {
             if (is_resource($streamSource)) {
@@ -194,13 +194,19 @@ trait InteractsWithMedia
         return is_string($mime) && $mime !== '' ? $mime : 'application/octet-stream';
     }
 
+    private function localTempPath(string $prefix): string
+    {
+        Storage::disk('local')->makeDirectory('media-temp');
+
+        return Storage::disk('local')->path('media-temp/'.$prefix.'-'.Str::ulid());
+    }
+
     /**
      * @param  resource  $stream
      */
     private function tempPathFromStream(mixed $stream): string
     {
-        $tempPath = tempnam(sys_get_temp_dir(), 'media-source-');
-        throw_unless(is_string($tempPath), LogicException::class, 'Could not create a temporary file for the media source.');
+        $tempPath = $this->localTempPath('media-source');
 
         $out = fopen($tempPath, 'wb');
         throw_unless(is_resource($out), LogicException::class, 'Could not create a temporary file for the media source.');

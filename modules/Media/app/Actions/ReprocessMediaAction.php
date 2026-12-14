@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Modules\Media\Actions;
 
 use InvalidArgumentException;
+use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\ConversionGenerator;
 use RuntimeException;
 use Throwable;
 

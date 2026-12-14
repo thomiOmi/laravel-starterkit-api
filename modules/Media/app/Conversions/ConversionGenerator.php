@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Services;
+namespace Modules\Media\Conversions;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\Format;
@@ -18,10 +19,8 @@ use Intervention\Image\Interfaces\ImageInterface;
 use InvalidArgumentException;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Conversions\Conversion;
 use Modules\Media\Conversions\ImageGenerators\ImageGenerator;
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
-use Modules\Media\Conversions\Manipulations;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\ConversionWillStart;
@@ -660,8 +659,8 @@ final readonly class ConversionGenerator
         $stream = Storage::disk($media->disk)->readStream($path);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
-        $tempPath = tempnam(sys_get_temp_dir(), 'media-conversion-');
-        throw_unless(is_string($tempPath), RuntimeException::class, 'Could not create a temporary file for the conversion source.');
+        Storage::disk('local')->makeDirectory('media-temp');
+        $tempPath = Storage::disk('local')->path('media-temp/'.Str::ulid());
 
         try {
             $out = fopen($tempPath, 'wb');

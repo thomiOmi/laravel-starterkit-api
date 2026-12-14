@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
 
 /**

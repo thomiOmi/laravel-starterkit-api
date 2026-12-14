@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\ConversionGenerator;
 use Modules\Media\Traits\InteractsWithMedia;
 
 describe('animated media in a converting collection', function (): void {

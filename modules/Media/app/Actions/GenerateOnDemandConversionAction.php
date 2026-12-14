@@ -7,8 +7,8 @@ namespace Modules\Media\Actions;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Conversions\Conversion;
+use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
-use Modules\Media\Services\ConversionGenerator;
 
 /**
  * Generate an on-demand conversion for the given media.

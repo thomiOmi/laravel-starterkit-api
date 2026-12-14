@@ -7,6 +7,8 @@ namespace Modules\Media\Support\Downloaders;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Modules\Media\Support\Detection\MediaMimeType;
 use Override;
@@ -20,9 +22,8 @@ final readonly class DefaultDownloader implements MediaDownloader
         $this->guardUrl($url);
 
         $maxBytes = config()->integer('media.max_size') * 1024;
-        $tempPath = tempnam(sys_get_temp_dir(), 'media-download-');
-
-        throw_if($tempPath === false, InvalidArgumentException::class, 'Failed to fetch remote file.');
+        Storage::disk('local')->makeDirectory('media-downloads');
+        $tempPath = Storage::disk('local')->path('media-downloads/'.Str::ulid());
 
         try {
             $response = Http::withHeaders($headers)

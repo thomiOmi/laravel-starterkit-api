@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
+use Illuminate\Support\Str;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\Conversion;
@@ -323,9 +324,17 @@ class Media extends Model
      *
      * A null TTL falls back to the media.temporary_url_default_lifetime config.
      */
-    public function signedUrl(?int $ttlMinutes = null): string
+    public function signedUrl(?int $ttlMinutes = null, string $conversion = ''): string
     {
         $ttlMinutes ??= config()->integer('media.temporary_url_default_lifetime', 10);
+
+        if ($conversion !== '') {
+            return (string) URL::temporarySignedRoute(
+                'api.v1.media.file.conversion',
+                now()->addMinutes($ttlMinutes),
+                ['media' => $this->getKey(), 'conversion' => $conversion],
+            );
+        }
 
         return (string) URL::temporarySignedRoute(
             'api.v1.media.file',
@@ -485,8 +494,8 @@ class Media extends Model
         $stream = Storage::disk($this->disk)->readStream($sourcePath);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
-        $tempPath = tempnam(sys_get_temp_dir(), 'media-copy-');
-        throw_unless(is_string($tempPath), RuntimeException::class, 'Could not create a temporary file for the copy.');
+        Storage::disk('local')->makeDirectory('media-temp');
+        $tempPath = Storage::disk('local')->path('media-temp/media-copy-'.Str::ulid());
 
         try {
             $out = fopen($tempPath, 'wb');

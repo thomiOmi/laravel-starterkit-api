@@ -6,6 +6,7 @@ namespace Modules\Media\Providers;
 
 use Illuminate\Console\Command;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
+use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Console\Commands\MediaReprocessCommand;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\Downloaders\MediaDownloader;
@@ -52,6 +53,7 @@ class MediaServiceProvider extends ModuleServiceProvider
     protected array $commands = [
         MediaCleanupCommand::class,
         MediaReprocessCommand::class,
+        MediaRegenerateCommand::class,
     ];
 
     /**

@@ -105,7 +105,7 @@ Start from `.env.example`, then set production values. `php artisan security:che
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | yes with SMTP | your SMTP server | |
 | `MAIL_FROM_ADDRESS` | yes | a real sender address | |
 | `SANCTUM_TOKEN_EXPIRATION` | optional | `null` or a number of minutes | Default in `config/sanctum.php`. Tokens without expiry are never pruned by `sanctum:prune-expired`. |
-| `MEDIA_QUEUE` | optional | `true` when a worker runs | Otherwise conversions run inside the upload request. |
+| `QUEUE_CONVERSIONS_BY_DEFAULT` | optional | `true` (default) when a worker runs | Set `false` only when conversions should run inside the upload request. |
 | `MEDIA_PREFIX` | optional | empty | Prefix for every stored media path. |
 | `MEDIA_CONVERSIONS_DISK` | optional | unset (same disk as the original) or an S3-like disk | |
 | `MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME` | optional | a number of minutes | Default in `modules/Media/config/config.php`. |
@@ -177,7 +177,7 @@ Upload limits are enforced in three places; the smallest one wins:
 
 The sample value `64m` covers the current Media defaults, whose largest per-type limit is `media.max_size_by_type.video`. Raise the nginx and PHP limits when you raise the Media limits, including multipart overhead.
 
-`max_execution_time` matters when `MEDIA_QUEUE=false`: image conversions and responsive variants run inside the upload request, so the php-fpm limit must accommodate them. Prefer a queue worker.
+`max_execution_time` matters when `QUEUE_CONVERSIONS_BY_DEFAULT=false`: image conversions and responsive variants run inside the upload request, so the php-fpm limit must accommodate them. Prefer a queue worker.
 
 The `fastcgi_param HTTPS $https` line only has an effect when TLS is terminated by this nginx.
 
@@ -230,19 +230,19 @@ php artisan queue:restart
 
 ## Queue worker
 
-The worker is not optional. Besides `ProcessMediaJob`, the email verification and password reset notifications implement `ShouldQueue`, so without a worker those emails are never sent.
+The worker is not optional. Besides the media generation jobs (`GenerateConversionJob`, `GenerateResponsiveImagesJob`), the email verification and password reset notifications implement `ShouldQueue`, so without a worker those emails are never sent.
 
 Run workers under a process manager (Supervisor or systemd) with automatic restart. The kit does not ship unit files; configure:
 
 - Command: `php artisan queue:work --queue=default --tries=3 --timeout=60 --memory=512`.
 - `--tries=3`: the worker default is 1, and the notification jobs do not set their own retry count.
-- `--timeout=60`: must stay below the queue connection's `retry_after` (`config/queue.php`), or a stuck job can be delivered twice. `ProcessMediaJob` declares its own timeout, tries and backoff attributes.
+- `--timeout=60`: must stay below the queue connection's `retry_after` (`config/queue.php`), or a stuck job can be delivered twice. The media generation jobs declare their own timeout, tries and backoff attributes.
 - `--memory=512`: a starting point, not a measured value. Decoding a maximum-size image (see [Media](#media)) needs roughly width x height x 4 bytes per image resource, plus copies during resize, so the worker default is too low for large images.
 - `stopwaitsecs` (Supervisor) or `TimeoutStopSec` (systemd) must exceed the longest job timeout. Supervisor and systemd settings are not verified by the kit's maintainers.
 
 Failed jobs land in `failed_jobs` (`QUEUE_FAILED_DRIVER=database-uuids`), inspectable with `php artisan queue:failed` and retried with `php artisan queue:retry`. The scheduler prunes them (see below).
 
-Set `MEDIA_QUEUE=true` when a worker is running; otherwise conversions run synchronously in the request.
+Keep `QUEUE_CONVERSIONS_BY_DEFAULT=true` (the default) when a worker is running; set it to `false` only when conversions should run synchronously in the request.
 
 ## Scheduler
 
