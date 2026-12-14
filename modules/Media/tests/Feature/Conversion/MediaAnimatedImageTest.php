@@ -159,6 +159,7 @@ describe('animated image uploads', function (): void {
     });
 
     it('still applies the image size limit to animated files', function (): void {
+        config(['media.max_file_size' => 2048 * 1024]);
         $bytes = twoFrameGif().str_repeat("\0", 2049 * 1024);
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('large.gif', $bytes),

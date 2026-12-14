@@ -245,6 +245,7 @@ describe('POST /api/v1/media', function (): void {
     });
 
     it('rejects files above the size limit', function (): void {
+        config(['media.max_file_size' => 2048 * 1024]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -334,7 +335,7 @@ describe('non-image uploads', function (): void {
     it('rejects an audio upload above its type limit', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-        config(['media.max_size_by_type' => ['audio' => 1]]);
+        config(['media.max_file_size_by_type' => ['audio' => 1]]);
 
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('too-big.mp3', audioUploadBytes(2048)),
@@ -348,7 +349,7 @@ describe('non-image uploads', function (): void {
     it('rejects a video upload above its type limit', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-        config(['media.max_size_by_type' => ['video' => 1]]);
+        config(['media.max_file_size_by_type' => ['video' => 1]]);
 
         $response = $this->post('/api/v1/media', [
             'file' => UploadedFile::fake()->createWithContent('too-big.mp4', videoUploadBytes(2048)),

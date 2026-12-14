@@ -28,8 +28,11 @@ describe('Media storage prefix', function (): void {
             ->and($prefix->join('conversions/derived', 'abc', 'w32-hash.webp'))->toBe('conversions/derived/abc/w32-hash.webp');
     });
 
-    it('merges only visibility by default for storage options', function (): void {
-        expect(StorageOptions::forVisibility('public'))->toBe(['visibility' => 'public']);
+    it('merges visibility and the default cache control for storage options', function (): void {
+        expect(StorageOptions::forVisibility('public'))->toBe([
+            'visibility' => 'public',
+            'CacheControl' => 'max-age=604800',
+        ]);
     });
 
     it('merges configured remote headers into storage options', function (): void {

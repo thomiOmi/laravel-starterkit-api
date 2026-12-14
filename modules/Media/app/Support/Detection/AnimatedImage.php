@@ -17,13 +17,18 @@ final readonly class AnimatedImage
     private const int PREFIX_BYTES = 65536;
 
     /**
-     * Bounded walk for GIF: the value intentionally follows the default image
-     * upload limit (media.max_size_by_type.image = 2048 KB), so a file that
-     * cannot be accepted never needs more scanning than this.
+     * Bounded walk budget for GIF/PNG/WebP structure scanning, in bytes.
+     *
+     * Read from media.animated_scan_bytes. Keep it at least as large as the
+     * image upload limit, otherwise an accepted animated file could be cut
+     * short and classified as static.
      */
-    private const int MAX_SCAN_BYTES = 2048 * 1024;
+    private static function maxScanBytes(): int
+    {
+        $configured = config()->integer('media.animated_scan_bytes', 2048 * 1024);
 
-    private const int MAX_STEPS = self::MAX_SCAN_BYTES;
+        return $configured > 0 ? $configured : 2048 * 1024;
+    }
 
     public static function fromPath(string $path): bool
     {
@@ -90,8 +95,9 @@ final readonly class AnimatedImage
         $consumed = $position;
         $steps = 0;
         $frames = 0;
+        $limit = self::maxScanBytes();
 
-        while ($steps++ < self::MAX_STEPS && $consumed < self::MAX_SCAN_BYTES) {
+        while ($steps++ < $limit && $consumed < $limit) {
             $byte = fgetc($stream);
 
             if ($byte === false) {
@@ -123,7 +129,7 @@ final readonly class AnimatedImage
                 if (($local & 0x80) !== 0) {
                     $skip = 3 * (2 ** (($local & 0x07) + 1));
 
-                    if (fseek($stream, $skip, SEEK_CUR) !== 0 || $consumed + $skip > self::MAX_SCAN_BYTES) {
+                    if (fseek($stream, $skip, SEEK_CUR) !== 0 || $consumed + $skip > $limit) {
                         return false;
                     }
 
@@ -145,7 +151,7 @@ final readonly class AnimatedImage
                 return false;
             }
 
-            if (! self::skipStreamBlocks($stream, $consumed, $steps)) {
+            if (! self::skipStreamBlocks($stream, $consumed, $steps, $limit)) {
                 return false;
             }
         }
@@ -156,9 +162,9 @@ final readonly class AnimatedImage
     /**
      * @param  resource  $stream
      */
-    private static function skipStreamBlocks(mixed $stream, int &$consumed, int &$steps): bool
+    private static function skipStreamBlocks(mixed $stream, int &$consumed, int &$steps, int $limit): bool
     {
-        while ($steps++ < self::MAX_STEPS && $consumed < self::MAX_SCAN_BYTES) {
+        while ($steps++ < $limit && $consumed < $limit) {
             $sizeByte = fgetc($stream);
 
             if ($sizeByte === false) {
@@ -172,7 +178,7 @@ final readonly class AnimatedImage
                 return true;
             }
 
-            if ($consumed + $size > self::MAX_SCAN_BYTES || fseek($stream, $size, SEEK_CUR) !== 0) {
+            if ($consumed + $size > $limit || fseek($stream, $size, SEEK_CUR) !== 0) {
                 return false;
             }
 
@@ -186,8 +192,9 @@ final readonly class AnimatedImage
     {
         $length = strlen($data);
         $position = 8;
+        $limit = self::maxScanBytes();
 
-        for ($steps = 0; $steps < self::MAX_STEPS && $position + 8 <= $length; $steps++) {
+        for ($steps = 0; $steps < $limit && $position + 8 <= $length; $steps++) {
             $unpacked = unpack('N', substr($data, $position, 4));
             $chunkLength = is_array($unpacked) ? ($unpacked[1] ?? null) : null;
 
@@ -221,8 +228,9 @@ final readonly class AnimatedImage
     {
         $length = strlen($data);
         $position = 12;
+        $limit = self::maxScanBytes();
 
-        for ($steps = 0; $steps < self::MAX_STEPS && $position + 8 <= $length; $steps++) {
+        for ($steps = 0; $steps < $limit && $position + 8 <= $length; $steps++) {
             if (substr($data, $position, 4) === 'ANIM') {
                 return true;
             }

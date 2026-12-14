@@ -55,7 +55,7 @@ describe('Media downloader', function (): void {
     ]);
 
     it('rejects an oversized download declared by content length', function (): void {
-        config(['media.max_size' => 1]);
+        config(['media.max_file_size' => 1]);
         $body = str_repeat('a', 2048);
 
         Http::fake(['example.com/*' => Http::response($body, 200, ['Content-Length' => (string) strlen($body)])]);
@@ -68,7 +68,7 @@ describe('Media downloader', function (): void {
     });
 
     it('rejects an oversized download caught while streaming', function (): void {
-        config(['media.max_size' => 1]);
+        config(['media.max_file_size' => 1]);
         $body = str_repeat('a', 2048);
 
         Http::fake(['example.com/*' => Http::response($body, 200)]);

@@ -52,7 +52,7 @@ Boundary rule: Media must not import IAM (ADR-0045). No production file under `m
 ## Limits
 
 - Extension allowlist: `media.allowed_extensions` is null by default, so only the disallowed-extension list and the content MIME guard apply.
-- Sizes: limits are per type in kilobytes (`media.max_size_by_type`), enforced by the form request on HTTP uploads and by `UploadMediaAction` for every programmatic source; PHP (`upload_max_filesize`, `post_max_size`) and web server limits can be lower and then win. A type without an entry (including `other`) uses `media.max_size`.
+- Sizes: limits are in bytes (`media.max_file_size` and `media.max_file_size_by_type`), enforced by the form request on HTTP uploads and by `UploadMediaAction` for every programmatic source; PHP (`upload_max_filesize`, `post_max_size`) and web server limits can be lower and then win. A type without an entry (including `other`, and `image` by default) uses `media.max_file_size`.
 - Non-image files (document, audio, video, other, and SVG) are accepted and served, but get no derivatives: no PDF thumbnails, SVG rasterization, video posters or audio waveforms.
 - Animated images are stored as they are. Conversions are skipped for animated sources unless the definition calls `allowAnimated()`; animated GIF frames are preserved through the Intervention GIF encoder on the GD driver, animated WebP cannot be decoded on GD, APNG preservation is not verified, and HEIC/HEIF have no still-image derivative path on GD.
 - Private media has signed URLs only, and the signed file routes skip ownership checks until the signature expires.
@@ -89,7 +89,7 @@ Permissions are `media.view`, `media.create`, `media.delete` (`PermissionEnum`),
 - Access to another user's media returns 403, not 404, for show, delete and modifier. This distinction is part of the 1.0.0 contract.
 - The `/api/v1/media/{media}/file` route is governed by the signed middleware: a valid signature is the credential, so it is not gated by ownership (ADR-0032).
 - Originals are stored byte-for-byte (including EXIF/metadata); uploads carrying manipulations for the original itself are the exception. Eager conversions are not created for animated sources unless the definition calls `allowAnimated()`; animated GIF conversions in GIF format preserve frames where the driver supports it. The on-demand modifier route returns a static derivative of the first frame for animated GIF and APNG where the installed driver can decode them, but returns 422 for images that cannot be decoded, such as HEIC/HEIF and animated WebP on a GD installation.
-- GIF animation detection walks at most `AnimatedImage::MAX_SCAN_BYTES` (2 MiB). If `media.max_size_by_type.image` is raised above the default 2048 KB, an animated GIF whose animation markers fall beyond the scan budget can be treated as static, so its conversions are generated as stills.
+- GIF animation detection walks at most `media.animated_scan_bytes` (2 MiB by default). Keep it at least as large as the image upload limit; otherwise an animated GIF whose animation markers fall beyond the scan budget can be treated as static, so its conversions are generated as stills.
 
 ## Commands and queue
 

@@ -226,7 +226,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
     });
 
     it('enforces the per-type size limit for programmatic uploads', function (): void {
-        config(['media.max_size_by_type' => ['image' => 1]]);
+        config(['media.max_file_size_by_type' => ['image' => 1]]);
         $owner = phase3Owner();
 
         expect(fn (): mixed => $owner->addMedia(UploadedFile::fake()->image('big.jpg', 800, 800))->toMediaCollection('avatars'))

@@ -44,23 +44,23 @@ function maxSizeByTypeFailures(UploadedFile $file): array
     return $failures;
 }
 
-it('ships the approved per-type defaults', function (): void {
-    expect(config('media.max_size_by_type'))->toBe([
-        'image' => 2048,
-        'document' => 10240,
-        'audio' => 20480,
-        'video' => 51200,
-    ]);
+it('ships the approved per-type defaults in bytes', function (): void {
+    expect(config('media.max_file_size_by_type'))->toBe([
+        'document' => 10 * 1024 * 1024,
+        'audio' => 20 * 1024 * 1024,
+        'video' => 50 * 1024 * 1024,
+    ])
+        ->and(config('media.max_file_size'))->toBe(1024 * 1024 * 10);
 });
 
 describe('MaxFileSizeByType', function (): void {
     beforeEach(function (): void {
-        config()->set('media.max_size', 2048);
-        config()->set('media.max_size_by_type', [
-            'image' => 2048,
-            'document' => 10240,
-            'audio' => 20480,
-            'video' => 51200,
+        config()->set('media.max_file_size', 2048 * 1024);
+        config()->set('media.max_file_size_by_type', [
+            'image' => 2048 * 1024,
+            'document' => 10240 * 1024,
+            'audio' => 20480 * 1024,
+            'video' => 51200 * 1024,
         ]);
     });
 
@@ -86,7 +86,7 @@ describe('MaxFileSizeByType', function (): void {
     });
 
     it('ignores invalid per-type values and uses the global limit', function (mixed $byType): void {
-        config()->set('media.max_size_by_type', $byType);
+        config()->set('media.max_file_size_by_type', $byType);
 
         $file = maxSizeByTypeUpload('photo.png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg=='), 3000);
 
@@ -97,8 +97,8 @@ describe('MaxFileSizeByType', function (): void {
     ]);
 
     it('throws when the global limit is invalid and no per-type limit applies', function (mixed $invalid): void {
-        config()->set('media.max_size_by_type', []);
-        config()->set('media.max_size', $invalid);
+        config()->set('media.max_file_size_by_type', []);
+        config()->set('media.max_file_size', $invalid);
 
         $file = maxSizeByTypeUpload('bundle.bin', str_repeat("\x00", 16), 10);
 

@@ -60,4 +60,10 @@ describe('AnimatedImage', function (): void {
 
         expect(probeGif(substr($bytes, 0, 100 * 1024)))->toBeFalse();
     });
+
+    it('honours a lowered scan budget from config', function (): void {
+        config()->set('media.animated_scan_bytes', 64 * 1024);
+
+        expect(probeGif(gifWithFirstFrameBytes(300 * 1024)))->toBeFalse();
+    });
 });

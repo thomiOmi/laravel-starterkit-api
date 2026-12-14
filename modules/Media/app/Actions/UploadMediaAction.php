@@ -320,18 +320,17 @@ final readonly class UploadMediaAction
      */
     private function guardSize(UploadedFile $file, string $detectedMime): void
     {
-        $limitKb = $this->sizeLimitFor($detectedMime);
-        $sizeKb = ((int) $file->getSize()) / 1024;
+        $limitBytes = $this->sizeLimitFor($detectedMime);
 
-        throw_if($sizeKb > $limitKb, InvalidArgumentException::class, __('validation.max.file', [
+        throw_if((int) $file->getSize() > $limitBytes, InvalidArgumentException::class, __('validation.max.file', [
             'attribute' => 'file',
-            'max' => $limitKb,
+            'max' => intdiv($limitBytes, 1024),
         ]));
     }
 
     private function sizeLimitFor(string $detectedMime): int
     {
-        $byType = config()->array('media.max_size_by_type', []);
+        $byType = config()->array('media.max_file_size_by_type', []);
         $type = MediaType::fromMime($detectedMime)->value;
         $configured = $byType[$type] ?? null;
 
@@ -339,7 +338,7 @@ final readonly class UploadMediaAction
             return (int) $configured;
         }
 
-        return config()->integer('media.max_size', 2048);
+        return config()->integer('media.max_file_size');
     }
 
     /**

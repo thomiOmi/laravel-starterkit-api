@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Support\DisallowedExtensions;
@@ -16,56 +17,63 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Storage disk
+    | Storage disks
     |--------------------------------------------------------------------------
     |
-    | The filesystem disk uploads are written to. Keep it on the "public"
-    | disk so resolved URLs are directly reachable.
+    | "disk" receives public uploads and "private_disk" receives everything
+    | else, so private files are never reachable by direct URL. A collection
+    | or a single upload may override the disk; these are the fallbacks.
+    | "conversions_disk_name" stores derivatives elsewhere (null keeps them
+    | on the original's disk).
     |
     */
     'disk' => 'public',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Private disk
-    |--------------------------------------------------------------------------
-    |
-    | Disk for non-public media. Keeping private files off the public
-    | disk means they cannot be fetched by direct URL.
-    |
-    */
     'private_disk' => 'local',
+    'conversions_disk_name' => env('MEDIA_CONVERSIONS_DISK'),
 
     /*
     |--------------------------------------------------------------------------
-    | Upload constraints
+    | Upload size limits
     |--------------------------------------------------------------------------
     |
-    | Maximum upload size in kilobytes. Allowed extensions restrict the
-    | final file extension globally; null disables the allowlist and
-    | defers to collection rules plus the disallowed list below.
+    | Values are in BYTES, matching filesize() and Storage::size(). The HTTP
+    | validation rule converts them to kilobytes for Laravel's "max" rule.
+    | "max_file_size_by_type" is keyed by MediaType value; a type without an
+    | entry (including "other") falls back to "max_file_size". PHP's
+    | upload_max_filesize, post_max_size, and web server body limits still
+    | apply and can be lower.
     |
     */
-    'max_size' => 2048,
+    'max_file_size' => 1024 * 1024 * 10,
+    'max_file_size_by_type' => [
+        'document' => 10 * 1024 * 1024,
+        'audio' => 20 * 1024 * 1024,
+        'video' => 50 * 1024 * 1024,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Allowed extensions
+    |--------------------------------------------------------------------------
+    |
+    | Restricts the final file extension globally. Null disables the
+    | allowlist and defers to collection rules plus the disallowed list.
+    |
+    */
     'allowed_extensions' => null,
 
     /*
     |--------------------------------------------------------------------------
-    | Upload limits by type
+    | Disallowed extensions
     |--------------------------------------------------------------------------
     |
-    | Optional kilobyte limits keyed by MediaType value. A type without an
-    | entry falls back to max_size above; invalid values are ignored. PHP
-    | upload_max_filesize, post_max_size and web server body limits also
-    | apply before validation, so these values cannot raise those ceilings.
+    | Every extension segment of a file name is checked against this list,
+    | so shell.php.jpg is rejected even though its final extension is
+    | allowed. Matching is case-insensitive. Referenced from the static
+    | default so config and code cannot drift.
     |
     */
-    'max_size_by_type' => [
-        'image' => 2048,
-        'document' => 10240,
-        'audio' => 20480,
-        'video' => 51200,
-    ],
+    'disallowed_extensions' => DisallowedExtensions::$defaultDisallowedExtensions,
 
     /*
     |--------------------------------------------------------------------------
@@ -74,7 +82,8 @@ return [
     |
     | Images whose probed dimensions exceed these limits are rejected before
     | the GD/Imagick pipeline allocates memory (decompression-bomb
-    | protection). Pixel count caps width x height regardless of shape.
+    | protection). Width and height are in PIXELS; pixel count caps
+    | width x height regardless of shape.
     |
     */
     'image' => [
@@ -85,45 +94,53 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Disallowed extensions
+    | Animated image scan budget
     |--------------------------------------------------------------------------
     |
-    | Every extension segment of a file name is checked against this list,
-    | so shell.php.jpg is rejected even though its final extension is
-    | allowed. Matching is case-insensitive. Referenced from the static
-    | default so config and code cannot drift; override to extend or
-    | shrink it.
+    | Animation detection scans at most this many BYTES of a file. Keep it at
+    | least as large as the image upload limit, otherwise a large animated
+    | GIF can be classified as static and lose its animation.
     |
     */
-    'disallowed_extensions' => DisallowedExtensions::$defaultDisallowedExtensions,
+    'animated_scan_bytes' => 2 * 1024 * 1024,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Queue
+    |--------------------------------------------------------------------------
+    |
+    | Conversions are queued by default. Set "queue_conversions_by_default"
+    | to false to run them during the request, or use per-conversion
+    | queued()/nonQueued()/deferred() definitions. An empty connection or
+    | queue name uses the application default. An explicit per-upload queue
+    | name (FileAdder::onQueue) overrides the queue for that upload.
+    |
+    */
     'queue_conversions_by_default' => env('QUEUE_CONVERSIONS_BY_DEFAULT', true),
     'queue_connection_name' => env('MEDIA_QUEUE_CONNECTION', ''),
     'queue_name' => env('MEDIA_QUEUE_NAME', ''),
     'queue_conversions_after_database_commit' => env('QUEUE_CONVERSIONS_AFTER_DB_COMMIT', true),
-    'image_generators' => [RasterImageGenerator::class],
 
     /*
     |--------------------------------------------------------------------------
-    | File namer
+    | Image generators
     |--------------------------------------------------------------------------
     |
-    | The class responsible for naming original, conversion, and responsive
-    | image files. Swap it for a custom MediaFileNamer implementation to
-    | control naming globally without touching upload code.
+    | Generators that extract a decodable still image from a media file
+    | before conversion. Only the raster generator ships today; PDF, SVG,
+    | and video generators can be added here later without engine changes.
     |
     */
-    'file_namer' => DefaultFileNamer::class,
+    'image_generators' => [RasterImageGenerator::class],
 
     /*
     |--------------------------------------------------------------------------
     | Path generator
     |--------------------------------------------------------------------------
     |
-    | The class that contains the strategy for determining a media file's
-    | path. Swap it for a custom MediaPathGenerator implementation.
-    | It owns the original path plus the derivative directories
-    | (eager conversions, derived cache, responsive images); see ADR-0040.
+    | Determines a media file's path. It owns the original path plus the
+    | derivative directories (eager conversions, derived cache, responsive
+    | images). Swap it for a custom MediaPathGenerator implementation.
     |
     */
     'path_generator' => DefaultPathGenerator::class,
@@ -133,9 +150,15 @@ return [
     | Custom path generators
     |--------------------------------------------------------------------------
     |
-    | Per-model path generator overrides, keyed by model class or morph
-    | alias as stored in media.model_type. Models without an entry use
-    | the path_generator above.
+    | Per-model overrides keyed by model class OR by morph alias (when a
+    | morph map is configured) exactly as stored in media.model_type:
+    |
+    |   'custom_path_generators' => [
+    |       Model::class => PathGenerator::class,
+    |       'model_morph_alias' => PathGenerator::class,
+    |   ],
+    |
+    | Models without an entry use "path_generator" above.
     |
     */
     'custom_path_generators' => [
@@ -144,144 +167,77 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | URL generator
-    |--------------------------------------------------------------------------
-    |
-    | When urls to files get generated, this class will be called.
-    |
-    */
-    'url_generator' => DefaultUrlGenerator::class,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Versioned URLs
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, a ?v=xx query string (media updated_at timestamp) is
-    | attached to generated public URLs for cache busting.
-    |
-    */
-    'version_urls' => false,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Temporary URL lifetime
-    |--------------------------------------------------------------------------
-    |
-    | Default lifetime in minutes for signed temporary URLs when the
-    | caller does not pass an explicit TTL.
-    |
-    */
-    'temporary_url_default_lifetime' => env('MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME', 10),
-
-    /*
-    |--------------------------------------------------------------------------
     | Storage prefix
     |--------------------------------------------------------------------------
     |
     | Prefix prepended to every stored media path (originals, eager
-    | conversions and derived on-demand conversions). Empty by default,
-    | which keeps existing paths unchanged.
+    | conversions and derived on-demand conversions). Resolved through the
+    | MediaPrefix strategy. Empty by default.
     |
     */
     'prefix' => env('MEDIA_PREFIX', ''),
 
     /*
     |--------------------------------------------------------------------------
-    | Conversions disk
+    | File namer
     |--------------------------------------------------------------------------
     |
-    | Disk for generated conversions. Null keeps conversions on the same
-    | disk as the original file.
+    | Names original, conversion, and responsive image files. Swap it for a
+    | custom MediaFileNamer implementation to control naming globally.
     |
     */
-    'conversions_disk_name' => env('MEDIA_CONVERSIONS_DISK'),
-
-    'remote' => [
-        /*
-        |--------------------------------------------------------------------------
-        | Extra headers
-        |--------------------------------------------------------------------------
-        |
-        | Any extra headers included when uploading media to a remote disk.
-        | Supported by S3: CacheControl, Expires, StorageClass,
-        | ServerSideEncryption, Metadata, ACL, ContentEncoding.
-        |
-        */
-        'extra_headers' => [
-            // 'CacheControl' => 'max-age=604800',
-        ],
-    ],
+    'file_namer' => DefaultFileNamer::class,
 
     /*
     |--------------------------------------------------------------------------
-    | Media downloader
+    | URL generator
     |--------------------------------------------------------------------------
     |
-    | When using addMediaFromUrl this class will fetch the remote file.
-    | Swap it for a custom MediaDownloader implementation, e.g. when the
-    | URL sits behind a firewall and needs extra client flags.
+    | Builds public, temporary, and conversion URLs. Swap it for a custom
+    | MediaUrlGenerator implementation (for example a CDN-aware one).
     |
     */
-    'media_downloader' => DefaultDownloader::class,
+    'url_generator' => DefaultUrlGenerator::class,
 
     /*
     |--------------------------------------------------------------------------
-    | Media downloader SSL
+    | URL options
     |--------------------------------------------------------------------------
     |
-    | SSL certificates are verified by default when downloading remote
-    | media. Disable only in a local environment: it is a security risk.
+    | "version_urls" appends ?v={updated_at timestamp} for cache busting.
+    | "temporary_url_default_lifetime" is the default signed-url lifetime in
+    | MINUTES when the caller passes no TTL.
     |
     */
-    'media_downloader_ssl' => true,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Downloader timeout
-    |--------------------------------------------------------------------------
-    |
-    | Timeout in seconds for remote media downloads.
-    |
-    */
-    'downloader_timeout' => 10,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Downloader plain HTTP
-    |--------------------------------------------------------------------------
-    |
-    | Only https URLs are fetched by default. Enable to allow plain http
-    | downloads, e.g. for local development.
-    |
-    */
-    'downloader_allow_http' => false,
-
-    /*
-    |--------------------------------------------------------------------------
-    | Responsive images
-    |--------------------------------------------------------------------------
-    |
-    | Target widths generated for collections opted in via
-    | MediaCollection::withResponsiveImages(). Widths larger than the
-    | original file are skipped: images are never upscaled.
-    |
-    */
-    'responsive' => [
-        'widths' => [320, 640, 1024, 1600],
-        'width_calculator' => FixedWidthCalculator::class,
-        'use_tiny_placeholders' => false,
-    ],
+    'version_urls' => false,
+    'temporary_url_default_lifetime' => env('MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME', 10),
 
     /*
     |--------------------------------------------------------------------------
     | File remover
     |--------------------------------------------------------------------------
     |
-    | The class that contains the strategy for removing media files.
+    | Strategy for removing media files and derivative directories.
     |
     */
     'file_remover' => DefaultFileRemover::class,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Media downloader
+    |--------------------------------------------------------------------------
+    |
+    | Fetches remote files for addMediaFromUrl. Swap it for a custom
+    | MediaDownloader implementation, e.g. when the URL sits behind a
+    | firewall. SSL verification is on by default; disable it only locally.
+    | "downloader_timeout" is in SECONDS. Only https is fetched unless
+    | "downloader_allow_http" is enabled.
+    |
+    */
+    'media_downloader' => DefaultDownloader::class,
+    'media_downloader_ssl' => true,
+    'downloader_timeout' => 10,
+    'downloader_allow_http' => false,
 
     /*
     |--------------------------------------------------------------------------
@@ -294,4 +250,37 @@ return [
     |
     */
     'scanner' => NullScanner::class,
+
+    /*
+    |--------------------------------------------------------------------------
+    | Responsive images
+    |--------------------------------------------------------------------------
+    |
+    | Target widths are in PIXELS and only apply to collections or
+    | conversions opted in via withResponsiveImages(). Widths larger than
+    | the source are skipped: images are never upscaled. The width
+    | calculator decides the ladder; FixedWidthCalculator reads the list.
+    |
+    */
+    'responsive' => [
+        'widths' => [320, 640, 1024, 1600],
+        'width_calculator' => FixedWidthCalculator::class,
+        'use_tiny_placeholders' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Remote storage headers
+    |--------------------------------------------------------------------------
+    |
+    | Extra headers sent when uploading to a remote disk. Supported by S3:
+    | CacheControl, Expires, StorageClass, ServerSideEncryption, Metadata,
+    | ACL, ContentEncoding. Local disks ignore them.
+    |
+    */
+    'remote' => [
+        'extra_headers' => [
+            'CacheControl' => 'max-age=604800',
+        ],
+    ],
 ];

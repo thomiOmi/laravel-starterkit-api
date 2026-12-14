@@ -19,7 +19,7 @@ final readonly class DefaultDownloader implements MediaDownloader
     {
         $this->guardUrl($url);
 
-        $maxBytes = config()->integer('media.max_size') * 1024;
+        $maxBytes = config()->integer('media.max_file_size');
         $tempPath = TemporaryFiles::create('media-download');
 
         try {
