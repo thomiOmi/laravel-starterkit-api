@@ -20,6 +20,7 @@ use Modules\Media\Support\Detection\MediaMimeType;
  */
 final class MaxFileSizeByType implements ValidationRule
 {
+    /** Reject files above the per-type or global byte limit. */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {

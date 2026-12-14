@@ -14,6 +14,7 @@ use Throwable;
  */
 final readonly class DominantColorPlaceholder implements TinyPlaceholderGenerator
 {
+    /** Extract the dominant color as a placeholder. */
     #[Override]
     public function generate(string $sourcePath, string $sourceDisk): ?array
     {

@@ -37,6 +37,7 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
         public readonly ?string $conversionName = null,
     ) {}
 
+    /** Generate responsive siblings for the target and refresh the aggregate media status. */
     public function handle(GenerateResponsiveImagesAction $responsive, ConversionGenerator $generator): void
     {
         $media = Media::query()->find($this->mediaId);

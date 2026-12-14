@@ -53,6 +53,7 @@ final class Conversion
 
     public function __construct(public string $name) {}
 
+    /** Set the target width in pixels (at least 1). */
     public function width(int $width): self
     {
         throw_if($width < 1, InvalidArgumentException::class, 'Width must be at least 1.');
@@ -62,6 +63,7 @@ final class Conversion
         return $this;
     }
 
+    /** Set the target height in pixels (at least 1). */
     public function height(int $height): self
     {
         throw_if($height < 1, InvalidArgumentException::class, 'Height must be at least 1.');
@@ -71,6 +73,7 @@ final class Conversion
         return $this;
     }
 
+    /** Set how the image fits the target box (contain, cover, fill). */
     public function fit(string $fit): self
     {
         $this->fit = Fit::fromName($fit);
@@ -79,6 +82,7 @@ final class Conversion
         return $this;
     }
 
+    /** Set the output format (webp, jpg, jpeg, png, avif, gif). */
     public function format(string $format): self
     {
         $this->format = ImageFormat::fromName($format);
@@ -86,6 +90,7 @@ final class Conversion
         return $this;
     }
 
+    /** Set the output quality (1-100). */
     public function quality(int $quality): self
     {
         throw_if($quality < 1 || $quality > 100, InvalidArgumentException::class, 'Quality must be between 1 and 100.');
@@ -113,6 +118,7 @@ final class Conversion
         return $this;
     }
 
+    /** Always run this conversion on the queue. */
     public function queued(): self
     {
         $this->queueMode = 'queued';
@@ -122,6 +128,7 @@ final class Conversion
         return $this;
     }
 
+    /** Run this conversion inline during the request. */
     public function nonQueued(): self
     {
         $this->queueMode = 'nonQueued';
@@ -131,6 +138,7 @@ final class Conversion
         return $this;
     }
 
+    /** Run this conversion after the response is sent (no retry). */
     public function deferred(): self
     {
         $this->queueMode = 'deferred';
@@ -140,6 +148,7 @@ final class Conversion
         return $this;
     }
 
+    /** Keep the source format instead of converting. */
     public function keepOriginalImageFormat(): self
     {
         $this->keepOriginalImageFormat = true;
@@ -147,6 +156,7 @@ final class Conversion
         return $this;
     }
 
+    /** Allow processing every frame of animated sources. */
     public function allowAnimated(): self
     {
         $this->allowAnimated = true;
@@ -154,6 +164,7 @@ final class Conversion
         return $this;
     }
 
+    /** Generate responsive siblings for this conversion. */
     public function withResponsiveImages(bool $generate = true): self
     {
         $this->generateResponsiveImages = $generate;
@@ -161,6 +172,7 @@ final class Conversion
         return $this;
     }
 
+    /** Set the background color used by contain. */
     public function background(string $color): self
     {
         $normalized = ltrim(strtolower(trim($color)), '#');
@@ -171,6 +183,7 @@ final class Conversion
         return $this;
     }
 
+    /** Set the alignment used by cover and contain. */
     public function position(string $position): self
     {
         $normalized = strtolower(trim($position));
@@ -181,6 +194,7 @@ final class Conversion
         return $this;
     }
 
+    /** Sharpen the image. */
     public function sharpen(int $level = 10): self
     {
         $this->assertLevel($level, 'Sharpen');
@@ -188,6 +202,7 @@ final class Conversion
         return $this->recordManipulation('sharpen', [$level]);
     }
 
+    /** Blur the image. */
     public function blur(int $level = 5): self
     {
         $this->assertLevel($level, 'Blur');
@@ -195,11 +210,13 @@ final class Conversion
         return $this->recordManipulation('blur', [$level]);
     }
 
+    /** Convert the image to grayscale. */
     public function grayscale(): self
     {
         return $this->recordManipulation('grayscale', []);
     }
 
+    /** Adjust brightness (-100 to 100). */
     public function brightness(int $level): self
     {
         throw_if($level < -100 || $level > 100, InvalidArgumentException::class, 'Brightness must be between -100 and 100.');
@@ -207,6 +224,7 @@ final class Conversion
         return $this->recordManipulation('brightness', [$level]);
     }
 
+    /** Adjust contrast (-100 to 100). */
     public function contrast(int $level): self
     {
         throw_if($level < -100 || $level > 100, InvalidArgumentException::class, 'Contrast must be between -100 and 100.');
@@ -214,6 +232,7 @@ final class Conversion
         return $this->recordManipulation('contrast', [$level]);
     }
 
+    /** Adjust gamma (greater than 0). */
     public function gamma(float|int $gamma): self
     {
         throw_if($gamma <= 0, InvalidArgumentException::class, 'Gamma must be greater than 0.');
@@ -221,6 +240,7 @@ final class Conversion
         return $this->recordManipulation('gamma', [(float) $gamma]);
     }
 
+    /** Pixelate with the given block size. */
     public function pixelate(int $size): self
     {
         throw_if($size < 1, InvalidArgumentException::class, 'Pixelate size must be at least 1.');
@@ -228,6 +248,7 @@ final class Conversion
         return $this->recordManipulation('pixelate', [$size]);
     }
 
+    /** Apply a color tint. */
     public function tint(string $color): self
     {
         $normalized = ltrim(strtolower(trim($color)), '#');
@@ -236,31 +257,37 @@ final class Conversion
         return $this->recordManipulation('tint', [$normalized]);
     }
 
+    /** Invert the colors. */
     public function invert(): self
     {
         return $this->recordManipulation('invert', []);
     }
 
+    /** Apply a sepia tone. */
     public function sepia(): self
     {
         return $this->recordManipulation('sepia', []);
     }
 
+    /** Rotate clockwise by the given degrees. */
     public function rotate(float|int $angle): self
     {
         return $this->recordManipulation('rotate', [(float) $angle]);
     }
 
+    /** Mirror vertically (IPX flip). */
     public function flip(): self
     {
         return $this->recordManipulation('flip', []);
     }
 
+    /** Mirror horizontally (IPX flop). */
     public function flop(): self
     {
         return $this->recordManipulation('flop', []);
     }
 
+    /** Crop a region of the image. */
     public function crop(int $width, int $height, int $x = 0, int $y = 0): self
     {
         throw_if($width < 1 || $height < 1, InvalidArgumentException::class, 'Crop dimensions must be at least 1.');
@@ -269,6 +296,7 @@ final class Conversion
         return $this->recordManipulation('crop', [$width, $height, $x, $y]);
     }
 
+    /** Trim the uniform border of the image. */
     public function trim(int $tolerance = 0): self
     {
         throw_if($tolerance < 0 || $tolerance > 100, InvalidArgumentException::class, 'Trim tolerance must be between 0 and 100.');

@@ -144,8 +144,8 @@ final readonly class GenerateResponsiveImagesAction
             ? (ImageFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? $conversion->format)->encoderName()
             : $this->responsiveFormat($media);
 
-        // Per-conversion siblings follow the conversion's format and quality
-        // (C16); originals keep the historical quality default.
+        // Per-conversion siblings follow the conversion's own format and
+        // quality; originals keep the historical quality default.
         $quality = $conversion instanceof Conversion ? $conversion->quality : 80;
         $quality = min(100, max(1, $quality));
 

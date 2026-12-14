@@ -9,7 +9,7 @@ Polymorphic media library: one `media` table stores files for any owning model, 
 | Actions | upload, update, delete, reorder, reprocess, eager/on-demand conversion, responsive images |
 | Builders | query allow-lists and searchable columns (`MediaBuilder`) |
 | Console | `media:cleanup`, `media:reprocess`, `media:regenerate` |
-| Contracts | `HasMedia` seam |
+| Contracts | `HasMedia` seam, `GeneratesConversion` and `GeneratesResponsiveImages` job contracts |
 | Conversions | `Conversion` definitions, manipulation pipeline, image generators, width calculators, `ConversionGenerator` engine |
 | Enums | processing status, media type, visibility |
 | Events | media added, conversion will start/completed, responsive images generated, collection cleared, processing failed, deleted |
@@ -22,7 +22,7 @@ Polymorphic media library: one `media` table stores files for any owning model, 
 | Providers | module, route, event wiring |
 | Rules | `AllowedFileName`, `DetectedMimeType`, `MaxFileSizeByType`, `MaxImagePixelCount` (width/height use Laravel's `dimensions` rule in the upload request) |
 | MediaCollections | collection definitions, `File` value object, fluent `FileAdder` |
-| Support | path, prefix strategy, naming, URL, download, removal, scanning, detection, temporary files, value objects |
+| Support | path, prefix strategy, naming, URL, download, removal, scanning, guards, detection, placeholders, temporary files, value objects |
 | Traits | `InteractsWithMedia` |
 
 The file count changes often; list the directory (`modules/Media/app`) instead of relying on a number here.
@@ -32,7 +32,7 @@ The file count changes often; list the directory (`modules/Media/app`) instead o
 Cross-module references are allowed only into `Contracts`, `Models`, `Traits`, and `Rules` (ADR-0045).
 
 - `HasMedia` contract: morph relation `media()`, fluent `addMedia()` (uploaded file or path), `addMediaFromDisk()`, `addMediaFromRequest()`, `addMediaFromUrl()`, `addMediaFromBase64()`, `addMediaFromStream()`, `addMediaFromString()`, `copyMedia()`, reads `getMedia()` (including `'*'`), `getFirstMedia()`, `getLastMedia()`, `loadMedia()`, URL helpers `getFirstMediaUrl()`/`getLastMediaUrl()` with collection fallbacks, ordering `reorderMedia()`, lifecycle `deletePreservingMedia()`, model registration hooks.
-- `InteractsWithMedia` implements the contract: all of the above plus `getFirstMediaPath()`, `getFirstMediaSignedUrl()`, `clearMediaCollection()`, `clearMediaCollectionExcept()`, `registerMediaCollections()`, `registerMediaConversions()`, `addMediaCollection()`, `addMediaConversion()`. Owners may declare `public bool $registerMediaConversionsUsingModelInstance = true` to let definitions read model attributes (D18 in the development plan). Definitions are built statelessly on every call.
+- `InteractsWithMedia` implements the contract: all of the above plus `getFirstMediaPath()`, `getFirstMediaSignedUrl()`, `clearMediaCollection()`, `clearMediaCollectionExcept()`, `registerMediaCollections()`, `registerMediaConversions()`, `addMediaCollection()`, `addMediaConversion()`. Owners may declare `public bool $registerMediaConversionsUsingModelInstance = true` to let definitions read the persisted owner's attributes (at the cost of one owner query per resolution). Definitions are built statelessly on every call.
 - `Media` model: polymorphic owner `model()`, uploader `uploadedBy()`, generation flags via `hasGeneratedConversion()`/`markAsConversionNotGenerated()`/`conversionPath()`, dimensions via `width()`/`height()`/`dimensions()` (from `metadata`), `human_readable_size`, `copy()`/`move()` between owners, `getAvailableUrl()`, ownership check `belongsToModel()`, visibility check `isPublic()`.
 
 Owner example: `User` implements the contract and uses the trait. It registers a single-file public `avatars` collection accepting image types and a `default` collection, plus `thumbnail` 320x320 cover webp q80 and `medium` width 1024 webp q85 for avatars and default.
@@ -46,7 +46,7 @@ Boundary rule: Media must not import IAM (ADR-0045). No production file under `m
 - Upload flow: guards run first (`UploadMediaAction`, including the per-type size limit for programmatic uploads); originals are stored as-is (bytes preserved, oriented dimensions probed into `metadata`), except uploads carrying manipulations for the original itself, which go through the image pipeline; `MediaHasBeenAdded` fires after the single save, before conversion dispatch. Attachments made on an unsaved model are queued and flushed when the model is saved (the adder then returns an unsaved placeholder media).
 - Eager conversions: `ConversionGenerator` resolves definitions (model-level plus collection-level, statelessly built), filters by collection, image-generator support, and animation (`allowAnimated()`), and dispatches each conversion by its mode (`queued`, `nonQueued`, `deferred`, or the `queue_conversions_by_default` default; a per-call `onQueue()` forces queued for definitions without an explicit mode). Generation applies per-media manipulations, then the definition's recorded manipulation pipeline (Intervention), then sizing, then format/quality, and records the outcome in `generated_conversions` atomically. Deterministic failures are flags, not job retries.
 - On-demand modifiers: cache key and ETag derive from version, id, modifiers, and format (`MediaModifierController`), `If-None-Match` returns 304, generation is guarded by a 60 second lock with a 10 second block, public responses get max-age while private ones get `private, no-store`. The endpoint reuses the conversion engine with an anonymous definition built from the URL.
-- Responsive images: target widths come from the configured `WidthCalculator` (`media.responsive.width_calculator`; `FixedWidthCalculator` uses `media.responsive.widths`, `FileSizeOptimizedWidthCalculator` steps down roughly 30 percent per width) and never exceed the source width (`GenerateResponsiveImagesAction`). Generation runs for the original when the collection opted in with `withResponsiveImages()`, and per conversion when the conversion opted in. Optional tiny blurred placeholders (`media.responsive.use_tiny_placeholders`) are embedded as data URIs in each entry.
+- Responsive images: target widths come from the configured `WidthCalculator` (`media.responsive.width_calculator`; `FixedWidthCalculator` uses `media.responsive.widths`, `FileSizeOptimizedWidthCalculator` steps down roughly 30 percent per width) and never exceed the source width (`GenerateResponsiveImagesAction`). Generation runs for the original when the collection opted in with `withResponsiveImages()`, and per conversion when the conversion opted in. Optional placeholders (`media.placeholder.enabled`, with a `TinyPlaceholderGenerator` strategy such as `BlurredPlaceholder` or `DominantColorPlaceholder`) are embedded per entry and exposed through `getPlaceholder()`/`getPlaceholderColor()`.
 - URLs: `Media::url()` returns null for private media and resolves conversions through the conversion-aware `MediaUrlGenerator`; `signedUrl($ttl, $conversion)` signs `api.v1.media.file` or `api.v1.media.file.conversion`; `getTemporaryUrl($expiration, $conversion)` tries the disk temporary URL and falls back to the signed routes for local disks; `media.version_urls` appends `?v={timestamp}`; `getSrcset($conversion)` and `getResponsiveImageUrls($conversion)` read the per-conversion responsive entries (responsive sibling URLs are built from the conversion disk directly).
 
 ## Limits
@@ -110,6 +110,12 @@ Permissions are `media.view`, `media.create`, `media.delete` (`PermissionEnum`),
 ## Tests
 
 Module tests live under `tests/Feature` and `tests/Unit` only. Feature tests are grouped by domain (`Http`, `Conversion`, `Responsive`, `Storage`, `Collections`), shared test doubles live in `tests/Feature/Support` with `Fake`/`Spy`/`Stub` suffixes, and unit tests mirror the `app` namespaces.
+
+## Documentation
+
+- [Usage guide](docs/usage.md): collections, conversions, upload sources, retrieval, private media, modifiers, responsive images, commands, recipes.
+- [Customization guide](docs/customization.md): full config reference, replacing every strategy, morph maps, known limitations.
+- [Operations runbook](docs/operations.md): structured logs, processing states, queue retries, cleanup, incident playbook.
 
 ## Related ADRs
 

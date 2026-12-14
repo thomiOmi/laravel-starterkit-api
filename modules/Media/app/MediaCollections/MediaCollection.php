@@ -52,6 +52,7 @@ final class MediaCollection
 
     public function __construct(public string $name) {}
 
+    /** Keep only one file: a new upload replaces the previous one. */
     public function singleFile(): self
     {
         $this->singleFile = true;
@@ -59,6 +60,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Keep at most the given number of files, deleting the oldest on overflow. */
     public function onlyKeepLatest(int $limit): self
     {
         throw_if($limit < 1, InvalidArgumentException::class, 'Collection size limit must be at least 1.');
@@ -68,6 +70,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Set the access visibility (public or private) for this collection. */
     public function visibility(string $visibility): self
     {
         $this->visibility = $visibility;
@@ -103,6 +106,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Restrict accepted files with a callback receiving a File value object and the owner. */
     public function acceptsFile(callable $callback): self
     {
         $this->acceptsFile = $callback;
@@ -110,6 +114,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Opt the collection into responsive image generation. */
     public function withResponsiveImages(bool $generate = true): self
     {
         $this->generateResponsiveImages = $generate;
@@ -117,6 +122,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Store originals of this collection on the given disk. */
     public function useDisk(string $disk): self
     {
         $this->disk = $disk;
@@ -124,6 +130,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Store derivatives of this collection on the given disk. */
     public function storeConversionsOnDisk(string $disk): self
     {
         $this->conversionsDisk = $disk;
@@ -131,6 +138,7 @@ final class MediaCollection
         return $this;
     }
 
+    /** Register conversions scoped to this collection. */
     public function registerMediaConversions(Closure $callback): self
     {
         $this->mediaConversionsCallback = $callback;

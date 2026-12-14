@@ -326,6 +326,7 @@ class Media extends Model
         return $this->versionedUrl($url);
     }
 
+    /** Get the public URL (null for private media or missing conversions). */
     public function getUrl(?string $conversion = null): ?string
     {
         return $this->url($conversion);
@@ -365,11 +366,13 @@ class Media extends Model
         return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration, $conversion);
     }
 
+    /** Alias of url(). */
     public function getFullUrl(?string $conversion = null): ?string
     {
         return $this->url($conversion);
     }
 
+    /** Get the stored path of the original or of a named conversion. */
     public function getPath(?string $conversion = null): ?string
     {
         if ($conversion === null || $conversion === '') {
@@ -451,6 +454,7 @@ class Media extends Model
         return $url.$separator.'v='.$version;
     }
 
+    /** Get the URL, or the given fallback when it is unavailable. */
     public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
     {
         return $this->url($conversion) ?? $fallback;
@@ -681,6 +685,7 @@ class Media extends Model
         return $result;
     }
 
+    /** Read a custom property with a default. */
     public function getCustomProperty(string $name, mixed $default = null): mixed
     {
         $props = $this->custom_properties;
@@ -692,6 +697,7 @@ class Media extends Model
         return $props[$name] ?? $default;
     }
 
+    /** Set a custom property (persist with save()). */
     public function setCustomProperty(string $name, mixed $value): self
     {
         $props = is_array($this->custom_properties) ? $this->custom_properties : [];
@@ -701,6 +707,7 @@ class Media extends Model
         return $this;
     }
 
+    /** Remove a custom property (persist with save()). */
     public function forgetCustomProperty(string $name): self
     {
         $props = is_array($this->custom_properties) ? $this->custom_properties : [];
@@ -710,6 +717,7 @@ class Media extends Model
         return $this;
     }
 
+    /** Determine whether a custom property exists. */
     public function hasCustomProperty(string $name): bool
     {
         $props = $this->custom_properties;

@@ -15,6 +15,7 @@ use Modules\Media\Support\Detection\MediaMimeType;
  */
 final class DetectedMimeType implements ValidationRule
 {
+    /** Reject blocked or extension-mismatched content MIME types. */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {

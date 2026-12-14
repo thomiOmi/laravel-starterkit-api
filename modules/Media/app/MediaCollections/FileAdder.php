@@ -107,6 +107,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Set the media name (defaults to the stored file name). */
     public function usingName(string $name): self
     {
         $this->name = $name;
@@ -114,11 +115,13 @@ final class FileAdder
         return $this;
     }
 
+    /** Alias of usingName(). */
     public function setName(string $name): self
     {
         return $this->usingName($name);
     }
 
+    /** Set the stored file name. */
     public function usingFileName(string $fileName): self
     {
         $this->fileName = $fileName;
@@ -126,6 +129,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Alias of usingFileName(). */
     public function setFileName(string $fileName): self
     {
         return $this->usingFileName($fileName);
@@ -173,6 +177,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Keep the source file after storing instead of moving it. */
     public function preservingOriginal(bool $preserveOriginal = true): self
     {
         $this->preservingOriginal = $preserveOriginal;
@@ -180,6 +185,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Replace the default file name sanitizer with the given callable. */
     public function sanitizingFileName(callable $callback): self
     {
         $this->sanitizer = $callback;
@@ -187,6 +193,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Store this upload on the given disk, overriding the collection disk. */
     public function withDisk(string $disk): self
     {
         $this->disk = $disk;
@@ -194,6 +201,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Store this upload derivatives on the given disk. */
     public function storingConversionsOnDisk(string $disk): self
     {
         $this->conversionsDisk = $disk;
@@ -201,6 +209,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Generate responsive siblings for this upload. */
     public function withResponsiveImages(bool $generate = true): self
     {
         $this->generateResponsiveImages = $generate;
@@ -208,6 +217,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Set an explicit order_column for this upload. */
     public function setOrder(?int $order): self
     {
         $this->order = $order;
@@ -215,6 +225,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Force queued processing for this upload and select the queue. */
     public function onQueue(?string $queue = null): self
     {
         $this->onQueue = $queue ?? 'default';
@@ -222,6 +233,7 @@ final class FileAdder
         return $this;
     }
 
+    /** Generate responsive siblings only when the condition is true. */
     public function withResponsiveImagesIf(bool|callable $condition): self
     {
         $generate = is_callable($condition) ? $condition() : $condition;

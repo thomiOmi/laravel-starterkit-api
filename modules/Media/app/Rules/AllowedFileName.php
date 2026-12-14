@@ -11,6 +11,7 @@ use Modules\Media\Support\Guards\DisallowedExtensions;
 
 final class AllowedFileName implements ValidationRule
 {
+    /** Reject executable or scriptable file name segments. */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {

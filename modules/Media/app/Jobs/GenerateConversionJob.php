@@ -35,6 +35,7 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
         public readonly string $conversionName,
     ) {}
 
+    /** Generate the configured conversion and refresh the aggregate media status. */
     public function handle(ConversionGenerator $generator): void
     {
         $media = Media::query()->find($this->mediaId);
