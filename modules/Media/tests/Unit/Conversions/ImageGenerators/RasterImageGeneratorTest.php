@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
+
+covers(RasterImageGenerator::class);
+
+it('rejects raster formats the GD driver cannot decode', function (string $mimeType): void {
+    expect((new RasterImageGenerator)->supports($mimeType))->toBeFalse();
+})->with([
+    'image/tiff',
+    'image/psd',
+    'image/jp2',
+    'image/jxl',
+    'image/eps',
+    'image/heic',
+    'image/svg+xml',
+]);
+
+it('accepts common raster formats the GD driver can decode', function (string $mimeType): void {
+    expect((new RasterImageGenerator)->supports($mimeType))->toBeTrue();
+})->with([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'image/bmp',
+]);

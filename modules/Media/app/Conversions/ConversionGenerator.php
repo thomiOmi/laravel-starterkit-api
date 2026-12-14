@@ -230,12 +230,17 @@ final readonly class ConversionGenerator
      *
      * Atomic JSON path updates require a non-null object to add keys to;
      * the keys themselves are only created when a conversion is attempted,
-     * so key presence means "attempted" for status aggregation.
+     * so key presence means "attempted" for status aggregation. An empty
+     * PHP array is stored as a JSON array, which JSON path updates cannot
+     * extend, so it is rewritten as an object.
      */
     public function initializeFlags(Media $media): void
     {
-        if (! is_array($media->generated_conversions)) {
-            $media->forceFill(['generated_conversions' => []])->save();
+        if (! is_array($media->generated_conversions) || $media->generated_conversions === []) {
+            DB::table($media->getTable())
+                ->where('id', $media->getKey())
+                ->update(['generated_conversions' => '{}']);
+            $media->refresh();
         }
     }
 

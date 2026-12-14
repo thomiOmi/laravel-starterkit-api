@@ -64,7 +64,7 @@ describe('Media extension guard', function (): void {
             'collection_name' => 'avatars',
         ]);
 
-        assertProblemResponse($response, 400);
+        assertProblemResponse($response, 422);
     });
 
     it('rejects programmatically attached files the collection refuses', function (): void {

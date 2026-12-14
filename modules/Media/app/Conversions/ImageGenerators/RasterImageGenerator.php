@@ -10,7 +10,7 @@ use Override;
 final readonly class RasterImageGenerator implements ImageGenerator
 {
     /** @var array<int, string> */
-    private const array UNDECODABLE_MIMES = ['image/heic', 'image/heif', 'image/svg+xml'];
+    private const array UNDECODABLE_MIMES = ['image/heic', 'image/heif', 'image/svg+xml', 'image/tiff', 'image/psd', 'image/jp2', 'image/jxl', 'image/eps'];
 
     #[Override]
     public function supports(string $mimeType): bool

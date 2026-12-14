@@ -9,9 +9,11 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\SuccessResponse;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Http\Requests\V1\MediaUploadRequest;
 use Modules\Media\Http\Resources\MediaResource;
+use Modules\Media\MediaCollections\MediaCollectionRejectsFile;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MediaUploadController extends Controller
@@ -29,7 +31,12 @@ final readonly class MediaUploadController extends Controller
     {
         abort_unless($currentUser instanceof Model, Response::HTTP_INTERNAL_SERVER_ERROR, 'Invalid user model');
 
-        $result = $this->uploadMedia->handle($request->payload(), $currentUser, $currentUser);
+        try {
+            $result = $this->uploadMedia->handle($request->payload(), $currentUser, $currentUser);
+        } catch (MediaCollectionRejectsFile $exception) {
+            throw ValidationException::withMessages(['file' => $exception->getMessage()]);
+        }
+
         $result['media']->loadMissing('model');
 
         return new SuccessResponse(

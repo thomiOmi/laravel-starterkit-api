@@ -18,6 +18,7 @@ use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\MediaCollections\File;
 use Modules\Media\MediaCollections\MediaCollection;
+use Modules\Media\MediaCollections\MediaCollectionRejectsFile;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Support\Detection\FileHash;
@@ -437,14 +438,14 @@ final readonly class UploadMediaAction
         }
 
         if ($collection->acceptsMimeTypes !== [] && ! in_array($detectedMime, $collection->acceptsMimeTypes, true)) {
-            throw new InvalidArgumentException(__('validation.media_not_accepted'));
+            throw new MediaCollectionRejectsFile(__('validation.media_not_accepted'));
         }
 
         if ($collection->acceptsExtensions !== []) {
             $finalExtension = strtolower(pathinfo($payload->file->getClientOriginalName(), PATHINFO_EXTENSION));
 
             if (! in_array($finalExtension, $collection->acceptsExtensions, true)) {
-                throw new InvalidArgumentException(__('validation.media_not_accepted'));
+                throw new MediaCollectionRejectsFile(__('validation.media_not_accepted'));
             }
         }
 
@@ -458,7 +459,7 @@ final readonly class UploadMediaAction
             );
 
             if ($acceptsFile($candidate, $model) !== true) {
-                throw new InvalidArgumentException(__('validation.media_not_accepted'));
+                throw new MediaCollectionRejectsFile(__('validation.media_not_accepted'));
             }
         }
     }
@@ -617,8 +618,8 @@ final readonly class UploadMediaAction
                             'metadata' => $metadata,
                             'manipulations' => $payload->manipulations,
                             'custom_properties' => $existing->custom_properties,
-                            'generated_conversions' => [],
-                            'responsive_images' => [],
+                            'generated_conversions' => (object) [],
+                            'responsive_images' => (object) [],
                             'order_column' => $existing->order_column,
                         ]);
 
@@ -659,8 +660,8 @@ final readonly class UploadMediaAction
                     'original_name' => $file->getClientOriginalName(),
                     'sha256' => $this->hashStoredFile($disk, $fullPath),
                     'manipulations' => $payload->manipulations,
-                    'generated_conversions' => [],
-                    'responsive_images' => [],
+                    'generated_conversions' => (object) [],
+                    'responsive_images' => (object) [],
                     'metadata' => $metadata,
                     'custom_properties' => null,
                     'order_column' => $nextOrder,
