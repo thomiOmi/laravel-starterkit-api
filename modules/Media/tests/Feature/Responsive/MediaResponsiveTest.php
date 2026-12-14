@@ -77,6 +77,24 @@ describe('Media responsive images', function (): void {
         }
     });
 
+    it('stores a distinct file for each responsive width', function (): void {
+        $owner = responsiveOwner();
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
+            ->toMediaCollection('gallery');
+
+        $responsive = $media->fresh()->responsive_images['original'] ?? [];
+
+        $paths = array_map(static fn (array $entry): string => $entry['path'], array_values($responsive));
+
+        expect($paths)->toHaveCount(2)
+            ->and(array_unique($paths))->toHaveCount(2);
+
+        foreach ($paths as $path) {
+            Storage::disk($media->disk)->assertExists($path);
+        }
+    });
+
     it('reads originals from the source disk and writes responsive files to the conversion disk', function (): void {
         Storage::fake('attachments');
         $owner = responsiveOwner();

@@ -19,7 +19,7 @@ final class EvilPhpFileNamerFake implements MediaFileNamer
         return 'evil-'.$conversion->name.'.php';
     }
 
-    public function responsiveFileName(string $fileName): string
+    public function responsiveFileName(string $fileName, int $width): string
     {
         return $fileName;
     }

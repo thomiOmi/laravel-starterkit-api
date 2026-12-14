@@ -6,6 +6,12 @@ namespace Modules\Media\Support\FileNamer;
 
 use Modules\Media\Support\Conversions\Conversion;
 
+/**
+ * Names originals verbatim and makes every derivative name unique.
+ *
+ * Conversions append the conversion name and responsive siblings append the
+ * target width, so two derivatives of the same media never share a path.
+ */
 final readonly class DefaultFileNamer implements MediaFileNamer
 {
     public function originalFileName(string $fileName): string
@@ -23,8 +29,13 @@ final readonly class DefaultFileNamer implements MediaFileNamer
         return $extension !== '' ? $converted.'.'.$extension : $converted;
     }
 
-    public function responsiveFileName(string $fileName): string
+    public function responsiveFileName(string $fileName, int $width): string
     {
-        return $fileName;
+        $name = pathinfo($fileName, PATHINFO_FILENAME);
+        $extension = pathinfo($fileName, PATHINFO_EXTENSION);
+
+        $responsive = $name.'-'.$width;
+
+        return $extension !== '' ? $responsive.'.'.$extension : $responsive;
     }
 }

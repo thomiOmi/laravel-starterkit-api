@@ -24,7 +24,7 @@ describe('Media file namer', function (): void {
 
         expect($namer->originalFileName('abc123.png'))->toBe('abc123.png')
             ->and($namer->conversionFileName('abc123.webp', new Conversion('thumbnail')))->toBe('abc123-thumbnail.webp')
-            ->and($namer->responsiveFileName('abc123.webp'))->toBe('abc123.webp');
+            ->and($namer->responsiveFileName('abc123.webp', 320))->toBe('abc123-320.webp');
     });
 
     it('keeps hash-based paths by default on upload', function (): void {

@@ -19,7 +19,7 @@ final class TakenNameFileNamerFake implements MediaFileNamer
         return 'taken-'.$conversion->name.'.webp';
     }
 
-    public function responsiveFileName(string $fileName): string
+    public function responsiveFileName(string $fileName, int $width): string
     {
         return $fileName;
     }

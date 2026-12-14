@@ -151,7 +151,7 @@ final readonly class GenerateResponsiveImagesAction
 
         $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality($quality);
 
-        $fileName = pathinfo(resolve(MediaFileNamer::class)->responsiveFileName($media->file_name), PATHINFO_FILENAME).'.'.$format;
+        $fileName = pathinfo(resolve(MediaFileNamer::class)->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format;
         $directory = $conversion instanceof Conversion
             ? $media->getResponsiveImagesDirectory().'/'.$conversion->name
             : $media->getResponsiveImagesDirectory();

@@ -20,6 +20,6 @@ interface MediaFileNamer
     /** Name a generated conversion file. */
     public function conversionFileName(string $fileName, Conversion $conversion): string;
 
-    /** Name a responsive sibling file. */
-    public function responsiveFileName(string $fileName): string;
+    /** Name a responsive sibling file for the given width. */
+    public function responsiveFileName(string $fileName, int $width): string;
 }

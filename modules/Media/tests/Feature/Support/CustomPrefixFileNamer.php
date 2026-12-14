@@ -24,7 +24,7 @@ final class CustomPrefixFileNamer implements MediaFileNamer
         return $extension !== '' ? $converted.'.'.$extension : $converted;
     }
 
-    public function responsiveFileName(string $fileName): string
+    public function responsiveFileName(string $fileName, int $width): string
     {
         return $fileName;
     }
