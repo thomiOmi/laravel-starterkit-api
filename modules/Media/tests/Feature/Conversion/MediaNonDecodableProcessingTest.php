@@ -23,6 +23,9 @@ describe('formats with no decodable still image', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         Event::fake([MessageLogged::class, MediaProcessingFailed::class]);
+        // The skip contract below is GD-specific: GD cannot decode these
+        // formats, so no conversion is attempted.
+        config(['images.default' => 'gd']);
     });
 
     /**
@@ -100,4 +103,23 @@ describe('formats with no decodable still image', function (): void {
         'heif' => ['image/heif', 'heif', 'heif', 0],
         'avif' => ['image/avif', 'avif', 'avif', function_exists('imageavif') ? 1 : 0],
     ]);
+
+    it('records a failed conversion when Imagick cannot decode the bytes', function (): void {
+        config(['images.default' => 'imagick']);
+        $owner = convertingOwner();
+        $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne([
+            'mime_type' => 'image/heic',
+            'file_name' => 'probe.heic',
+            'processing_status' => 'pending',
+        ]);
+        Storage::disk($media->disk)->put($media->getPath() ?? '', 'heic fixture');
+
+        new GenerateConversionJob((string) $media->id, 'thumb')->handle(resolve(ConversionGenerator::class));
+
+        $processed = $media->fresh();
+        throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
+
+        expect($processed->processing_status->value)->toBe('failed')
+            ->and($processed->processing_error)->toBe('Conversion failed: thumb');
+    })->skip(! extension_loaded('imagick'), 'Imagick extension is not available.');
 });

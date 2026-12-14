@@ -6,6 +6,10 @@ use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
 
 covers(RasterImageGenerator::class);
 
+beforeEach(function (): void {
+    config(['images.default' => 'gd']);
+});
+
 it('rejects raster formats the GD driver cannot decode', function (string $mimeType): void {
     expect((new RasterImageGenerator)->supports($mimeType))->toBeFalse();
 })->with([
@@ -26,4 +30,15 @@ it('accepts common raster formats the GD driver can decode', function (string $m
     'image/webp',
     'image/gif',
     'image/bmp',
+]);
+
+it('accepts formats only the Imagick driver can decode when Imagick is active', function (string $mimeType): void {
+    config(['images.default' => 'imagick']);
+
+    expect((new RasterImageGenerator)->supports($mimeType))->toBeTrue();
+})->with([
+    'image/tiff',
+    'image/heic',
+    'image/psd',
+    'image/jp2',
 ]);

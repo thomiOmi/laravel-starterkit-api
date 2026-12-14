@@ -15,7 +15,17 @@ final readonly class RasterImageGenerator implements ImageGenerator
     #[Override]
     public function supports(string $mimeType): bool
     {
-        if (! str_starts_with($mimeType, 'image/') || in_array($mimeType, self::UNDECODABLE_MIMES, true)) {
+        if (! str_starts_with($mimeType, 'image/')) {
+            return false;
+        }
+
+        // Imagick's delegates decide decodability; a format this build cannot
+        // read is recorded as a failed conversion flag by the engine.
+        if (config()->string('images.default', 'gd') === 'imagick') {
+            return true;
+        }
+
+        if (in_array($mimeType, self::UNDECODABLE_MIMES, true)) {
             return false;
         }
 
