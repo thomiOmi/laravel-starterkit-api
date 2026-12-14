@@ -6,10 +6,11 @@ use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\MediaPrefix;
+use Modules\Media\Support\Prefix\DefaultMediaPrefix;
+use Modules\Media\Support\Prefix\MediaPrefix;
 use Modules\Media\Support\StorageOptions;
 
-covers(MediaPrefix::class);
+covers(DefaultMediaPrefix::class);
 covers(StorageOptions::class);
 
 describe('Media storage prefix', function (): void {
@@ -20,9 +21,11 @@ describe('Media storage prefix', function (): void {
     });
 
     it('builds paths without a prefix by default', function (): void {
-        expect(MediaPrefix::basePath('avatars', 'photo.webp'))->toBe('avatars/photo.webp')
-            ->and(MediaPrefix::directory('avatars'))->toBe('avatars')
-            ->and(MediaPrefix::join('conversions/derived', 'abc', 'w32-hash.webp'))->toBe('conversions/derived/abc/w32-hash.webp');
+        $prefix = resolve(MediaPrefix::class);
+
+        expect($prefix->basePath('avatars', 'photo.webp'))->toBe('avatars/photo.webp')
+            ->and($prefix->directory('avatars'))->toBe('avatars')
+            ->and($prefix->join('conversions/derived', 'abc', 'w32-hash.webp'))->toBe('conversions/derived/abc/w32-hash.webp');
     });
 
     it('merges only visibility by default for storage options', function (): void {

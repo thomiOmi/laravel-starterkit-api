@@ -20,11 +20,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
-use Illuminate\Support\Str;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\Conversion;
@@ -37,6 +35,7 @@ use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
+use Modules\Media\Support\TemporaryFiles;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use RuntimeException;
 
@@ -494,8 +493,7 @@ class Media extends Model
         $stream = Storage::disk($this->disk)->readStream($sourcePath);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
-        Storage::disk('local')->makeDirectory('media-temp');
-        $tempPath = Storage::disk('local')->path('media-temp/media-copy-'.Str::ulid());
+        $tempPath = TemporaryFiles::create('media-copy');
 
         try {
             $out = fopen($tempPath, 'wb');
@@ -529,9 +527,7 @@ class Media extends Model
                 fclose($stream);
             }
 
-            if (is_file($tempPath)) {
-                File::delete($tempPath);
-            }
+            TemporaryFiles::delete($tempPath);
         }
     }
 

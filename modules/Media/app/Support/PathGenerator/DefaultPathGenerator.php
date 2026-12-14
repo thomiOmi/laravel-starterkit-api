@@ -5,23 +5,27 @@ declare(strict_types=1);
 namespace Modules\Media\Support\PathGenerator;
 
 use Modules\Media\Models\Media;
-use Modules\Media\Support\MediaPrefix;
+use Modules\Media\Support\Prefix\MediaPrefix;
 
 final readonly class DefaultPathGenerator implements MediaPathGenerator
 {
+    public function __construct(
+        private MediaPrefix $prefix,
+    ) {}
+
     public function getPath(Media $media): string
     {
-        return MediaPrefix::basePath($media->collection_name, $media->file_name);
+        return $this->prefix->basePath($media->collection_name, $media->file_name);
     }
 
     public function getPathForConversions(Media $media): string
     {
-        return MediaPrefix::join('conversions', (string) $media->id);
+        return $this->prefix->join('conversions', (string) $media->id);
     }
 
     public function getPathForDerivedConversions(Media $media): string
     {
-        return MediaPrefix::join('conversions/derived', (string) $media->id);
+        return $this->prefix->join('conversions/derived', (string) $media->id);
     }
 
     public function getPathForResponsiveImages(Media $media): string

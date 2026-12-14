@@ -16,6 +16,8 @@ use Modules\Media\Support\FileRemover\DefaultFileRemover;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
+use Modules\Media\Support\Prefix\DefaultMediaPrefix;
+use Modules\Media\Support\Prefix\MediaPrefix;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\Scanners\NullScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
@@ -62,6 +64,11 @@ class MediaServiceProvider extends ModuleServiceProvider
     #[Override]
     public function register(): void
     {
+        // Bound before parent::register(): module commands are resolved during
+        // that call, so constructor dependencies of commands must already be
+        // available in the container.
+        $this->app->singleton(fn (): MediaPrefix => new DefaultMediaPrefix);
+
         parent::register();
 
         $this->app->singleton(function (): MediaUrlGenerator {
@@ -80,7 +87,13 @@ class MediaServiceProvider extends ModuleServiceProvider
                 $class = DefaultPathGenerator::class;
             }
 
-            return new $class;
+            // Resolved through the container so each generator receives its
+            // own constructor dependencies (e.g. the media prefix strategy).
+            $generator = $this->app->make($class);
+
+            return $generator instanceof MediaPathGenerator
+                ? $generator
+                : $this->app->make(DefaultPathGenerator::class);
         });
         $this->app->singleton(function (): MediaFileNamer {
             $class = config()->string('media.file_namer', DefaultFileNamer::class);

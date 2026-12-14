@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\Format;
@@ -31,6 +30,7 @@ use Modules\Media\Models\Media;
 use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\StorageOptions;
+use Modules\Media\Support\TemporaryFiles;
 use RuntimeException;
 use Throwable;
 
@@ -659,8 +659,7 @@ final readonly class ConversionGenerator
         $stream = Storage::disk($media->disk)->readStream($path);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
-        Storage::disk('local')->makeDirectory('media-temp');
-        $tempPath = Storage::disk('local')->path('media-temp/'.Str::ulid());
+        $tempPath = TemporaryFiles::create('media-conversion');
 
         try {
             $out = fopen($tempPath, 'wb');

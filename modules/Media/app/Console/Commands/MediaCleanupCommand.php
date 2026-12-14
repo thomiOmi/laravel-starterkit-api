@@ -10,12 +10,18 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\MediaPrefix;
+use Modules\Media\Support\Prefix\MediaPrefix;
 
 #[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files}')]
 #[Description('Report orphan media files without DB records (deletes only with --force)')]
 final class MediaCleanupCommand extends Command
 {
+    public function __construct(
+        private readonly MediaPrefix $mediaPrefix,
+    ) {
+        parent::__construct();
+    }
+
     public function handle(): int
     {
         $destructive = (bool) $this->option('force') && ! (bool) $this->option('dry-run');
@@ -30,8 +36,8 @@ final class MediaCleanupCommand extends Command
         $orphans = [];
         $ignored = [];
         $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
-        $scanRoot = MediaPrefix::prefix();
-        $derivedPrefix = MediaPrefix::join('conversions/derived');
+        $scanRoot = $this->mediaPrefix->prefix();
+        $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
 
         // Scan both configured disks once; an orphan is kept with its disk so
         // deletion never touches the wrong storage.
@@ -136,11 +142,11 @@ final class MediaCleanupCommand extends Command
 
         foreach (Media::query()->distinct()->pluck('collection_name')->all() as $collection) {
             if (is_string($collection) && $collection !== '') {
-                $directories[] = MediaPrefix::directory($collection);
+                $directories[] = $this->mediaPrefix->directory($collection);
             }
         }
 
-        $directories[] = MediaPrefix::join('conversions');
+        $directories[] = $this->mediaPrefix->join('conversions');
 
         return array_values(array_unique($directories));
     }

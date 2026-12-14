@@ -11,13 +11,14 @@ use Modules\Media\Support\Detection\ImageDimensions;
 use Modules\Media\Support\Detection\MediaMimeType;
 
 /**
- * Rejects images whose probed dimensions exceed the configured limits.
+ * Rejects images whose total pixel count exceeds the configured maximum.
  *
- * Probing uses getimagesize (no full decode) so decompression bombs are
- * rejected before the GD/Imagick pipeline allocates memory. Non-images
- * always pass; the mime rules own those.
+ * Width and height caps are covered by Laravel's dimensions rule in the
+ * request; this rule adds the pixel-count cap that protects against
+ * decompression bombs regardless of image shape. Probing uses getimagesize
+ * (no full decode) and non-images always pass; the mime rules own those.
  */
-final class ImageDimensionLimits implements ValidationRule
+final class MaxImagePixelCount implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
@@ -37,11 +38,10 @@ final class ImageDimensionLimits implements ValidationRule
             return;
         }
 
-        $maxWidth = config()->integer('media.image.max_width', 8000);
-        $maxHeight = config()->integer('media.image.max_height', 8000);
+        $dimensions = ImageDimensions::measure($realPath);
         $maxPixels = config()->integer('media.image.max_pixels', 25000000);
 
-        if (ImageDimensions::exceedsLimits($realPath, $maxWidth, $maxHeight, $maxPixels)) {
+        if ($dimensions !== null && $maxPixels < $dimensions['width'] * $dimensions['height']) {
             $fail(__('validation.media_dimensions_exceeded'));
         }
     }
