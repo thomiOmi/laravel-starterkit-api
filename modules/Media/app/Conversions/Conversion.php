@@ -330,8 +330,20 @@ final class Conversion
      */
     public static function fromModifiers(string $modifiers, string $name = 'modifier'): self
     {
-        $parsed = self::parseModifiers($modifiers);
+        return self::fromParsed(self::parseModifiers($modifiers), $name);
+    }
 
+    /**
+     * Build a conversion from an already parsed modifiers array.
+     *
+     * Callers that need both the parsed array (cache keys, derived paths) and
+     * the definition should parse once and use this method, instead of
+     * parsing again through fromModifiers().
+     *
+     * @param  array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int, rotate?: float, flip?: bool, flop?: bool, grayscale?: bool, blur?: int, sharpen?: int, gamma?: float, tint?: string, negate?: bool, brightness?: int, contrast?: int, trim?: int, extract?: string, pos?: string, background?: string}  $parsed
+     */
+    public static function fromParsed(array $parsed, string $name = 'modifier'): self
+    {
         $instance = new self($name);
 
         if (isset($parsed['w'])) {

@@ -38,13 +38,12 @@ final readonly class MediaModifierController extends Controller
         }
 
         try {
-            /** @var array<string, mixed> $parsed */
             $parsed = Conversion::parse($modifiers);
         } catch (InvalidArgumentException $invalidArgumentException) {
             throw ValidationException::withMessages(['modifiers' => $invalidArgumentException->getMessage()]);
         }
 
-        $format = ImageFormat::fromName(isset($parsed['f']) && is_string($parsed['f']) ? $parsed['f'] : 'webp')->extension();
+        $format = ImageFormat::fromName($parsed['f'] ?? 'webp')->extension();
 
         $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
         $cacheKey = Conversion::toCacheKey($parsed, $version);
@@ -81,7 +80,7 @@ final readonly class MediaModifierController extends Controller
 
         try {
             if (! $this->conversionExists($media, $conversionPath)) {
-                $generated = $this->conversionAction->handle($media, Conversion::fromModifiers($modifiers), $conversionPath);
+                $generated = $this->conversionAction->handle($media, Conversion::fromParsed($parsed), $conversionPath);
 
                 if (! $generated) {
                     throw ValidationException::withMessages(['media' => __('validation.media_not_transformable')]);

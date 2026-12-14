@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Media\Http\Resources;
 
 use App\Concerns\FormatDate;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Media\Contracts\HasMedia;
@@ -66,25 +65,10 @@ class MediaResource extends JsonResource
             $conversions[(string) $name] = (bool) $generated ? $media->url((string) $name) : null;
         }
 
-        // Fallback handling: prefer eager-loaded morph `model` to avoid N+1, fallback to query only for single-show.
+        // Prefer the eager-loaded morph owner to avoid N+1; resolvedOwner()
+        // handles a morph map and caches the lookup for single-show.
         $fallbackUrl = null;
-
-        $resourceModel = null;
-
-        if ($media->relationLoaded('model') && $media->getAttribute('model') instanceof HasMedia) {
-            $resourceModel = $media->getAttribute('model');
-        } elseif ($media->model_type !== null && $media->model_id !== null) {
-            $modelClass = $media->model_type;
-
-            if ($modelClass !== '' && class_exists($modelClass) && is_a($modelClass, Model::class, true)) {
-                /** @var class-string<Model> $modelClass */
-                $found = $modelClass::query()->whereKey($media->model_id)->first();
-
-                if ($found instanceof HasMedia) {
-                    $resourceModel = $found;
-                }
-            }
-        }
+        $resourceModel = $media->resolvedOwner();
 
         if ($resourceModel instanceof HasMedia) {
             $collection = $resourceModel->getMediaCollection($media->collection_name);

@@ -21,101 +21,85 @@ final readonly class DefaultDownloader implements MediaDownloader
 
         $maxBytes = config()->integer('media.max_file_size');
         $tempPath = TemporaryFiles::create('media-download');
+        $completed = false;
 
         try {
-            $response = Http::withHeaders($headers)
-                ->withOptions([
-                    'verify' => config()->boolean('media.downloader_ssl', true),
-                    // Redirects are disabled so every destination remains subject to SSRF validation.
-                    'allow_redirects' => false,
-                    'stream' => true,
-                ])
-                ->timeout(config()->integer('media.downloader_timeout', 10))
-                ->get($url);
-        } catch (Throwable $throwable) {
-            TemporaryFiles::delete($tempPath);
-            Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
+            try {
+                $response = Http::withHeaders($headers)
+                    ->withOptions([
+                        'verify' => config()->boolean('media.downloader_ssl', true),
+                        // Redirects are disabled so every destination remains subject to SSRF validation.
+                        'allow_redirects' => false,
+                        'stream' => true,
+                    ])
+                    ->timeout(config()->integer('media.downloader_timeout', 10))
+                    ->get($url);
+            } catch (Throwable $throwable) {
+                Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
 
-            throw new InvalidArgumentException('Failed to fetch remote file.', $throwable->getCode(), $throwable);
-        }
-
-        if (! $response->successful()) {
-            TemporaryFiles::delete($tempPath);
-            Log::warning('Media download failed.', ['url' => $url, 'status' => $response->status()]);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        $contentLength = $response->header('Content-Length');
-
-        if (ctype_digit($contentLength) && (int) $contentLength > $maxBytes) {
-            TemporaryFiles::delete($tempPath);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        // Stream to the temp file with the byte cap enforced during the copy,
-        // so a hostile or endless body cannot exhaust memory or fill the disk
-        // beyond the configured limit before validation runs.
-        $out = @fopen($tempPath, 'wb');
-
-        if ($out === false) {
-            TemporaryFiles::delete($tempPath);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        $stream = $response->toPsrResponse()->getBody();
-        $written = 0;
-
-        while (! $stream->eof()) {
-            $chunk = $stream->read(8192);
-
-            if ($chunk === '') {
-                break;
+                throw new InvalidArgumentException('Failed to fetch remote file.', $throwable->getCode(), $throwable);
             }
 
-            $written += strlen($chunk);
-
-            if ($written > $maxBytes) {
-                fclose($out);
-                TemporaryFiles::delete($tempPath);
+            if (! $response->successful()) {
+                Log::warning('Media download failed.', ['url' => $url, 'status' => $response->status()]);
 
                 throw new InvalidArgumentException('Failed to fetch remote file.');
             }
 
-            fwrite($out, $chunk);
+            $contentLength = $response->header('Content-Length');
+
+            throw_if(ctype_digit($contentLength) && (int) $contentLength > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            // Stream to the temp file with the byte cap enforced during the copy,
+            // so a hostile or endless body cannot exhaust memory or fill the disk
+            // beyond the configured limit before validation runs.
+            $out = @fopen($tempPath, 'wb');
+
+            throw_if($out === false, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $stream = $response->toPsrResponse()->getBody();
+            $written = 0;
+
+            try {
+                while (! $stream->eof()) {
+                    $chunk = $stream->read(8192);
+
+                    if ($chunk === '') {
+                        break;
+                    }
+
+                    $written += strlen($chunk);
+
+                    throw_if($written > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+                    fwrite($out, $chunk);
+                }
+            } finally {
+                fclose($out);
+            }
+
+            throw_if($written === 0, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $rawPath = parse_url($url, PHP_URL_PATH);
+            $path = is_string($rawPath) && $rawPath !== '' ? $rawPath : 'file';
+            $filename = basename($path);
+
+            $detected = MediaMimeType::detect($tempPath);
+
+            throw_if($detected === null || MediaMimeType::isBlocked($detected), InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+            throw_if($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected), InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $completed = true;
+
+            return ['path' => $tempPath, 'filename' => $filename, 'mime_type' => $detected, 'size' => $written];
+        } finally {
+            if (! $completed) {
+                TemporaryFiles::delete($tempPath);
+            }
         }
-
-        fclose($out);
-
-        if ($written === 0) {
-            TemporaryFiles::delete($tempPath);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        $rawPath = parse_url($url, PHP_URL_PATH);
-        $path = is_string($rawPath) && $rawPath !== '' ? $rawPath : 'file';
-        $filename = basename($path);
-
-        $detected = MediaMimeType::detect($tempPath);
-
-        if ($detected === null || MediaMimeType::isBlocked($detected)) {
-            TemporaryFiles::delete($tempPath);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-        if ($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected)) {
-            TemporaryFiles::delete($tempPath);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        return ['path' => $tempPath, 'filename' => $filename, 'mime_type' => $detected, 'size' => $written];
     }
 
     /**

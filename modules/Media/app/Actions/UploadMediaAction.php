@@ -14,7 +14,6 @@ use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Conversions\Manipulations;
-use Modules\Media\Enums\MediaType;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\MediaCollections\File;
@@ -26,6 +25,7 @@ use Modules\Media\Support\Detection\ImageDimensions;
 use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\Guards\DisallowedExtensions;
+use Modules\Media\Support\Limits\FileSizeLimit;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\StorageOptions;
 use RuntimeException;
@@ -293,23 +293,7 @@ final readonly class UploadMediaAction
             throw new InvalidArgumentException(__('validation.media_mime_mismatch'));
         }
 
-        $detected = MediaMimeType::detect($realPath);
-
-        if ($detected === null) {
-            throw new InvalidArgumentException(__('validation.media_mime_mismatch'));
-        }
-
-        if (MediaMimeType::isBlocked($detected)) {
-            throw new InvalidArgumentException(__('validation.media_disallowed_extension'));
-        }
-
-        $extension = strtolower(pathinfo($file->getClientOriginalName(), PATHINFO_EXTENSION));
-
-        if ($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected)) {
-            throw new InvalidArgumentException(__('validation.media_mime_mismatch'));
-        }
-
-        return $detected;
+        return MediaMimeType::detectOrFail($realPath, $file->getClientOriginalName());
     }
 
     /**
@@ -320,25 +304,12 @@ final readonly class UploadMediaAction
      */
     private function guardSize(UploadedFile $file, string $detectedMime): void
     {
-        $limitBytes = $this->sizeLimitFor($detectedMime);
+        $limitBytes = FileSizeLimit::forMime($detectedMime);
 
         throw_if((int) $file->getSize() > $limitBytes, InvalidArgumentException::class, __('validation.max.file', [
             'attribute' => 'file',
             'max' => intdiv($limitBytes, 1024),
         ]));
-    }
-
-    private function sizeLimitFor(string $detectedMime): int
-    {
-        $byType = config()->array('media.max_file_size_by_type', []);
-        $type = MediaType::fromMime($detectedMime)->value;
-        $configured = $byType[$type] ?? null;
-
-        if (is_numeric($configured) && (int) $configured > 0) {
-            return (int) $configured;
-        }
-
-        return config()->integer('media.max_file_size');
     }
 
     /**

@@ -40,6 +40,12 @@ interface HasMedia
      */
     public function registerMediaConversions(?Media $media = null): void;
 
+    /**
+     * Whether conversion definitions should be built from the persisted owner
+     * instance (so they can read model attributes) instead of an empty one.
+     */
+    public function usesModelInstanceForMediaConversions(): bool;
+
     /** Register (or start defining) a media collection and return its definition. */
     public function addMediaCollection(string $name): MediaCollection;
 

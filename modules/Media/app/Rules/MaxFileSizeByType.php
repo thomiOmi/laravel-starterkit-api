@@ -7,8 +7,8 @@ namespace Modules\Media\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Enums\MediaType;
 use Modules\Media\Support\Detection\MediaMimeType;
+use Modules\Media\Support\Limits\FileSizeLimit;
 
 /**
  * Applies the per-type upload limit, falling back to the global max_file_size.
@@ -32,11 +32,9 @@ final class MaxFileSizeByType implements ValidationRule
             ? MediaMimeType::detect($realPath)
             : null;
 
-        $type = is_string($detected) && $detected !== ''
-            ? MediaType::fromMime($detected)
-            : null;
-
-        $limit = $this->resolveLimit($type);
+        $limit = is_string($detected) && $detected !== ''
+            ? FileSizeLimit::forMime($detected)
+            : config()->integer('media.max_file_size');
 
         if ($value->getSize() > $limit) {
             $fail(__('validation.max.file', [
@@ -44,23 +42,5 @@ final class MaxFileSizeByType implements ValidationRule
                 'max' => intdiv($limit, 1024),
             ]));
         }
-    }
-
-    private function resolveLimit(?MediaType $type): int
-    {
-        $configured = config('media.max_file_size_by_type');
-
-        if ($type instanceof MediaType && is_array($configured)) {
-            $candidate = $configured[$type->value] ?? null;
-
-            if (is_int($candidate) && $candidate > 0) {
-                return $candidate;
-            }
-        }
-
-        // Read the global default only when no valid per-type limit exists.
-        // config()->integer() throws on a malformed value, matching the
-        // behaviour of the original 'max:' rule before this package change.
-        return config()->integer('media.max_file_size');
     }
 }

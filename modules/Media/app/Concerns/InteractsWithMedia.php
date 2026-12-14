@@ -157,10 +157,7 @@ trait InteractsWithMedia
 
         try {
             if (is_resource($streamSource)) {
-                $out = fopen($tempPath, 'wb');
-                throw_unless(is_resource($out), LogicException::class, 'Could not create a temporary file for the media source.');
-                stream_copy_to_stream($streamSource, $out);
-                fclose($out);
+                TemporaryFiles::writeStream($streamSource, $tempPath);
             } else {
                 file_put_contents($tempPath, $content);
             }
@@ -199,14 +196,7 @@ trait InteractsWithMedia
      */
     private function tempPathFromStream(mixed $stream): string
     {
-        $tempPath = TemporaryFiles::create('media-source');
-
-        $out = fopen($tempPath, 'wb');
-        throw_unless(is_resource($out), LogicException::class, 'Could not create a temporary file for the media source.');
-        stream_copy_to_stream($stream, $out);
-        fclose($out);
-
-        return $tempPath;
+        return TemporaryFiles::fromStream($stream, 'media-source');
     }
 
     public function addMediaFromRequest(string $key): FileAdder
@@ -603,6 +593,20 @@ trait InteractsWithMedia
     public function registerMediaConversions(?Media $media = null): void
     {
         //
+    }
+
+    /**
+     * Whether conversion definitions use the persisted owner instance.
+     *
+     * Owners opt in by declaring
+     * `public bool $registerMediaConversionsUsingModelInstance = true;`.
+     * The flag is read through get_object_vars() because the trait must not
+     * declare the property itself: a model redeclaring it with another
+     * default would be a fatal property conflict.
+     */
+    public function usesModelInstanceForMediaConversions(): bool
+    {
+        return (get_object_vars($this)['registerMediaConversionsUsingModelInstance'] ?? false) === true;
     }
 
     /** @var array<string, MediaCollection> */

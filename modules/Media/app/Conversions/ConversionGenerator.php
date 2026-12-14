@@ -62,16 +62,16 @@ final readonly class ConversionGenerator
             return [];
         }
 
+        if (! $this->resolveGenerator($media->mime_type) instanceof ImageGenerator) {
+            return [];
+        }
+
         $definitions = $this->resolveDefinitions($media);
         $result = [];
         $animated = null;
 
         foreach ($definitions as $name => $definition) {
             if ($definition->performOnCollections !== [] && ! in_array($media->collection_name, $definition->performOnCollections, true)) {
-                continue;
-            }
-
-            if (! $this->resolveGenerator($media->mime_type) instanceof ImageGenerator) {
                 continue;
             }
 
@@ -153,7 +153,7 @@ final readonly class ConversionGenerator
      */
     public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk): bool
     {
-        $this->initializeFlag($media);
+        $this->initializeFlags($media);
         $tempPath = null;
         $decodedPath = null;
         $started = false;
@@ -542,33 +542,33 @@ final readonly class ConversionGenerator
      */
     private function resolveDefinitions(Media $media): array
     {
-        if ($media->model_type === null || $media->model_id === null || $media->model_type === '') {
+        $owner = $media->resolvedOwner();
+
+        $modelClass = $owner instanceof Model
+            ? $owner::class
+            : $media->model_type;
+
+        if (! is_string($modelClass) || $modelClass === '') {
             return [];
         }
 
-        $modelClass = Relation::getMorphedModel($media->model_type) ?? $media->model_type;
+        $modelClass = Relation::getMorphedModel($modelClass) ?? $modelClass;
 
         if (! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
             return [];
         }
 
-        /** @var class-string<Model> $modelClass */
-        if (property_exists($modelClass, 'registerMediaConversionsUsingModelInstance')) {
-            $probe = new $modelClass;
-            $useInstance = (get_object_vars($probe)['registerMediaConversionsUsingModelInstance'] ?? false) === true;
-        } else {
-            $useInstance = false;
+        $probe = $owner ?? new $modelClass;
+
+        if (! $probe instanceof HasMedia) {
+            return [];
         }
 
-        if ($useInstance) {
-            $owner = $modelClass::query()->whereKey($media->model_id)->first();
+        $definitionsOwner = $probe->usesModelInstanceForMediaConversions()
+            ? $owner
+            : new $modelClass;
 
-            return $owner instanceof HasMedia ? $owner->getMediaConversions($media) : [];
-        }
-
-        $instance = new $modelClass;
-
-        return $instance instanceof HasMedia ? $instance->getMediaConversions($media) : [];
+        return $definitionsOwner instanceof HasMedia ? $definitionsOwner->getMediaConversions($media) : [];
     }
 
     private function resolveGenerator(string $mimeType): ?ImageGenerator
@@ -664,23 +664,11 @@ final readonly class ConversionGenerator
         $stream = Storage::disk($media->disk)->readStream($path);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
-        $tempPath = TemporaryFiles::create('media-conversion');
-
         try {
-            $out = fopen($tempPath, 'wb');
-            throw_unless(is_resource($out), RuntimeException::class, 'Could not create a temporary file for the conversion source.');
-            stream_copy_to_stream($stream, $out);
-            fclose($out);
+            return TemporaryFiles::fromStream($stream, 'media-conversion');
         } finally {
             fclose($stream);
         }
-
-        return $tempPath;
-    }
-
-    private function initializeFlag(Media $media): void
-    {
-        $this->initializeFlags($media);
     }
 
     private function setFlag(Media $media, string $name, bool $generated): void

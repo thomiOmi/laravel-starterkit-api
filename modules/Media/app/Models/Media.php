@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -85,6 +86,12 @@ class Media extends Model
 
     /** @use HasFactory<MediaFactory> */
     use HasFactory;
+
+    /** @var array<string, list<string>> Conversion directory listings, cached per instance. */
+    private array $conversionFileListings = [];
+
+    /** @var Model|false|null Cached owner resolution; false means "resolved to none". */
+    private Model|false|null $resolvedOwnerCache = null;
 
     protected static function booted(): void
     {
@@ -258,7 +265,12 @@ class Media extends Model
         $disk = Storage::disk($this->conversions_disk ?? $this->disk);
         $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
 
-        foreach ($disk->files($directory) as $path) {
+        // One directory listing per media instance: the resource resolves a
+        // URL for every generated conversion, which would otherwise list the
+        // same storage directory repeatedly.
+        $files = $this->conversionFileListings[$directory] ??= array_values($disk->files($directory));
+
+        foreach ($files as $path) {
             if (str_starts_with(basename($path), $stem.'.')) {
                 return $path;
             }
@@ -508,10 +520,7 @@ class Media extends Model
         $tempPath = TemporaryFiles::create('media-copy');
 
         try {
-            $out = fopen($tempPath, 'wb');
-            throw_unless(is_resource($out), RuntimeException::class, 'Could not create a temporary file for the copy.');
-            stream_copy_to_stream($stream, $out);
-            fclose($out);
+            TemporaryFiles::writeStream($stream, $tempPath);
             fclose($stream);
 
             $adder = $target->addMedia(new UploadedFile($tempPath, $fileName ?? $this->file_name, $this->mime_type, null, true))
@@ -565,23 +574,61 @@ class Media extends Model
             return false;
         }
 
-        $modelClass = $this->model_type;
-        $modelId = $this->model_id;
+        $owner = $this->resolvedOwner();
 
-        if ($modelClass === null || $modelId === null || $modelClass === '' || ! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
+        if (! $owner instanceof HasMedia) {
             return false;
         }
 
-        /** @var class-string<Model> $modelClass */
-        $model = $modelClass::query()->whereKey($modelId)->first();
-
-        if (! $model instanceof HasMedia) {
-            return false;
-        }
-
-        $collection = $model->getMediaCollection($this->collection_name);
+        $collection = $owner->getMediaCollection($this->collection_name);
 
         return $collection instanceof MediaCollection && $collection->generateResponsiveImages;
+    }
+
+    /**
+     * Resolve the owning model, honouring a configured morph map.
+     *
+     * The result is cached per instance: resources and the conversion engine
+     * ask for the owner several times while handling one media item. The
+     * eager-loaded morph relation is reused when present.
+     */
+    public function resolvedOwner(): ?Model
+    {
+        if ($this->resolvedOwnerCache !== null) {
+            return $this->resolvedOwnerCache instanceof Model ? $this->resolvedOwnerCache : null;
+        }
+
+        $type = $this->model_type;
+
+        if (! is_string($type) || $type === '' || $this->model_id === null) {
+            $this->resolvedOwnerCache = false;
+
+            return null;
+        }
+
+        if ($this->relationLoaded('model')) {
+            $loaded = $this->getRelation('model');
+            $resolved = $loaded instanceof Model ? $loaded : null;
+            $this->resolvedOwnerCache = $resolved ?? false;
+
+            return $resolved;
+        }
+
+        $class = Relation::getMorphedModel($type) ?? $type;
+
+        if (! class_exists($class) || ! is_a($class, Model::class, true)) {
+            $this->resolvedOwnerCache = false;
+
+            return null;
+        }
+
+        // Explicit query instead of lazy-loading the morph relation: the
+        // application disables lazy loading outside local environments.
+        $probe = new $class;
+        $resolved = $probe->newQuery()->whereKey($this->model_id)->first();
+        $this->resolvedOwnerCache = $resolved ?? false;
+
+        return $resolved;
     }
 
     /**

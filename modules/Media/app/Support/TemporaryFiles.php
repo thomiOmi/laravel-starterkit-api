@@ -7,6 +7,7 @@ namespace Modules\Media\Support;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Creates and removes per-operation temporary files on the local disk.
@@ -28,6 +29,37 @@ final class TemporaryFiles
         Storage::disk('local')->makeDirectory(self::DIRECTORY);
 
         return Storage::disk('local')->path(self::DIRECTORY.'/'.$prefix.'-'.Str::ulid());
+    }
+
+    /**
+     * Copy a readable stream into the given path, closing only the destination.
+     *
+     * The caller keeps ownership of the source stream.
+     */
+    public static function writeStream(mixed $stream, string $path): void
+    {
+        throw_unless(is_resource($stream), RuntimeException::class, 'Expected a readable stream.');
+
+        $out = fopen($path, 'wb');
+
+        throw_unless(is_resource($out), RuntimeException::class, 'Could not open the temporary file for writing.');
+
+        try {
+            stream_copy_to_stream($stream, $out);
+        } finally {
+            fclose($out);
+        }
+    }
+
+    /**
+     * Copy a readable stream into a new temp file (the source stays open).
+     */
+    public static function fromStream(mixed $stream, string $prefix): string
+    {
+        $path = self::create($prefix);
+        self::writeStream($stream, $path);
+
+        return $path;
     }
 
     /**
