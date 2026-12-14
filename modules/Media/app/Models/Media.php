@@ -57,7 +57,7 @@ use RuntimeException;
  * @property array<string, mixed>|null $manipulations JSON manipulations per conversion.
  * @property array<string, mixed>|null $custom_properties Application-level metadata.
  * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
- * @property array<int, array{path: string, size: int|null}>|null $responsive_images JSON responsive data keyed by width.
+ * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
  * @property array<string, mixed>|null $meta Free-form metadata (dimensions, etc.).
  * @property MediaProcessingStatus $processing_status Conversion processing state.
  * @property string|null $processing_error Last processing failure message.
@@ -570,37 +570,73 @@ class Media extends Model
     /**
      * Build a srcset attribute value from generated responsive images.
      *
-     * Returns null for private media or when no responsive images exist.
+     * Returns null for private media or when no responsive images exist for
+     * the requested conversion (the original file when none is given).
      */
-    public function getSrcset(): ?string
+    public function getSrcset(?string $conversion = null): ?string
     {
-        if (! $this->isPublic()) {
-            return null;
-        }
+        $urls = $this->getResponsiveImageUrls($conversion);
 
-        $responsive = $this->responsive_images;
-
-        if (! is_array($responsive) || $responsive === []) {
+        if ($urls === []) {
             return null;
         }
 
         $entries = [];
 
-        foreach ($responsive as $width => $info) {
-            if ($info['path'] === '') {
-                continue;
-            }
-
-            $entries[(int) $width] = Storage::disk($this->conversions_disk ?? $this->disk)->url($info['path']).' '.((int) $width).'w';
+        foreach ($urls as $width => $url) {
+            $entries[] = $url.' '.$width.'w';
         }
-
-        if ($entries === []) {
-            return null;
-        }
-
-        ksort($entries);
 
         return implode(', ', $entries);
+    }
+
+    /**
+     * Responsive image URLs keyed by target width, for the original file or
+     * for a named conversion.
+     *
+     * @return array<int, string>
+     */
+    public function getResponsiveImageUrls(?string $conversion = null): array
+    {
+        if (! $this->isPublic()) {
+            return [];
+        }
+
+        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
+        $urls = [];
+
+        foreach ($this->responsiveEntries($conversion) as $width => $info) {
+            $urls[$width] = $disk->url($info['path']);
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Responsive entries for one conversion key ('original' by default).
+     *
+     * @return array<int, array{path: string, size: int|null, placeholder?: string}>
+     */
+    private function responsiveEntries(?string $conversion = null): array
+    {
+        $all = is_array($this->responsive_images) ? $this->responsive_images : [];
+        $entries = $all[$conversion ?? 'original'] ?? null;
+
+        if (! is_array($entries)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($entries as $width => $info) {
+            if ($info['path'] !== '') {
+                $result[(int) $width] = $info;
+            }
+        }
+
+        ksort($result);
+
+        return $result;
     }
 
     public function getCustomProperty(string $name, mixed $default = null): mixed

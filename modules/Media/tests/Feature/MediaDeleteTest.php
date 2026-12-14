@@ -83,7 +83,7 @@ describe('DELETE /api/v1/media/{media}', function (): void {
         $media = MediaFactory::new()->forModel($user)->createOne([
             'conversions_disk' => 'local',
             'generated_conversions' => ['thumbnail' => true],
-            'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]],
+            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
         ]);
 
         Storage::disk($media->disk)->put($media->getPath() ?? '', 'content');

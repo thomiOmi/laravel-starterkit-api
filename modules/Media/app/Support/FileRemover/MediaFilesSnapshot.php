@@ -39,9 +39,11 @@ final readonly class MediaFilesSnapshot
         $responsive = $media->responsive_images;
 
         if (is_array($responsive)) {
-            foreach ($responsive as $info) {
-                if ($info['path'] !== '') {
-                    $files[] = ['path' => $info['path'], 'disk' => $conversionDisk];
+            foreach ($responsive as $entries) {
+                foreach ($entries as $info) {
+                    if ($info['path'] !== '') {
+                        $files[] = ['path' => $info['path'], 'disk' => $conversionDisk];
+                    }
                 }
             }
         }

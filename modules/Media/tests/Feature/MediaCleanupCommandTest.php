@@ -22,7 +22,7 @@ describe('media:cleanup', function (): void {
 
     it('keeps responsive images, conversions, and the derived conversion cache', function (): void {
         $media = MediaFactory::new()->public()->createOne([
-            'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.webp', 'size' => 10]],
+            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.webp', 'size' => 10]]],
             'generated_conversions' => ['thumbnail' => true],
         ]);
         Storage::disk('public')->put($media->getPath() ?? '', 'original');

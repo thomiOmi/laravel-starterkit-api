@@ -57,12 +57,14 @@ final readonly class DefaultFileRemover implements MediaFileRemover
             return;
         }
 
-        foreach ($responsive as $info) {
-            if ($info['path'] === '') {
-                continue;
-            }
+        foreach ($responsive as $entries) {
+            foreach ($entries as $info) {
+                if ($info['path'] === '') {
+                    continue;
+                }
 
-            $this->removeFile($info['path'], $media->conversions_disk ?? $media->disk);
+                $this->removeFile($info['path'], $media->conversions_disk ?? $media->disk);
+            }
         }
     }
 

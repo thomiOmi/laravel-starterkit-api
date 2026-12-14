@@ -198,9 +198,11 @@ final class MediaCleanupCommand extends Command
                 continue;
             }
 
-            foreach ($responsive as $info) {
-                if ($info['path'] !== '') {
-                    $known[$info['path']] = true;
+            foreach ($responsive as $entries) {
+                foreach ($entries as $info) {
+                    if ($info['path'] !== '') {
+                        $known[$info['path']] = true;
+                    }
                 }
             }
         }

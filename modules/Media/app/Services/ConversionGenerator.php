@@ -242,7 +242,8 @@ final readonly class ConversionGenerator
     public function dispatch(Media $media, ?string $queueName = null, ?bool $forceQueued = null): void
     {
         $definitions = $this->definitionsFor($media);
-        $responsivePlanned = $media->wantsResponsiveImages();
+        $responsiveTargets = $this->responsiveTargetNames($media);
+        $responsivePlanned = $responsiveTargets !== [];
 
         if ($definitions === [] && ! $responsivePlanned) {
             $media->markProcessed();
@@ -295,10 +296,16 @@ final readonly class ConversionGenerator
 
         if ($responsivePlanned) {
             if ($responsiveMode === 'nonQueued') {
-                resolve(GenerateResponsiveImagesAction::class)->handle($media);
+                foreach ($responsiveTargets as $target) {
+                    resolve(GenerateResponsiveImagesAction::class)
+                        ->handle($media, $target === 'original' ? null : ($definitions[$target] ?? null));
+                }
+
                 $this->refreshStatus($media, $names, true, true, true);
             } else {
-                $this->dispatchResponsiveJob($media, $queueName);
+                foreach ($responsiveTargets as $target) {
+                    $this->dispatchResponsiveJob($media, $queueName, $target === 'original' ? null : $target);
+                }
             }
         }
     }
@@ -370,9 +377,9 @@ final readonly class ConversionGenerator
         }
     }
 
-    private function dispatchResponsiveJob(Media $media, ?string $queueName): void
+    private function dispatchResponsiveJob(Media $media, ?string $queueName, ?string $conversionName = null): void
     {
-        $pending = dispatch(new GenerateResponsiveImagesJob($media->id));
+        $pending = dispatch(new GenerateResponsiveImagesJob($media->id, $conversionName));
         $connection = config()->string('media.queue_connection_name', '');
 
         if ($connection !== '') {
@@ -388,6 +395,31 @@ final readonly class ConversionGenerator
         if (config()->boolean('media.queue_conversions_after_database_commit', true)) {
             $pending->afterCommit();
         }
+    }
+
+    /**
+     * Responsive targets that should be generated for this media.
+     *
+     * The 'original' target is present when the owning collection opted in;
+     * named conversions appear when their definition opted in.
+     *
+     * @return list<string>
+     */
+    public function responsiveTargetNames(Media $media): array
+    {
+        $targets = [];
+
+        if ($media->wantsResponsiveImages()) {
+            $targets[] = 'original';
+        }
+
+        foreach ($this->definitionsFor($media) as $name => $definition) {
+            if ($definition->generateResponsiveImages) {
+                $targets[] = $name;
+            }
+        }
+
+        return $targets;
     }
 
     /**

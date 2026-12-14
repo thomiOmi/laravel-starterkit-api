@@ -246,6 +246,6 @@ describe('media phase 4 conversion engine', function (): void {
 
         expect($response->headers->get('Content-Type'))->toContain('image/webp');
 
-        $this->getJson("/api/v1/media/{$media->id}/s/w_40,unknownop_1")->assertStatus(422);
+        $this->getJson("/api/v1/media/{$media->id}/s/w_40,unknownop_1")->assertUnprocessable();
     });
 });

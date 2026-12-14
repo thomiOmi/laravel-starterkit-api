@@ -64,7 +64,7 @@ describe('Media responsive images', function (): void {
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
             ->toMediaCollection('gallery');
 
-        $responsive = $media->fresh()?->responsive_images;
+        $responsive = $media->fresh()?->responsive_images['original'] ?? null;
 
         expect($responsive)->toBeArray()
             ->and(array_keys(is_array($responsive) ? $responsive : []))->toBe([32, 64]);
@@ -88,7 +88,7 @@ describe('Media responsive images', function (): void {
 
         resolve(GenerateResponsiveImagesAction::class)->handle($media);
 
-        $responsive = $media->fresh()?->responsive_images;
+        $responsive = $media->fresh()?->responsive_images['original'] ?? null;
         $path = is_array($responsive) ? ($responsive[32]['path'] ?? null) : null;
 
         expect($path)->toBeString()

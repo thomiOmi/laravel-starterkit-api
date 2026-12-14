@@ -85,6 +85,6 @@ describe('responsive image failure reporting', function (): void {
         $result = resolve(GenerateResponsiveImagesAction::class)->handle($media);
 
         expect($result)->toHaveKey(320)
-            ->and(Media::query()->findOrFail($media->id)->responsive_images)->toHaveKey(320);
+            ->and(Media::query()->findOrFail($media->id)->responsive_images['original'] ?? [])->toHaveKey(320);
     });
 });

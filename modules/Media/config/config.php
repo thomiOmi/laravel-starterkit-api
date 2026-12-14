@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 use Modules\Media\Conversions\ImageGenerators\RasterImageGenerator;
+use Modules\Media\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Support\DisallowedExtensions;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
@@ -268,6 +269,8 @@ return [
     */
     'responsive' => [
         'widths' => [320, 640, 1024, 1600],
+        'width_calculator' => FixedWidthCalculator::class,
+        'use_tiny_placeholders' => false,
     ],
 
     /*

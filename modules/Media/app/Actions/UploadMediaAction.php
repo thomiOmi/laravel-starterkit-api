@@ -718,14 +718,14 @@ final readonly class UploadMediaAction
                 Storage::disk($oldConversionsDisk)->deleteDirectory($media->getConversionsDirectory());
 
                 if ($replacedResponsive !== null) {
-                    foreach ($replacedResponsive as $info) {
-                        $path = $info['path'];
+                    foreach ($replacedResponsive as $entries) {
+                        foreach ($entries as $info) {
+                            if ($info['path'] === '') {
+                                continue;
+                            }
 
-                        if ($path === '') {
-                            continue;
+                            Storage::disk($oldConversionsDisk)->delete($info['path']);
                         }
-
-                        Storage::disk($oldConversionsDisk)->delete($path);
                     }
                 }
             }

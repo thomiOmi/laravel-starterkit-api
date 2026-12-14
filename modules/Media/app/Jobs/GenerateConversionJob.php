@@ -53,7 +53,7 @@ final class GenerateConversionJob implements ShouldQueue
             $generator->refreshStatus(
                 $media,
                 $generator->configuredNames($media),
-                awaitResponsive: $media->wantsResponsiveImages(),
+                awaitResponsive: $generator->responsiveTargetNames($media) !== [],
                 responsiveCompleted: false,
                 started: true,
             );

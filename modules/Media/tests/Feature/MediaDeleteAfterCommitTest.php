@@ -133,7 +133,7 @@ describe('media delete after commit', function (): void {
         $media = MediaFactory::new()->createOne([
             'conversions_disk' => 'local',
             'generated_conversions' => ['thumbnail' => true],
-            'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]],
+            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
         ]);
         $original = $media->getPath() ?? '';
         $conversion = 'conversions/'.$media->id.'/thumbnail.webp';
@@ -174,7 +174,7 @@ describe('media delete after commit', function (): void {
         $media = MediaFactory::new()->createOne([
             'conversions_disk' => 'local',
             'generated_conversions' => ['thumbnail' => true],
-            'responsive_images' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]],
+            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
         ]);
         $path = $media->getPath() ?? '';
         $conversion = 'conversions/'.$media->id.'/thumbnail.webp';

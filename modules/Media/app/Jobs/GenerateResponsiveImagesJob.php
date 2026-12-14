@@ -20,6 +20,9 @@ use Throwable;
 
 /**
  * Generate responsive image siblings for a media item in the background.
+ *
+ * With no conversion name the siblings are generated from the original
+ * file; with one, they are generated from that conversion's file.
  */
 #[Backoff([10, 30])]
 #[Timeout(60)]
@@ -30,6 +33,7 @@ final class GenerateResponsiveImagesJob implements ShouldQueue
 
     public function __construct(
         public readonly string $mediaId,
+        public readonly ?string $conversionName = null,
     ) {}
 
     public function handle(GenerateResponsiveImagesAction $responsive, ConversionGenerator $generator): void
@@ -45,24 +49,37 @@ final class GenerateResponsiveImagesJob implements ShouldQueue
         }
 
         try {
-            $path = $media->getPath();
-            throw_if(! is_string($path) || ! Storage::disk($media->disk)->exists($path), RuntimeException::class, 'The source media file is missing.');
+            $conversion = null;
+
+            if ($this->conversionName !== null) {
+                $definitions = $generator->definitionsFor($media);
+                $conversion = $definitions[$this->conversionName] ?? null;
+
+                if ($conversion === null) {
+                    Log::warning('Responsive image generation skipped: conversion not defined.', [
+                        'media_id' => $this->mediaId,
+                        'conversion' => $this->conversionName,
+                    ]);
+                    $generator->refreshStatus($media, $generator->configuredNames($media), awaitResponsive: true, responsiveCompleted: true, started: true);
+
+                    return;
+                }
+            }
+
+            $path = $conversion !== null ? $media->conversionPath($conversion->name) : $media->getPath();
+            $disk = $conversion !== null ? ($media->conversions_disk ?? $media->disk) : $media->disk;
+            throw_if(! is_string($path) || ! Storage::disk($disk)->exists($path), RuntimeException::class, 'The source media file is missing.');
 
             $media->markProcessing();
-            $responsive->handle($media);
-            $generator->refreshStatus(
-                $media,
-                $generator->configuredNames($media),
-                awaitResponsive: true,
-                responsiveCompleted: true,
-                started: true,
-            );
+            $responsive->handle($media, $conversion);
+            $generator->refreshStatus($media, $generator->configuredNames($media), awaitResponsive: true, responsiveCompleted: true, started: true);
         } catch (Throwable $throwable) {
             $media->markProcessingFailed($throwable->getMessage());
             event(new MediaProcessingFailed($media, $throwable->getMessage()));
 
             Log::error('Responsive image generation job failed.', [
                 'media_id' => $this->mediaId,
+                'conversion' => $this->conversionName,
                 'error' => $throwable->getMessage(),
             ]);
 
