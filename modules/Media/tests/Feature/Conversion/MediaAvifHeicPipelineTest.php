@@ -23,7 +23,7 @@ use Modules\Media\Models\Media;
  */
 function mediaFormatOwner(): Model&HasMedia
 {
-    $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+    $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
     {
         use InteractsWithMedia;
 
@@ -39,7 +39,7 @@ function mediaFormatOwner(): Model&HasMedia
                 ->format('webp')
                 ->performOnCollections('gallery');
         }
-    };
+    });
 
     $ownerId = (string) Str::ulid();
 

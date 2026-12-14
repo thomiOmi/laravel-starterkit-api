@@ -27,7 +27,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
 
     function phase3Owner(bool $persist = true): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -48,7 +48,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(32)->performOnCollections(['gallery', 'remote']);
             }
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->setAttribute('name', 'Phase3');
@@ -72,11 +72,11 @@ describe('media phase 3 sources and trait behavior', function (): void {
 
     function phase3SoftOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
             use SoftDeletes;
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);

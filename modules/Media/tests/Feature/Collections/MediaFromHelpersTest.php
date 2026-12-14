@@ -19,10 +19,10 @@ describe('Media from helpers', function (): void {
     });
 
     it('adds media from string', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
@@ -41,10 +41,10 @@ describe('Media from helpers', function (): void {
     });
 
     it('uses usingFileName and sanitizingFileName', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
@@ -71,10 +71,10 @@ describe('Media from helpers', function (): void {
     });
 
     it('preservingOriginal skips image processing', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
@@ -100,10 +100,10 @@ describe('Media from helpers', function (): void {
             'https://example.com/image.jpg' => Http::response($jpeg, 200, ['Content-Type' => 'image/jpeg']),
         ]);
 
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([

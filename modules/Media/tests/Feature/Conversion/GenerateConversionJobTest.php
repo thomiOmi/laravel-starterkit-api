@@ -38,7 +38,7 @@ describe('generation jobs', function (): void {
 
     function generationJobOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -51,7 +51,7 @@ describe('generation jobs', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(32);
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
 

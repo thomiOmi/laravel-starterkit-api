@@ -75,7 +75,7 @@ describe('Media extension guard', function (): void {
     });
 
     it('honours a collection acceptsFile callback', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -83,7 +83,7 @@ describe('Media extension guard', function (): void {
             {
                 $this->addMediaCollection('docs')->acceptsFile(fn (File $candidate): bool => false);
             }
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
@@ -93,7 +93,7 @@ describe('Media extension guard', function (): void {
     });
 
     it('passes a file value object with the detected mime type to the acceptsFile callback', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -103,7 +103,7 @@ describe('Media extension guard', function (): void {
                     fn (File $candidate): bool => $candidate->mimeType === 'application/pdf'
                 );
             }
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
@@ -116,7 +116,7 @@ describe('Media extension guard', function (): void {
     });
 
     it('honours a collection acceptsExtensions list', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -124,7 +124,7 @@ describe('Media extension guard', function (): void {
             {
                 $this->addMediaCollection('docs')->acceptsExtensions(['PDF']);
             }
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;

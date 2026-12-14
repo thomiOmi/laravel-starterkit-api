@@ -31,7 +31,7 @@ describe('formats with no decodable still image', function (): void {
      */
     function convertingOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -39,7 +39,7 @@ describe('formats with no decodable still image', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(320);
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         DB::table('users')->insert([

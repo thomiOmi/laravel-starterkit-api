@@ -21,7 +21,7 @@ describe('Media conversion flag persistence', function (): void {
 
     function flagPersistenceOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -29,7 +29,7 @@ describe('Media conversion flag persistence', function (): void {
             {
                 $this->addMediaCollection('gallery');
             }
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;

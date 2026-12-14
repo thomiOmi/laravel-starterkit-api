@@ -28,7 +28,7 @@ describe('animated media in a converting collection', function (): void {
 
     function convertingOwnerForAnimation(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -36,7 +36,7 @@ describe('animated media in a converting collection', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(320);
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         DB::table('users')->insert([

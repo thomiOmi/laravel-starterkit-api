@@ -31,7 +31,7 @@ describe('media phase 4 conversion engine', function (): void {
 
     function phase4Owner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -59,7 +59,7 @@ describe('media phase 4 conversion engine', function (): void {
                     ->allowAnimated()
                     ->performOnCollections('gallery');
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);
@@ -139,7 +139,7 @@ describe('media phase 4 conversion engine', function (): void {
     it('honours an explicit queued mode against the sync default', function (): void {
         Bus::fake([GenerateConversionJob::class]);
 
-        $queuedOwner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $queuedOwner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -147,7 +147,7 @@ describe('media phase 4 conversion engine', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(32)->queued();
             }
-        };
+        });
         $queuedOwnerId = (string) Str::ulid();
         $queuedOwner->setAttribute('id', $queuedOwnerId);
         $queuedOwner->exists = true;
@@ -168,7 +168,7 @@ describe('media phase 4 conversion engine', function (): void {
     });
 
     it('runs deferred conversions after the response', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -176,7 +176,7 @@ describe('media phase 4 conversion engine', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(32)->deferred();
             }
-        };
+        });
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);
         $owner->exists = true;
@@ -203,7 +203,7 @@ describe('media phase 4 conversion engine', function (): void {
     });
 
     it('supports model-instance conversion definitions when the flag is enabled', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -215,7 +215,7 @@ describe('media phase 4 conversion engine', function (): void {
                 $name = is_string($name) ? $name : '';
                 $this->addMediaConversion('thumb')->width(strlen($name) ?: 32);
             }
-        };
+        });
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);
         $owner->setAttribute('name', 'AlphaBeta');

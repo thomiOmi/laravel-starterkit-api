@@ -33,7 +33,7 @@ describe('media phase 5 responsive images', function (): void {
 
     function phase5Owner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -46,7 +46,7 @@ describe('media phase 5 responsive images', function (): void {
             {
                 $this->addMediaConversion('thumb')->width(200)->withResponsiveImages();
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);

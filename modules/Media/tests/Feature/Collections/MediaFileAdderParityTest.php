@@ -24,7 +24,7 @@ describe('Media file adder parity', function (): void {
 
     function limitedOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -32,7 +32,7 @@ describe('Media file adder parity', function (): void {
             {
                 $this->addMediaCollection('gallery')->onlyKeepLatest(3);
             }
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;

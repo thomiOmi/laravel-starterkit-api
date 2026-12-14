@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Enums\RoleEnum;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\TestCase;
 use Illuminate\Support\Env;
@@ -28,6 +30,28 @@ use Symfony\Component\HttpFoundation\Response;
 | global functions to help you to reduce the number of lines of code in your test files.
 |
 */
+
+/**
+ * Give an owner model a stable, NUL-free morph alias.
+ *
+ * Anonymous test owner classes have a class name containing a NUL byte,
+ * which PostgreSQL cannot store in a text column. Registering a morph alias
+ * keeps model_type storable while MorphTo still resolves the real class.
+ *
+ * @template TOwner of Model
+ *
+ * @param  TOwner  $owner
+ * @return TOwner
+ */
+function registerMorphAlias(Model $owner): Model
+{
+    static $counter = 0;
+
+    $alias = 'test_owner_'.(++$counter);
+    Relation::morphMap([$alias => $owner::class], false);
+
+    return $owner;
+}
 
 /**
  * Authenticate the given user with Sanctum.

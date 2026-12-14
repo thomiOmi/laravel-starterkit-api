@@ -24,7 +24,7 @@ describe('media:cleanup missing-file detection across disks', function (): void 
 
     function cleanupDiskOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -33,7 +33,7 @@ describe('media:cleanup missing-file detection across disks', function (): void 
                 $this->addMediaCollection('avatars')->visibility('public');
                 $this->addMediaCollection('contracts');
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);

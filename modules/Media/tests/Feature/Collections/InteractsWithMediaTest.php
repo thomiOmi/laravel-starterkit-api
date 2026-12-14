@@ -21,10 +21,10 @@ describe('InteractsWithMedia', function (): void {
     });
 
     it('provides media relationship and collection helpers', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
@@ -49,10 +49,10 @@ describe('InteractsWithMedia', function (): void {
         Storage::fake('public');
         Storage::fake('local');
 
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);
@@ -86,10 +86,10 @@ describe('InteractsWithMedia', function (): void {
     });
 
     it('returns url helpers', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
@@ -107,10 +107,10 @@ describe('InteractsWithMedia', function (): void {
     });
 
     it('clears a media collection', function (): void {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
             use InteractsWithMedia;
-        };
+        });
 
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;

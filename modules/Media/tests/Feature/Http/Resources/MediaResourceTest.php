@@ -31,7 +31,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
      */
     function fallbackOwner(): Model&HasMedia
     {
-        $owner = new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
@@ -41,7 +41,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
                     ->useFallbackUrl('https://cdn.example.test/gallery.webp')
                     ->useFallbackPath('fallbacks/gallery.webp');
             }
-        };
+        });
 
         $ownerId = (string) Str::ulid();
         $owner->setAttribute('id', $ownerId);
