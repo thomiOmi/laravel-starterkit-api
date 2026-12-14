@@ -9,7 +9,7 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaDeleted;
 use Modules\Media\Http\Controllers\V1\MediaDeleteController;
 use Modules\Media\Models\Media;
-use Modules\Media\Tests\Support\CustomPrefixPathGenerator;
+use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator;
 
 covers(MediaDeleteController::class);
 

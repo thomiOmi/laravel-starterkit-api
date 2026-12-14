@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
-use Modules\Media\Tests\Support\CustomPrefixFileNamer;
+use Modules\Media\Tests\Feature\Support\CustomPrefixFileNamer;
 
 covers(DefaultFileNamer::class);
 

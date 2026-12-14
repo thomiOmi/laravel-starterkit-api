@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use InvalidArgumentException;
 use Modules\Media\Support\Scanners\MediaScanner;
 
-final class RejectingMediaScanner implements MediaScanner
+final class RejectingMediaScannerStub implements MediaScanner
 {
     public function scan(string $realPath): void
     {

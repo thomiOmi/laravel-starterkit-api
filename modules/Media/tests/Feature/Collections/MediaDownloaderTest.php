@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
-use Modules\Media\Tests\Support\FixedContentDownloader;
+use Modules\Media\Tests\Feature\Support\FixedContentDownloaderFake;
 
 covers(DefaultDownloader::class);
 
@@ -160,7 +160,7 @@ describe('Media downloader', function (): void {
     });
 
     it('uses a custom downloader from config', function (): void {
-        config(['media.media_downloader' => FixedContentDownloader::class]);
+        config(['media.media_downloader' => FixedContentDownloaderFake::class]);
 
         $owner = loginAsUser();
 

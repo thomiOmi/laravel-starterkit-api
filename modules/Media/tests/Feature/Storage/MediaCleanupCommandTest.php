@@ -9,7 +9,7 @@ use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Tests\Support\CustomPrefixPathGenerator;
+use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator;
 
 covers(MediaCleanupCommand::class);
 

@@ -10,9 +10,9 @@ use Modules\Media\Models\Media;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
-use Modules\Media\Tests\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
-use Modules\Media\Tests\Support\FixedUrlGenerator;
-use Modules\Media\Tests\Support\FlatCustomPathGenerator;
+use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
+use Modules\Media\Tests\Feature\Support\FixedUrlGeneratorFake;
+use Modules\Media\Tests\Feature\Support\FlatCustomPathGenerator;
 
 covers(DefaultPathGenerator::class);
 covers(DefaultUrlGenerator::class);
@@ -157,7 +157,7 @@ describe('Media generators config', function (): void {
     });
 
     it('uses a custom url generator from config', function (): void {
-        config(['media.url_generator' => FixedUrlGenerator::class]);
+        config(['media.url_generator' => FixedUrlGeneratorFake::class]);
 
         $media = MediaFactory::new()->public()->createOne();
         $expiration = now()->addMinutes(15);

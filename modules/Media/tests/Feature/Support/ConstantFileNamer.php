@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
-final class TakenNameFileNamer implements MediaFileNamer
+final class ConstantFileNamer implements MediaFileNamer
 {
     public function originalFileName(string $fileName): string
     {
-        return 'taken.webp';
+        return 'fixed.pdf';
     }
 
     public function conversionFileName(string $fileName, Conversion $conversion): string
     {
-        return 'taken-'.$conversion->name.'.webp';
+        return 'fixed-'.$conversion->name.'.pdf';
     }
 
     public function responsiveFileName(string $fileName): string

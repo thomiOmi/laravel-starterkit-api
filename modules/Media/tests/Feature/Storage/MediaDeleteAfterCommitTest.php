@@ -10,8 +10,8 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
-use Modules\Media\Tests\Support\RecordingOrderFileRemover;
-use Modules\Media\Tests\Support\ThrowingFileRemover;
+use Modules\Media\Tests\Feature\Support\RecordingOrderFileRemoverSpy;
+use Modules\Media\Tests\Feature\Support\ThrowingFileRemoverFake;
 
 covers(MediaObserver::class);
 
@@ -51,9 +51,9 @@ describe('media delete after commit', function (): void {
     });
 
     it('keeps the row and the file when the transaction rolls back', function (): void {
-        config(['media.file_remover' => RecordingOrderFileRemover::class]);
+        config(['media.file_remover' => RecordingOrderFileRemoverSpy::class]);
         app()->forgetInstance(MediaFileRemover::class);
-        RecordingOrderFileRemover::$observations = [];
+        RecordingOrderFileRemoverSpy::$observations = [];
 
         $media = MediaFactory::new()->createOne();
         $path = $media->getPath() ?? '';
@@ -70,7 +70,7 @@ describe('media delete after commit', function (): void {
         }
 
         expect(Media::query()->whereKey($media->id)->exists())->toBeTrue()
-            ->and(RecordingOrderFileRemover::$observations)->toBeEmpty();
+            ->and(RecordingOrderFileRemoverSpy::$observations)->toBeEmpty();
         Storage::disk($media->disk)->assertExists($path);
     });
 
@@ -111,16 +111,16 @@ describe('media delete after commit', function (): void {
             },
         );
 
-        config(['media.file_remover' => ThrowingFileRemover::class]);
+        config(['media.file_remover' => ThrowingFileRemoverFake::class]);
         app()->forgetInstance(MediaFileRemover::class);
 
         $media = MediaFactory::new()->createOne();
         $path = $media->getPath() ?? '';
 
-        ThrowingFileRemover::$calls = 0;
+        ThrowingFileRemoverFake::$calls = 0;
 
         expect(fn (): ?bool => $media->delete())->not->toThrow(Throwable::class)
-            ->and(ThrowingFileRemover::$calls)->toBe(1)
+            ->and(ThrowingFileRemoverFake::$calls)->toBe(1)
             ->and($warnings)->toHaveCount(1)
             ->and($warnings[0]['message'])->toBe('Media file deletion failed.')
             ->and($warnings[0]['context']['media_id'])->toBe((string) $media->id)
@@ -155,16 +155,16 @@ describe('media delete after commit', function (): void {
     });
 
     it('removes files only after the row is gone without a transaction', function (): void {
-        config(['media.file_remover' => RecordingOrderFileRemover::class]);
+        config(['media.file_remover' => RecordingOrderFileRemoverSpy::class]);
         app()->forgetInstance(MediaFileRemover::class);
-        RecordingOrderFileRemover::$observations = [];
+        RecordingOrderFileRemoverSpy::$observations = [];
 
         $media = MediaFactory::new()->createOne();
         $media->delete();
 
-        $observation = RecordingOrderFileRemover::first();
+        $observation = RecordingOrderFileRemoverSpy::first();
 
-        expect(RecordingOrderFileRemover::$observations)->toHaveCount(1)
+        expect(RecordingOrderFileRemoverSpy::$observations)->toHaveCount(1)
             ->and($observation['media_id'])->toBe((string) $media->id)
             ->and($observation['row_exists'])->toBeFalse()
             ->and($observation['transaction_level'])->toBe(1);
@@ -210,21 +210,21 @@ describe('media delete after commit', function (): void {
     });
 
     it('waits for commit when deleting inside a transaction', function (): void {
-        config(['media.file_remover' => RecordingOrderFileRemover::class]);
+        config(['media.file_remover' => RecordingOrderFileRemoverSpy::class]);
         app()->forgetInstance(MediaFileRemover::class);
-        RecordingOrderFileRemover::$observations = [];
+        RecordingOrderFileRemoverSpy::$observations = [];
 
         $media = MediaFactory::new()->createOne();
 
         DB::transaction(function () use ($media): void {
             $media->delete();
 
-            expect(RecordingOrderFileRemover::$observations)->toBeEmpty();
+            expect(RecordingOrderFileRemoverSpy::$observations)->toBeEmpty();
         });
 
-        $observation = RecordingOrderFileRemover::first();
+        $observation = RecordingOrderFileRemoverSpy::first();
 
-        expect(RecordingOrderFileRemover::$observations)->toHaveCount(1)
+        expect(RecordingOrderFileRemoverSpy::$observations)->toHaveCount(1)
             ->and($observation['row_exists'])->toBeFalse()
             ->and($observation['transaction_level'])->toBe(1);
     });

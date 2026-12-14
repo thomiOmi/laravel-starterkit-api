@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
-use Modules\Media\Tests\Support\ConstantFileNamer;
+use Modules\Media\Tests\Feature\Support\ConstantFileNamer;
 
 covers(MediaUploadController::class);
 

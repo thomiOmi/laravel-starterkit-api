@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\FileRemover\MediaFilesSnapshot;
 
-final class RecordingFileRemover implements MediaFileRemover
+final class RecordingFileRemoverSpy implements MediaFileRemover
 {
     /** @var array<int, string> */
     public static array $removed = [];

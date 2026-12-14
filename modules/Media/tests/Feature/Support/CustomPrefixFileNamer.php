@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;

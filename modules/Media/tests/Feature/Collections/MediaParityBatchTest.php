@@ -9,7 +9,7 @@ use Modules\Media\Actions\DeleteMediaAction;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
-use Modules\Media\Tests\Support\RecordingFileRemover;
+use Modules\Media\Tests\Feature\Support\RecordingFileRemoverSpy;
 
 covers(DefaultFileRemover::class);
 
@@ -18,7 +18,7 @@ describe('Media parity batch', function (): void {
         Storage::fake('public');
         Storage::fake('local');
         // The recording stub is static, so it has to be cleared between tests.
-        RecordingFileRemover::$removed = [];
+        RecordingFileRemoverSpy::$removed = [];
     });
 
     it('removes every related file through the file remover', function (): void {
@@ -43,14 +43,14 @@ describe('Media parity batch', function (): void {
     });
 
     it('uses a custom file remover from config on delete', function (): void {
-        config(['media.file_remover' => RecordingFileRemover::class]);
+        config(['media.file_remover' => RecordingFileRemoverSpy::class]);
 
         $media = MediaFactory::new()->forModel(loginAsUser())->createOne();
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
 
         resolve(DeleteMediaAction::class)->handle($media);
 
-        expect(RecordingFileRemover::$removed)->toBe([(string) $media->id]);
+        expect(RecordingFileRemoverSpy::$removed)->toBe([(string) $media->id]);
     });
 
     it('resolves the first media path with and without conversion', function (): void {

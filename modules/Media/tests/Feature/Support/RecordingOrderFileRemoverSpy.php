@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Illuminate\Support\Facades\DB;
 use Modules\Media\Models\Media;
@@ -10,7 +10,7 @@ use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\FileRemover\MediaFilesSnapshot;
 use RuntimeException;
 
-final class RecordingOrderFileRemover implements MediaFileRemover
+final class RecordingOrderFileRemoverSpy implements MediaFileRemover
 {
     /** @var list<array{media_id: string, row_exists: bool, transaction_level: int}> */
     public static array $observations = [];

@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
-final class EvilPhpFileNamer implements MediaFileNamer
+final class TakenNameFileNamerFake implements MediaFileNamer
 {
     public function originalFileName(string $fileName): string
     {
-        return 'evil.php';
+        return 'taken.webp';
     }
 
     public function conversionFileName(string $fileName, Conversion $conversion): string
     {
-        return 'evil-'.$conversion->name.'.php';
+        return 'taken-'.$conversion->name.'.webp';
     }
 
     public function responsiveFileName(string $fileName): string

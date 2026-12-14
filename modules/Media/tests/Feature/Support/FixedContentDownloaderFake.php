@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Support\Downloaders\MediaDownloader;
 
-final class FixedContentDownloader implements MediaDownloader
+final class FixedContentDownloaderFake implements MediaDownloader
 {
     public function download(string $url, array $headers = []): array
     {

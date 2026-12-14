@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Tests\Support;
+namespace Modules\Media\Tests\Feature\Support;
 
 use Exception;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\FileRemover\MediaFilesSnapshot;
 
-final class ThrowingFileRemover implements MediaFileRemover
+final class ThrowingFileRemoverFake implements MediaFileRemover
 {
     public static int $calls = 0;
 

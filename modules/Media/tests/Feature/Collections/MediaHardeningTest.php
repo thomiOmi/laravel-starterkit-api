@@ -9,9 +9,9 @@ use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\StorageOptions;
-use Modules\Media\Tests\Support\EvilPhpFileNamer;
-use Modules\Media\Tests\Support\RejectingMediaScanner;
-use Modules\Media\Tests\Support\TakenNameFileNamer;
+use Modules\Media\Tests\Feature\Support\EvilPhpFileNamerFake;
+use Modules\Media\Tests\Feature\Support\RejectingMediaScannerStub;
+use Modules\Media\Tests\Feature\Support\TakenNameFileNamerFake;
 
 covers(UploadMediaAction::class);
 
@@ -148,7 +148,7 @@ describe('Media hardening', function (): void {
 
     describe('malware scanning hook', function (): void {
         it('rejects uploads flagged by the configured scanner without storing anything', function (): void {
-            app()->instance(MediaScanner::class, new RejectingMediaScanner);
+            app()->instance(MediaScanner::class, new RejectingMediaScannerStub);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -165,7 +165,7 @@ describe('Media hardening', function (): void {
 
     describe('partial storage failures', function (): void {
         it('removes the processed file when the namer collides after storing', function (): void {
-            config(['media.file_namer' => TakenNameFileNamer::class]);
+            config(['media.file_namer' => TakenNameFileNamerFake::class]);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
             Storage::disk('public')->put('avatars/taken.webp', 'taken');
@@ -181,7 +181,7 @@ describe('Media hardening', function (): void {
         });
 
         it('removes the raw file when the database write fails validation after storing', function (): void {
-            config(['media.file_namer' => EvilPhpFileNamer::class]);
+            config(['media.file_namer' => EvilPhpFileNamerFake::class]);
             config(['media.allowed_extensions' => ['txt']]);
             $user = loginAsUser();
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);

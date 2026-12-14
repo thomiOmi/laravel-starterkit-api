@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\MediaCollections\File;
 use Modules\Media\Support\DisallowedExtensions;
-use Modules\Media\Tests\Support\EvilPhpFileNamer;
+use Modules\Media\Tests\Feature\Support\EvilPhpFileNamerFake;
 use Modules\Media\Traits\InteractsWithMedia;
 
 covers(DisallowedExtensions::class);
@@ -136,7 +136,7 @@ describe('Media extension guard', function (): void {
     });
 
     it('rejects a custom namer that produces an executable name and removes the file', function (): void {
-        config(['media.file_namer' => EvilPhpFileNamer::class]);
+        config(['media.file_namer' => EvilPhpFileNamerFake::class]);
         config(['media.allowed_extensions' => ['pdf']]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
