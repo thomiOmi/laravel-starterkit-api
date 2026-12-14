@@ -10,9 +10,9 @@ All keys live in `modules/Media/config/config.php` and are read as `media.*`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `disk` | `public` | Disk for public media (fallback when no collection/upload disk is set) |
-| `private_disk` | `local` | Disk for everything that is not public |
-| `conversions_disk_name` | `null` | Disk for derivatives; `null` keeps them on the original disk |
+| `disk` | `public` (env `MEDIA_DISK`) | Disk for public media (fallback when no collection/upload disk is set) |
+| `private_disk` | `local` (env `MEDIA_PRIVATE_DISK`) | Disk for everything that is not public |
+| `conversions_disk_name` | `null` (env `MEDIA_CONVERSIONS_DISK`) | Disk for derivatives; `null` keeps them on the original disk |
 
 Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDisk()`, then the visibility fallback. Conversions follow `storingConversionsOnDisk()`, collection `storeConversionsOnDisk()`, `conversions_disk_name`, then the original disk.
 

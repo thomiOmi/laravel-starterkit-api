@@ -26,12 +26,13 @@ return [
     | "disk" receives public uploads and "private_disk" receives everything
     | else, so private files are never reachable by direct URL. A collection
     | or a single upload may override the disk; these are the fallbacks.
-    | "conversions_disk_name" stores derivatives elsewhere (null keeps them
-    | on the original's disk).
+    | Both fallbacks can be overridden with MEDIA_DISK and
+    | MEDIA_PRIVATE_DISK. "conversions_disk_name" stores derivatives
+    | elsewhere (null keeps them on the original's disk).
     |
     */
-    'disk' => 'public',
-    'private_disk' => 'local',
+    'disk' => env('MEDIA_DISK', 'public'),
+    'private_disk' => env('MEDIA_PRIVATE_DISK', 'local'),
     'conversions_disk_name' => env('MEDIA_CONVERSIONS_DISK'),
 
     /*
