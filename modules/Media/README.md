@@ -80,6 +80,8 @@ Base path `api/v1/media`, route names prefixed `api.v1.media.` (`RouteServicePro
 
 Sparse field selection (`?fields[media]=id,name`) only narrows the columns read from the media table; `MediaResource` still needs its relation and presentation columns, so the builder always selects those too. A response may therefore contain attributes beyond the requested fields.
 
+Pagination follows the application convention (`App\Http\Requests\PaginationRequest`): `?page[number]=2` and `?page[size]=25`. A bare `?page=2` is rejected with 422.
+
 Authorization lives in `MediaPolicy`: view allows public media, the owning model, the uploader, or `media.view`; delete allows the owner, the uploader, or `media.delete`; update allows only the owner or the uploader (no permission exists for it) and is exposed through `PATCH /api/v1/media/{media}`. The policy is bound with `#[UsePolicy]` on the `Media` model.
 
 Permissions are `media.view`, `media.create`, `media.delete` (`PermissionEnum`), seeded for every enum case (`IAMSeeder`); the `user` role receives create only, and views its own media through the owner/uploader branches of `MediaPolicy` instead of `media.view`.
