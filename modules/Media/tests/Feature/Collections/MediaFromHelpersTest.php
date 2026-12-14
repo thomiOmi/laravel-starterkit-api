@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Modules\Media\Traits\InteractsWithMedia;
+use Modules\Media\Concerns\InteractsWithMedia;
 
 describe('Media from helpers', function (): void {
     beforeEach(function (): void {

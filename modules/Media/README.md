@@ -23,13 +23,13 @@ Polymorphic media library: one `media` table stores files for any owning model, 
 | Rules | `AllowedFileName`, `DetectedMimeType`, `MaxFileSizeByType`, `MaxImagePixelCount` (width/height use Laravel's `dimensions` rule in the upload request) |
 | MediaCollections | collection definitions, `File` value object, fluent `FileAdder` |
 | Support | path, prefix strategy, naming, URL, download, removal, scanning, guards, detection, placeholders, temporary files, value objects |
-| Traits | `InteractsWithMedia` |
+| Concerns | `InteractsWithMedia` (`Traits` remains an allowed legacy seam) |
 
 The file count changes often; list the directory (`modules/Media/app`) instead of relying on a number here.
 
 ## Public seams and owner usage
 
-Cross-module references are allowed only into `Contracts`, `Models`, `Traits`, and `Rules` (ADR-0045).
+Cross-module references are allowed only into `Contracts`, `Models`, `Traits`, `Concerns`, and `Rules` (ADR-0045; `Traits` stays allowed as a legacy seam).
 
 - `HasMedia` contract: morph relation `media()`, fluent `addMedia()` (uploaded file or path), `addMediaFromDisk()`, `addMediaFromRequest()`, `addMediaFromUrl()`, `addMediaFromBase64()`, `addMediaFromStream()`, `addMediaFromString()`, `copyMedia()`, reads `getMedia()` (including `'*'`), `getFirstMedia()`, `getLastMedia()`, `loadMedia()`, URL helpers `getFirstMediaUrl()`/`getLastMediaUrl()` with collection fallbacks, ordering `reorderMedia()`, lifecycle `deletePreservingMedia()`, model registration hooks.
 - `InteractsWithMedia` implements the contract: all of the above plus `getFirstMediaPath()`, `getFirstMediaSignedUrl()`, `clearMediaCollection()`, `clearMediaCollectionExcept()`, `registerMediaCollections()`, `registerMediaConversions()`, `addMediaCollection()`, `addMediaConversion()`. Owners may declare `public bool $registerMediaConversionsUsingModelInstance = true` to let definitions read the persisted owner's attributes (at the cost of one owner query per resolution). Definitions are built statelessly on every call.

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\ReorderMediaAction;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers([InteractsWithMedia::class, ReorderMediaAction::class]);
 

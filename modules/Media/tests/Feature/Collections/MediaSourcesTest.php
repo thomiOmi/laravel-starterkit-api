@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(InteractsWithMedia::class);
 

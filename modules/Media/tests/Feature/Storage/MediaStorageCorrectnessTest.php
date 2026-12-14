@@ -9,9 +9,9 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
-use Modules\Media\Traits\InteractsWithMedia;
 
 describe('Media storage correctness', function (): void {
     beforeEach(function (): void {

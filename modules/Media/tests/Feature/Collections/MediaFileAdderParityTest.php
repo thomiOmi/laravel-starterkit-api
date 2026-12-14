@@ -9,10 +9,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\MediaCollections\FileAdder;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(FileAdder::class);
 

@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Models\Media;
-use Modules\Media\Traits\InteractsWithMedia;
 
 /**
  * AVIF bytes are produced by GD when the driver supports the format. HEIC has

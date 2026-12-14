@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Traits\InteractsWithMedia;
 
 describe('formats with no decodable still image', function (): void {
     beforeEach(function (): void {

@@ -9,11 +9,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\MediaCollections\File;
 use Modules\Media\Support\Guards\DisallowedExtensions;
 use Modules\Media\Tests\Feature\Support\EvilPhpFileNamerFake;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(DisallowedExtensions::class);
 

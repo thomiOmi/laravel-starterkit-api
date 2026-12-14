@@ -9,9 +9,9 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(MediaCleanupCommand::class);
 

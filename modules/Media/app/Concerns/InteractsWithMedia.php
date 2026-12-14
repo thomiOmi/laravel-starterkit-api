@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Traits;
+namespace Modules\Media\Concerns;
 
 use Closure;
 use Illuminate\Database\Eloquent\Collection;

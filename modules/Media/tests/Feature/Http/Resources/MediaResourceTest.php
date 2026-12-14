@@ -9,12 +9,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Resources\MediaResource;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(MediaResource::class);
 

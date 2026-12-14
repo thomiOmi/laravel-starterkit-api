@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\Conversion;
 use Modules\Media\Conversions\WidthCalculator\FileSizeOptimizedWidthCalculator;
@@ -19,7 +20,6 @@ use Modules\Media\Models\Media;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\Placeholders\DominantColorPlaceholder;
 use Modules\Media\Tests\Feature\Support\AlwaysPlaceholderGeneratorFake;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(GenerateResponsiveImagesAction::class);
 covers(FileSizeOptimizedWidthCalculator::class);

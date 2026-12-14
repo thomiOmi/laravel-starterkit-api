@@ -13,12 +13,12 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Conversions\ConversionGenerator;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
-use Modules\Media\Traits\InteractsWithMedia;
 
 covers(ConversionGenerator::class);
 
