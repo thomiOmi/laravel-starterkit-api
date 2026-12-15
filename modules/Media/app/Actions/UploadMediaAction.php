@@ -605,7 +605,7 @@ final readonly class UploadMediaAction
                         $fileName = basename($fullPath);
                         $name = pathinfo($fileName, PATHINFO_FILENAME);
 
-                        $existing->fill([
+                        $existing->forceFill([
                             'name' => $name,
                             'file_name' => $fileName,
                             'disk' => $disk,
@@ -636,6 +636,18 @@ final readonly class UploadMediaAction
                 $nextOrder = 1;
 
                 if (! $isSingle) {
+                    // Lock the collection rows so concurrent uploads serialize
+                    // on the max()+1 computation instead of colliding on the
+                    // same order_column. An empty collection has no rows to
+                    // lock; a first-upload collision at order 1 is tolerated
+                    // by the oldest() tie-break in ordering queries.
+                    Media::query()
+                        ->where('model_type', $model->getMorphClass())
+                        ->where('model_id', $model->getKey())
+                        ->where('collection_name', $payload->collectionName)
+                        ->lockForUpdate()
+                        ->pluck('id');
+
                     $maxOrder = Media::query()
                         ->where('model_type', $model->getMorphClass())
                         ->where('model_id', $model->getKey())
@@ -648,7 +660,7 @@ final readonly class UploadMediaAction
                 $fileName = basename($fullPath);
                 $name = pathinfo($fileName, PATHINFO_FILENAME);
 
-                $media = Media::query()->create([
+                $media = Media::query()->forceCreate([
                     'collection_name' => $payload->collectionName,
                     'name' => $name,
                     'file_name' => $fileName,

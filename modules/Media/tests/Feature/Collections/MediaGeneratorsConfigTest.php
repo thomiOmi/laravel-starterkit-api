@@ -5,10 +5,16 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Downloaders\MediaDownloader;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
+use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
@@ -65,12 +71,94 @@ describe('Media generators config', function (): void {
         }
     });
 
-    it('falls back to the default generator for invalid config classes', function (): void {
+    it('throws for invalid path generator config classes instead of falling back', function (): void {
         config(['media.storage.path_generator' => stdClass::class]);
 
         $media = MediaFactory::new()->createOne();
 
-        expect($media->getPath())->toBe($media->collection_name.'/'.$media->file_name);
+        expect(fn (): mixed => $media->getPath())
+            ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
+    });
+
+    it('throws for invalid strategy classes in config', function (string $configKey, string $contract): void {
+        config([$configKey => stdClass::class]);
+        $this->app->forgetInstance($contract);
+
+        expect(fn (): mixed => resolve($contract))
+            ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
+    })->with([
+        'url generator' => ['media.urls.generator', MediaUrlGenerator::class],
+        'file namer' => ['media.storage.file_namer', MediaFileNamer::class],
+        'downloader' => ['media.downloader.class', MediaDownloader::class],
+        'file remover' => ['media.storage.file_remover', MediaFileRemover::class],
+        'scanner' => ['media.scanner', MediaScanner::class],
+    ]);
+
+    it('throws for invalid per-model path generator config classes', function (): void {
+        $owner = loginAsUser();
+        config(['media.storage.custom_path_generators' => [
+            $owner->getMorphClass() => stdClass::class,
+        ]]);
+
+        $media = MediaFactory::new()->forModel($owner)->createOne();
+
+        expect(fn (): mixed => $media->getPath())
+            ->toThrow(InvalidArgumentException::class, 'Invalid media path generator class');
+    });
+
+    it('throws for an invalid configured conversion job class', function (): void {
+        config(['media.queue.conversions_by_default' => false, 'media.jobs.generate_conversion' => stdClass::class]);
+
+        $owner = loginAsUser();
+        $file = UploadedFile::fake()->image('photo.jpg', 100, 100);
+
+        expect(fn (): mixed => $owner->addMedia($file)->onQueue()->toMediaCollection('avatars'))
+            ->toThrow(InvalidArgumentException::class, 'Invalid media job class');
+    });
+
+    it('throws for an invalid configured image generator class', function (): void {
+        config(['media.queue.conversions_by_default' => false, 'media.image_generators' => [stdClass::class]]);
+
+        $owner = loginAsUser();
+        $file = UploadedFile::fake()->image('photo.jpg', 100, 100);
+
+        expect(fn (): mixed => $owner->addMedia($file)->toMediaCollection('avatars'))
+            ->toThrow(InvalidArgumentException::class, 'Invalid media image generator class');
+    });
+
+    it('throws for an invalid configured width calculator class', function (): void {
+        config(['media.queue.conversions_by_default' => false, 'media.responsive.width_calculator' => stdClass::class]);
+
+        $owner = loginAsUser();
+        $file = UploadedFile::fake()->image('photo.jpg', 200, 100);
+
+        expect(fn (): mixed => $owner->addMedia($file)->withResponsiveImages()->toMediaCollection('avatars'))
+            ->toThrow(InvalidArgumentException::class, 'Invalid media width calculator class');
+    });
+
+    it('throws for an invalid configured placeholder generator class', function (): void {
+        config([
+            'media.queue.conversions_by_default' => false,
+            'media.placeholder.enabled' => true,
+            'media.placeholder.generator' => stdClass::class,
+        ]);
+
+        $owner = loginAsUser();
+        $file = UploadedFile::fake()->image('photo.jpg', 2000, 1000);
+
+        expect(fn (): mixed => $owner->addMedia($file)->withResponsiveImages()->toMediaCollection('avatars'))
+            ->toThrow(InvalidArgumentException::class, 'Invalid media placeholder generator class');
+    });
+
+    it('warns when the no-op scanner is bound in production', function (): void {
+        Event::fake([MessageLogged::class]);
+        $this->app->instance('env', 'production');
+        $this->app->forgetInstance(MediaScanner::class);
+
+        resolve(MediaScanner::class);
+
+        Event::assertDispatched(fn (MessageLogged $event): bool => $event->level === 'warning'
+            && str_contains((string) $event->message, 'Media malware scanning is disabled'));
     });
 
     it('resolves derivative directories through the per-model path generator', function (): void {

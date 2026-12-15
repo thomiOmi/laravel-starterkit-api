@@ -15,6 +15,7 @@ use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
+use InvalidArgumentException;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\GeneratesConversion;
 use Modules\Media\Contracts\GeneratesResponsiveImages;
@@ -446,8 +447,10 @@ final readonly class ConversionService
     }
 
     /**
-     * Resolve a configurable job class, falling back when it does not
-     * implement the expected contract.
+     * Resolve a configurable job class.
+     *
+     * Invalid configured classes fail loud instead of silently dispatching
+     * the default job, so a typo cannot swap the configured job unnoticed.
      *
      * @param  class-string  $default
      * @param  class-string  $contract
@@ -456,7 +459,9 @@ final readonly class ConversionService
     {
         $configured = config()->string('media.jobs.'.$key, $default);
 
-        return is_a($configured, $contract, true) ? $configured : $default;
+        throw_unless(is_a($configured, $contract, true), InvalidArgumentException::class, "Invalid media job class [{$configured}] configured for [media.jobs.{$key}]: must implement [{$contract}].");
+
+        return $configured;
     }
 
     /**
@@ -598,13 +603,13 @@ final readonly class ConversionService
         $generators = [];
 
         foreach ($configured as $class) {
-            if (is_string($class) && is_a($class, ImageGenerator::class, true)) {
-                $instance = resolve($class);
+            throw_unless(is_string($class) && is_a($class, ImageGenerator::class, true), InvalidArgumentException::class, 'Invalid media image generator class configured for [media.image_generators].');
 
-                if ($instance instanceof ImageGenerator) {
-                    $generators[] = $instance;
-                }
-            }
+            $instance = resolve($class);
+
+            throw_unless($instance instanceof ImageGenerator, InvalidArgumentException::class, 'Invalid media image generator class configured for [media.image_generators].');
+
+            $generators[] = $instance;
         }
 
         return $generators !== [] ? $generators : [new RasterImageGenerator];

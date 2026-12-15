@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
+use InvalidArgumentException;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
@@ -75,7 +76,13 @@ use RuntimeException;
  * @property string|null $uploaded_by_type The uploader model class.
  * @property string|null $uploaded_by_id The uploader model key.
  */
-#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'sha256', 'manipulations', 'custom_properties', 'generated_conversions', 'responsive_images', 'metadata', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
+// Only non-sensitive descriptors are mass-assignable. Ownership, disks,
+// visibility, checksums, derivative bookkeeping, and processing state are
+// written internally via forceFill/forceCreate so a stray fill() can never
+// reassign or expose a media item. In local/testing the framework strict
+// mode throws on the discarded attributes; in production they are silently
+// ignored - either way they are never applied.
+#[Fillable(['collection_name', 'name', 'file_name', 'mime_type', 'size', 'original_name', 'manipulations', 'custom_properties', 'order_column'])]
 #[UseEloquentBuilder(MediaBuilder::class)]
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
@@ -431,13 +438,13 @@ class Media extends Model
         if (is_string($modelType) && $modelType !== '' && array_key_exists($modelType, $overrides)) {
             $class = $overrides[$modelType];
 
-            if (is_string($class) && is_a($class, MediaPathGenerator::class, true)) {
-                $custom = resolve($class);
+            throw_unless(is_string($class) && is_a($class, MediaPathGenerator::class, true), InvalidArgumentException::class, 'Invalid media path generator class configured for model type ['.$modelType.'].');
 
-                if ($custom instanceof MediaPathGenerator) {
-                    return $custom;
-                }
-            }
+            $custom = resolve($class);
+
+            throw_unless($custom instanceof MediaPathGenerator, InvalidArgumentException::class, 'Invalid media path generator class configured for model type ['.$modelType.'].');
+
+            return $custom;
         }
 
         /** @var MediaPathGenerator $generator */
