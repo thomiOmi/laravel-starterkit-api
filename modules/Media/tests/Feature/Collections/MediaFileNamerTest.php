@@ -1,0 +1,86 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Enums\PermissionEnum;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\FileNamer\DefaultFileNamer;
+use Modules\Media\Tests\Feature\Support\CustomPrefixFileNamer;
+
+covers(DefaultFileNamer::class);
+
+describe('Media file namer', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+        ensurePermissionExists(PermissionEnum::MediaCreate->value);
+    });
+
+    it('returns the input unchanged with the default namer', function (): void {
+        $namer = new DefaultFileNamer;
+
+        expect($namer->originalFileName('abc123.png'))->toBe('abc123.png')
+            ->and($namer->conversionFileName('abc123.webp', new Conversion('thumbnail')))->toBe('abc123-thumbnail.webp')
+            ->and($namer->responsiveFileName('abc123.webp', 320))->toBe('abc123-320.webp');
+    });
+
+    it('keeps hash-based paths by default on upload', function (): void {
+        config(['media.limits.allowed_extensions' => ['pdf']]);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'),
+        ]);
+
+        assertSuccessResponse($response, 201);
+
+        $media = Media::query()->sole();
+
+        expect($media->file_name)->toEndWith('.pdf');
+        Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
+    });
+
+    it('uses a custom namer from config for originals and conversions', function (): void {
+        config(['media.storage.file_namer' => CustomPrefixFileNamer::class]);
+        config(['media.queue.conversions_by_default' => false]);
+
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'collection_name' => 'avatars',
+        ]);
+
+        assertSuccessResponse($response, 201);
+
+        $media = Media::query()->firstOrFail();
+
+        expect($media->file_name)->toStartWith('custom-');
+        Storage::disk('public')->assertExists($media->getPath() ?? '');
+
+        $conversionPath = $media->conversionPath('thumbnail');
+
+        expect($conversionPath)->toBeString()
+            ->and($conversionPath)->toContain('custom-')
+            ->and($conversionPath)->toContain('-thumbnail');
+        Storage::disk('public')->assertExists($conversionPath ?? '');
+    });
+
+    it('lets an explicit usingFileName win over the namer for the original name', function (): void {
+        config(['media.storage.file_namer' => CustomPrefixFileNamer::class]);
+
+        $user = loginAsUser();
+
+        $media = $user->addMedia(UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'))
+            ->usingFileName('explicit.pdf')
+            ->toMediaCollection('documents');
+
+        expect($media->original_name)->toBe('explicit.pdf')
+            ->and($media->file_name)->toStartWith('custom-');
+    });
+});

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Models;
 
 use App\Concerns\HasDefaultBehavior;
+use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -13,26 +14,41 @@ use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Number;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\MediaCollections\FileAdder;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
-use Modules\Media\Support\MediaCollection;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
+use Modules\Media\Support\TemporaryFiles;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
+use RuntimeException;
 
 /**
+ * One stored file owned by any Eloquent model.
+ *
+ * Owns the original file descriptor, access policy (visibility), derivative
+ * bookkeeping (generated_conversions, responsive_images), processing state,
+ * ordering, and the optional uploader. Conversions and responsive entries are
+ * derived files stored under the directories owned by the configured
+ * MediaPathGenerator.
+ *
  * @property string $id The unique identifier for the media item.
  * @property string|null $model_type The owning model class.
  * @property string|null $model_id The owning model key.
@@ -43,22 +59,23 @@ use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
  * @property string|null $conversions_disk The disk for conversions.
  * @property string $mime_type The MIME type of the stored file.
  * @property int $size The file size in bytes.
+ * @property-read string $human_readable_size Human-readable file size (e.g. "1.5 MB").
  * @property MediaVisibilityEnum $visibility Who may access the media.
  * @property string|null $original_name The original client file name.
- * @property string|null $original_extension The original file extension.
  * @property string|null $sha256 The SHA-256 checksum of the stored file.
  * @property array<string, mixed>|null $manipulations JSON manipulations per conversion.
  * @property array<string, mixed>|null $custom_properties Application-level metadata.
- * @property array<int, array{path: string, size: int|null}>|null $responsive_images JSON responsive data keyed by width.
- * @property array<string, mixed>|null $meta Free-form metadata (dimensions, etc.).
- * @property MediaProcessingStatus $processing_status Conversion processing state.
- * @property string|null $processing_error Last processing failure message.
+ * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
+ * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
+ * @property array<string, mixed>|null $metadata Probe-derived metadata: oriented `width`/`height` at upload, plus any future non-queryable facts.
+ * @property MediaProcessingStatus $processing_status Aggregate conversion processing state.
+ * @property string|null $processing_error Short diagnostic of the last failure: failed conversion names (e.g. "Conversion failed: thumb") or an exception message. No stack traces; cleared whenever the media is marked pending, processing, or processed.
  * @property Carbon|null $processed_at Processing completion time.
  * @property int $order_column Ordering within the collection.
  * @property string|null $uploaded_by_type The uploader model class.
  * @property string|null $uploaded_by_id The uploader model key.
  */
-#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'original_extension', 'sha256', 'manipulations', 'custom_properties', 'responsive_images', 'meta', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
+#[Fillable(['model_type', 'model_id', 'collection_name', 'name', 'file_name', 'disk', 'conversions_disk', 'mime_type', 'size', 'visibility', 'original_name', 'sha256', 'manipulations', 'custom_properties', 'generated_conversions', 'responsive_images', 'metadata', 'processing_status', 'processing_error', 'processed_at', 'order_column', 'uploaded_by_type', 'uploaded_by_id'])]
 #[UseEloquentBuilder(MediaBuilder::class)]
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
@@ -70,6 +87,12 @@ class Media extends Model
     /** @use HasFactory<MediaFactory> */
     use HasFactory;
 
+    /** @var array<string, list<string>> Conversion directory listings, cached per instance. */
+    private array $conversionFileListings = [];
+
+    /** @var Model|false|null Cached owner resolution; false means "resolved to none". */
+    private Model|false|null $resolvedOwnerCache = null;
+
     protected static function booted(): void
     {
         static::creating(static function (self $model): void {
@@ -78,7 +101,7 @@ class Media extends Model
             }
 
             if (empty($model->file_name) && ! empty($model->name)) {
-                $ext = $model->original_extension ?? 'bin';
+                $ext = pathinfo($model->original_name ?? $model->file_name ?? '', PATHINFO_EXTENSION) ?: 'bin';
                 $model->file_name = $model->name.'.'.$ext;
             }
         });
@@ -204,42 +227,91 @@ class Media extends Model
         return $query->orderBy('order_column')->oldest();
     }
 
-    /**
-     * Get the conversions for the media.
-     *
-     * @return HasMany<MediaConversion, $this>
-     */
-    public function conversions(): HasMany
-    {
-        return $this->hasMany(MediaConversion::class, 'media_id');
-    }
-
     public function hasGeneratedConversion(string $name): bool
     {
-        if ($this->relationLoaded('conversions')) {
-            $conversions = $this->getRelation('conversions');
+        $flags = is_array($this->generated_conversions) ? $this->generated_conversions : [];
 
-            return $conversions instanceof Collection && $conversions->contains('name', $name);
-        }
-
-        return $this->conversions()->where('name', $name)->exists();
+        return (bool) ($flags[$name] ?? false);
     }
 
-    public function getConversion(string $name): ?MediaConversion
+    /**
+     * Mark the named conversion as not generated.
+     *
+     * The flag key is created when absent so later atomic JSON path updates
+     * operate on a non-null column containing the key.
+     */
+    public function markAsConversionNotGenerated(string $name): void
     {
-        if ($this->relationLoaded('conversions')) {
-            $conversions = $this->getRelation('conversions');
+        $flags = is_array($this->generated_conversions) ? $this->generated_conversions : [];
+        $flags[$name] = false;
 
-            if (! $conversions instanceof Collection) {
-                return $this->conversions()->where('name', $name)->first();
-            }
+        $this->forceFill(['generated_conversions' => $flags])->save();
+    }
 
-            $conversion = $conversions->firstWhere('name', $name);
-
-            return $conversion instanceof MediaConversion ? $conversion : null;
+    /**
+     * Locate the stored file for a successfully generated named conversion.
+     *
+     * Conversion files are named through the configured file namer inside
+     * the conversions directory; the flag decides whether a file is expected
+     * to exist at all, this method only resolves where it lives.
+     */
+    public function conversionPath(string $name): ?string
+    {
+        if (! $this->hasGeneratedConversion($name)) {
+            return null;
         }
 
-        return $this->conversions()->where('name', $name)->first();
+        $directory = $this->getConversionsDirectory();
+        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
+
+        // One directory listing per media instance: the resource resolves a
+        // URL for every generated conversion, which would otherwise list the
+        // same storage directory repeatedly.
+        $files = $this->conversionFileListings[$directory] ??= array_values($disk->files($directory));
+
+        foreach ($files as $path) {
+            if (str_starts_with(basename($path), $stem.'.')) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Oriented pixel width recorded in metadata at upload, if known.
+     */
+    public function width(): ?int
+    {
+        $metadata = is_array($this->metadata) ? $this->metadata : [];
+        $width = $metadata['width'] ?? null;
+
+        return is_numeric($width) ? (int) $width : null;
+    }
+
+    /**
+     * Oriented pixel height recorded in metadata at upload, if known.
+     */
+    public function height(): ?int
+    {
+        $metadata = is_array($this->metadata) ? $this->metadata : [];
+        $height = $metadata['height'] ?? null;
+
+        return is_numeric($height) ? (int) $height : null;
+    }
+
+    /**
+     * Oriented dimensions recorded in metadata at upload, if both are known.
+     *
+     * @return array{width: int, height: int}|null
+     */
+    public function dimensions(): ?array
+    {
+        $width = $this->width();
+        $height = $this->height();
+
+        return $width !== null && $height !== null ? ['width' => $width, 'height' => $height] : null;
     }
 
     /**
@@ -248,25 +320,11 @@ class Media extends Model
      */
     public function url(?string $conversion = null): ?string
     {
-        if ($conversion !== null) {
-            if (! $this->isPublic()) {
-                return null;
-            }
-
-            $conv = $this->getConversion($conversion);
-
-            if (! $conv instanceof MediaConversion) {
-                return null;
-            }
-
-            return $this->versionedUrl(Storage::disk($conv->disk)->url($conv->path));
-        }
-
         if (! $this->isPublic()) {
             return null;
         }
 
-        $url = resolve(MediaUrlGenerator::class)->getUrl($this);
+        $url = resolve(MediaUrlGenerator::class)->getUrl($this, $conversion ?? '');
 
         if ($url === null) {
             return null;
@@ -275,6 +333,7 @@ class Media extends Model
         return $this->versionedUrl($url);
     }
 
+    /** Get the public URL (null for private media or missing conversions). */
     public function getUrl(?string $conversion = null): ?string
     {
         return $this->url($conversion);
@@ -283,11 +342,19 @@ class Media extends Model
     /**
      * Get a temporary signed URL for streaming the media.
      *
-     * A null TTL falls back to the media.temporary_url_default_lifetime config.
+     * A null TTL falls back to the media.urls.temporary_lifetime config.
      */
-    public function signedUrl(?int $ttlMinutes = null): string
+    public function signedUrl(?int $ttlMinutes = null, string $conversion = ''): string
     {
-        $ttlMinutes ??= config()->integer('media.temporary_url_default_lifetime', 10);
+        $ttlMinutes ??= config()->integer('media.urls.temporary_lifetime', 10);
+
+        if ($conversion !== '') {
+            return (string) URL::temporarySignedRoute(
+                'api.v1.media.file.conversion',
+                now()->addMinutes($ttlMinutes),
+                ['media' => $this->getKey(), 'conversion' => $conversion],
+            );
+        }
 
         return (string) URL::temporarySignedRoute(
             'api.v1.media.file',
@@ -297,30 +364,29 @@ class Media extends Model
     }
 
     /**
-     * Get a temporary signed URL for the original media file.
+     * Get a temporary URL for the media file or a named conversion.
      *
      * The configured MediaUrlGenerator builds the URL, which expires at the given moment.
      */
-    public function getTemporaryUrl(DateTimeInterface $expiration): string
+    public function getTemporaryUrl(DateTimeInterface $expiration, string $conversion = ''): string
     {
-        return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration);
+        return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration, $conversion);
     }
 
+    /** Alias of url(). */
     public function getFullUrl(?string $conversion = null): ?string
     {
         return $this->url($conversion);
     }
 
+    /** Get the stored path of the original or of a named conversion. */
     public function getPath(?string $conversion = null): ?string
     {
         if ($conversion === null || $conversion === '') {
             return $this->resolvePathGenerator()->getPath($this);
         }
 
-        // Conversion files live where the conversion row says, not where
-        // the path generator would synthesize: the database is the source
-        // of truth for generated derivatives.
-        return $this->getConversion($conversion)?->path;
+        return $this->conversionPath($conversion);
     }
 
     /**
@@ -352,13 +418,13 @@ class Media extends Model
 
     /**
      * Resolve the path generator, honoring per-model overrides from
-     * the media.custom_path_generators config (keyed by model class
+     * the media.storage.custom_path_generators config (keyed by model class
      * or morph alias as stored in media.model_type).
      */
     private function resolvePathGenerator(): MediaPathGenerator
     {
         /** @var array<array-key, mixed> $overrides */
-        $overrides = config()->array('media.custom_path_generators', []);
+        $overrides = config()->array('media.storage.custom_path_generators', []);
 
         $modelType = $this->model_type;
 
@@ -385,7 +451,7 @@ class Media extends Model
      */
     private function versionedUrl(string $url): string
     {
-        if (! config()->boolean('media.version_urls', false)) {
+        if (! config()->boolean('media.urls.versioned', false)) {
             return $url;
         }
 
@@ -395,9 +461,108 @@ class Media extends Model
         return $url.$separator.'v='.$version;
     }
 
+    /** Get the URL, or the given fallback when it is unavailable. */
     public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
     {
         return $this->url($conversion) ?? $fallback;
+    }
+
+    /**
+     * Human-readable size of the stored file (e.g. "1.5 MB").
+     *
+     * @return Attribute<string, never>
+     */
+    protected function humanReadableSize(): Attribute
+    {
+        return Attribute::get(fn (): string => Number::fileSize($this->size));
+    }
+
+    /**
+     * Return the URL of the first available conversion in the given preference order.
+     *
+     * Falls back to the original file URL when none of the conversions is
+     * available (or when the list is empty).
+     *
+     * @param  array<int, string>  $conversions
+     */
+    public function getAvailableUrl(array $conversions = []): ?string
+    {
+        foreach ($conversions as $conversion) {
+            $url = $this->url($conversion);
+
+            if ($url !== null) {
+                return $url;
+            }
+        }
+
+        return $this->url();
+    }
+
+    /**
+     * Duplicate this media item onto another model, keeping this item intact.
+     *
+     * The copy is created through the target model's FileAdder, so the
+     * target's collection rules and conversions apply. Name, custom
+     * properties, manipulations, and uploader are transferred.
+     *
+     * @param  Closure(FileAdder): void|null  $fileAdderCallback
+     */
+    public function copy(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
+    {
+        throw_unless($target instanceof HasMedia, RuntimeException::class, 'Target model must implement HasMedia.');
+
+        $sourcePath = $this->getPath();
+        throw_unless(is_string($sourcePath) && $sourcePath !== '', RuntimeException::class, 'Media path is missing.');
+
+        $stream = Storage::disk($this->disk)->readStream($sourcePath);
+        throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
+
+        $tempPath = TemporaryFiles::create('media-copy');
+
+        try {
+            TemporaryFiles::writeStream($stream, $tempPath);
+            fclose($stream);
+
+            $adder = $target->addMedia(new UploadedFile($tempPath, $fileName ?? $this->file_name, $this->mime_type, null, true))
+                ->usingName($this->name)
+                ->withCustomProperties(is_array($this->custom_properties) ? $this->custom_properties : [])
+                ->withManipulations(is_array($this->manipulations) ? $this->manipulations : []);
+
+            if ($fileAdderCallback instanceof Closure) {
+                $fileAdderCallback($adder);
+            }
+
+            $copied = $adder->toMediaCollection($collection, $disk);
+            throw_unless($copied->exists, RuntimeException::class, 'Copying the media did not produce a media record.');
+
+            if ($this->uploaded_by_type !== null && $this->uploaded_by_id !== null) {
+                $copied->forceFill([
+                    'uploaded_by_type' => $this->uploaded_by_type,
+                    'uploaded_by_id' => $this->uploaded_by_id,
+                ])->save();
+            }
+
+            return $copied->fresh() ?? $copied;
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+
+            TemporaryFiles::delete($tempPath);
+        }
+    }
+
+    /**
+     * Move this media item to another model, deleting this item afterwards.
+     *
+     * @param  Closure(FileAdder): void|null  $fileAdderCallback
+     */
+    public function move(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
+    {
+        $moved = $this->copy($target, $collection, $disk, $fileName, $fileAdderCallback);
+        $this->delete();
+
+        return $moved;
     }
 
     /**
@@ -409,61 +574,160 @@ class Media extends Model
             return false;
         }
 
-        $modelClass = $this->model_type;
-        $modelId = $this->model_id;
+        $owner = $this->resolvedOwner();
 
-        if ($modelClass === null || $modelId === null || $modelClass === '' || ! class_exists($modelClass) || ! is_a($modelClass, Model::class, true)) {
+        if (! $owner instanceof HasMedia) {
             return false;
         }
 
-        /** @var class-string<Model> $modelClass */
-        $model = $modelClass::query()->whereKey($modelId)->first();
-
-        if (! $model instanceof HasMedia) {
-            return false;
-        }
-
-        $collection = $model->getMediaCollection($this->collection_name);
+        $collection = $owner->getMediaCollection($this->collection_name);
 
         return $collection instanceof MediaCollection && $collection->generateResponsiveImages;
     }
 
     /**
-     * Build a srcset attribute value from generated responsive images.
+     * Resolve the owning model, honouring a configured morph map.
      *
-     * Returns null for private media or when no responsive images exist.
+     * The result is cached per instance: resources and the conversion engine
+     * ask for the owner several times while handling one media item. The
+     * eager-loaded morph relation is reused when present.
      */
-    public function getSrcset(): ?string
+    public function resolvedOwner(): ?Model
     {
-        if (! $this->isPublic()) {
+        if ($this->resolvedOwnerCache !== null) {
+            return $this->resolvedOwnerCache instanceof Model ? $this->resolvedOwnerCache : null;
+        }
+
+        $type = $this->model_type;
+
+        if (! is_string($type) || $type === '' || $this->model_id === null) {
+            $this->resolvedOwnerCache = false;
+
             return null;
         }
 
-        $responsive = $this->responsive_images;
+        if ($this->relationLoaded('model')) {
+            $loaded = $this->getRelation('model');
+            $resolved = $loaded instanceof Model ? $loaded : null;
+            $this->resolvedOwnerCache = $resolved ?? false;
 
-        if (! is_array($responsive) || $responsive === []) {
+            return $resolved;
+        }
+
+        $class = Relation::getMorphedModel($type) ?? $type;
+
+        if (! class_exists($class) || ! is_a($class, Model::class, true)) {
+            $this->resolvedOwnerCache = false;
+
+            return null;
+        }
+
+        // Explicit query instead of lazy-loading the morph relation: the
+        // application disables lazy loading outside local environments.
+        $probe = new $class;
+        $resolved = $probe->newQuery()->whereKey($this->model_id)->first();
+        $this->resolvedOwnerCache = $resolved ?? false;
+
+        return $resolved;
+    }
+
+    /**
+     * Build a srcset attribute value from generated responsive images.
+     *
+     * Returns null for private media or when no responsive images exist for
+     * the requested conversion (the original file when none is given).
+     */
+    public function getSrcset(?string $conversion = null): ?string
+    {
+        $urls = $this->getResponsiveImageUrls($conversion);
+
+        if ($urls === []) {
             return null;
         }
 
         $entries = [];
 
-        foreach ($responsive as $width => $info) {
-            if ($info['path'] === '') {
-                continue;
-            }
-
-            $entries[(int) $width] = Storage::disk($this->conversions_disk ?? $this->disk)->url($info['path']).' '.((int) $width).'w';
+        foreach ($urls as $width => $url) {
+            $entries[] = $url.' '.$width.'w';
         }
-
-        if ($entries === []) {
-            return null;
-        }
-
-        ksort($entries);
 
         return implode(', ', $entries);
     }
 
+    /**
+     * Responsive image URLs keyed by target width, for the original file or
+     * for a named conversion.
+     *
+     * @return array<int, string>
+     */
+    public function getResponsiveImageUrls(?string $conversion = null): array
+    {
+        if (! $this->isPublic()) {
+            return [];
+        }
+
+        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
+        $urls = [];
+
+        foreach ($this->responsiveEntries($conversion) as $width => $info) {
+            $urls[$width] = $disk->url($info['path']);
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Tiny placeholder data URI for one conversion key ('original' by default).
+     */
+    public function getPlaceholder(?string $conversion = null): ?string
+    {
+        $entries = $this->responsiveEntries($conversion);
+        $first = $entries === [] ? null : reset($entries);
+        $placeholder = is_array($first) ? ($first['placeholder'] ?? null) : null;
+
+        return is_string($placeholder) ? $placeholder : null;
+    }
+
+    /**
+     * Dominant placeholder color for one conversion key ('original' by default).
+     */
+    public function getPlaceholderColor(?string $conversion = null): ?string
+    {
+        $entries = $this->responsiveEntries($conversion);
+        $first = $entries === [] ? null : reset($entries);
+        $color = is_array($first) ? ($first['color'] ?? null) : null;
+
+        return is_string($color) ? $color : null;
+    }
+
+    /**
+     * Responsive entries for one conversion key ('original' by default).
+     *
+     * @return array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>
+     */
+    private function responsiveEntries(?string $conversion = null): array
+    {
+        $all = is_array($this->responsive_images) ? $this->responsive_images : [];
+        $entries = $all[$conversion ?? 'original'] ?? null;
+
+        if (! is_array($entries)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($entries as $width => $info) {
+            if ($info['path'] !== '') {
+                $result[(int) $width] = $info;
+            }
+        }
+
+        ksort($result);
+
+        return $result;
+    }
+
+    /** Read a custom property with a default. */
     public function getCustomProperty(string $name, mixed $default = null): mixed
     {
         $props = $this->custom_properties;
@@ -475,6 +739,7 @@ class Media extends Model
         return $props[$name] ?? $default;
     }
 
+    /** Set a custom property (persist with save()). */
     public function setCustomProperty(string $name, mixed $value): self
     {
         $props = is_array($this->custom_properties) ? $this->custom_properties : [];
@@ -484,6 +749,7 @@ class Media extends Model
         return $this;
     }
 
+    /** Remove a custom property (persist with save()). */
     public function forgetCustomProperty(string $name): self
     {
         $props = is_array($this->custom_properties) ? $this->custom_properties : [];
@@ -493,6 +759,7 @@ class Media extends Model
         return $this;
     }
 
+    /** Determine whether a custom property exists. */
     public function hasCustomProperty(string $name): bool
     {
         $props = $this->custom_properties;
@@ -510,9 +777,10 @@ class Media extends Model
         return [
             'size' => 'integer',
             'visibility' => MediaVisibilityEnum::class,
-            'meta' => 'array',
+            'metadata' => 'array',
             'manipulations' => 'array',
             'custom_properties' => 'array',
+            'generated_conversions' => 'array',
             'responsive_images' => 'array',
             'processing_status' => MediaProcessingStatus::class,
             'processed_at' => 'datetime',

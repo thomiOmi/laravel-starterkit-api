@@ -8,16 +8,16 @@ use App\Contracts\Identity;
 use App\Http\Controllers\Controller;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response as HttpResponse;
-use Illuminate\Image\ImageException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
-use Modules\Media\Actions\GenerateOnDemandConversionAction;
+use Modules\Media\Actions\GenerateModifierConversionAction;
+use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\MediaConversion;
+use Modules\Media\Support\Conversions\Conversion;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -26,7 +26,7 @@ final readonly class MediaModifierController extends Controller
     private const int MAX_AGE = 31536000;
 
     public function __construct(
-        private GenerateOnDemandConversionAction $conversionAction,
+        private GenerateModifierConversionAction $conversionAction,
     ) {}
 
     public function __invoke(#[CurrentUser] Identity $currentUser, Media $media, string $modifiers): HttpResponse|StreamedResponse
@@ -38,20 +38,15 @@ final readonly class MediaModifierController extends Controller
         }
 
         try {
-            /** @var array<string, mixed> $parsed */
-            $parsed = MediaConversion::parse($modifiers);
+            $parsed = Conversion::parse($modifiers);
         } catch (InvalidArgumentException $invalidArgumentException) {
             throw ValidationException::withMessages(['modifiers' => $invalidArgumentException->getMessage()]);
         }
 
-        $format = isset($parsed['f']) && is_string($parsed['f']) ? $parsed['f'] : 'webp';
-
-        if ($format === 'jpeg') {
-            $format = 'jpg';
-        }
+        $format = ImageFormat::fromName($parsed['f'] ?? 'webp')->extension();
 
         $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
-        $cacheKey = MediaConversion::toCacheKey($parsed, $version);
+        $cacheKey = Conversion::toCacheKey($parsed, $version);
         $etag = '"'.hash('xxh128', $version.'|'.$media->id.'|'.$cacheKey.'|'.$format).'"';
 
         if (request()->headers->get('If-None-Match') === $etag) {
@@ -61,7 +56,7 @@ final readonly class MediaModifierController extends Controller
             return $notModified;
         }
 
-        $conversionPath = MediaConversion::derivedPath($media, $parsed, $cacheKey, $format);
+        $conversionPath = $media->getDerivedConversionsDirectory().'/'.Conversion::derivedFileName($parsed, $cacheKey, $format);
         $disk = Storage::disk($media->conversions_disk ?? $media->disk);
         $isPublic = $media->isPublic();
 
@@ -85,9 +80,9 @@ final readonly class MediaModifierController extends Controller
 
         try {
             if (! $this->conversionExists($media, $conversionPath)) {
-                try {
-                    $this->conversionAction->handle($media, $parsed, $conversionPath);
-                } catch (ImageException) {
+                $generated = $this->conversionAction->handle($media, Conversion::fromParsed($parsed), $conversionPath);
+
+                if (! $generated) {
                     throw ValidationException::withMessages(['media' => __('validation.media_not_transformable')]);
                 }
             }

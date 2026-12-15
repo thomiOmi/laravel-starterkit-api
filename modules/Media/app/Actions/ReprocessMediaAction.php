@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Modules\Media\Actions;
 
 use InvalidArgumentException;
-use Modules\Media\Jobs\ProcessMediaJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
-use Modules\Media\Services\MediaConversionService;
+use Modules\Media\Services\ConversionService;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -17,7 +16,7 @@ use Throwable;
 final readonly class ReprocessMediaAction
 {
     public function __construct(
-        private MediaConversionService $conversionService,
+        private ConversionService $conversionService,
     ) {}
 
     public function handle(Media $media, bool $queued = false, ?string $conversion = null): void
@@ -33,8 +32,15 @@ final readonly class ReprocessMediaAction
                 throw $exception;
             }
 
-            if (! $generated instanceof MediaConversion) {
+            if ($generated === null) {
                 $exception = new InvalidArgumentException("Conversion [{$conversion}] is not defined for this media.");
+                $media->markProcessingFailed($exception->getMessage());
+
+                throw $exception;
+            }
+
+            if ($generated === false) {
+                $exception = new RuntimeException("Conversion [{$conversion}] failed to generate.");
                 $media->markProcessingFailed($exception->getMessage());
 
                 throw $exception;
@@ -45,22 +51,12 @@ final readonly class ReprocessMediaAction
             return;
         }
 
-        if ($queued || config()->boolean('media.queue', false)) {
-            $media->markPending();
-            dispatch(new ProcessMediaJob($media->id));
+        if ($queued || config()->boolean('media.queue.conversions_by_default', true)) {
+            $this->conversionService->dispatch($media, forceQueued: $queued ?: null);
 
             return;
         }
 
-        $media->markProcessing();
-
-        try {
-            $this->conversionService->generate($media);
-            $media->markProcessed();
-        } catch (Throwable $throwable) {
-            $media->markProcessingFailed($throwable->getMessage());
-
-            throw $throwable;
-        }
+        $this->conversionService->dispatch($media, forceQueued: false);
     }
 }

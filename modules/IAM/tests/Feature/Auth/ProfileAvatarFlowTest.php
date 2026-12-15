@@ -35,7 +35,7 @@ describe('avatar end-to-end flow', function (): void {
     });
 
     it('resolves the avatar url with the configured prefix', function (): void {
-        config(['media.prefix' => 'tenant-a']);
+        config(['media.storage.prefix' => 'tenant-a']);
         Storage::fake('public');
         Storage::fake('local');
 

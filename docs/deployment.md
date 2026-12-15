@@ -105,10 +105,10 @@ Start from `.env.example`, then set production values. `php artisan security:che
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` | yes with SMTP | your SMTP server | |
 | `MAIL_FROM_ADDRESS` | yes | a real sender address | |
 | `SANCTUM_TOKEN_EXPIRATION` | optional | `null` or a number of minutes | Default in `config/sanctum.php`. Tokens without expiry are never pruned by `sanctum:prune-expired`. |
-| `MEDIA_QUEUE` | optional | `true` when a worker runs | Otherwise conversions run inside the upload request. |
+| `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT` | optional | `true` (default) when a worker runs | Set `false` only when conversions should run inside the upload request. |
 | `MEDIA_PREFIX` | optional | empty | Prefix for every stored media path. |
 | `MEDIA_CONVERSIONS_DISK` | optional | unset (same disk as the original) or an S3-like disk | |
-| `MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME` | optional | a number of minutes | Default in `modules/Media/config/config.php`. |
+| `MEDIA_TEMPORARY_URL_LIFETIME` | optional | a number of minutes | Default in `modules/Media/config/config.php`. |
 | `IMAGE_DRIVER` | optional | `gd` (default) or `imagick` | Read by `config/images.php`; not listed in `.env.example`. |
 
 ### APP_TRUSTED_HOSTS format
@@ -134,7 +134,7 @@ server {
     index index.php;
     charset utf-8;
 
-    # Must cover the largest media.max_size_by_type entry plus multipart overhead.
+    # Must cover the largest media.limits.max_file_size_by_type entry plus multipart overhead.
     client_max_body_size 64m;
 
     add_header X-Frame-Options "DENY" always;
@@ -173,11 +173,11 @@ Upload limits are enforced in three places; the smallest one wins:
 
 - nginx `client_max_body_size`.
 - PHP `upload_max_filesize` and `post_max_size`.
-- The Media module: `media.max_size` and `media.max_size_by_type` (image, document, audio, video) in `modules/Media/config/config.php`.
+- The Media module: `media.limits.max_file_size` and `media.limits.max_file_size_by_type` (document, audio, video; images inherit the global default) in `modules/Media/config/config.php`. Values are in bytes.
 
-The sample value `64m` covers the current Media defaults, whose largest per-type limit is `media.max_size_by_type.video`. Raise the nginx and PHP limits when you raise the Media limits, including multipart overhead.
+The sample value `64m` covers the current Media defaults, whose largest per-type limit is `media.limits.max_file_size_by_type.video`. Raise the nginx and PHP limits when you raise the Media limits, including multipart overhead.
 
-`max_execution_time` matters when `MEDIA_QUEUE=false`: image conversions and responsive variants run inside the upload request, so the php-fpm limit must accommodate them. Prefer a queue worker.
+`max_execution_time` matters when `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT=false`: image conversions and responsive variants run inside the upload request, so the php-fpm limit must accommodate them. Prefer a queue worker.
 
 The `fastcgi_param HTTPS $https` line only has an effect when TLS is terminated by this nginx.
 
@@ -230,19 +230,19 @@ php artisan queue:restart
 
 ## Queue worker
 
-The worker is not optional. Besides `ProcessMediaJob`, the email verification and password reset notifications implement `ShouldQueue`, so without a worker those emails are never sent.
+The worker is not optional. Besides the media generation jobs (`GenerateConversionJob`, `GenerateResponsiveImagesJob`), the email verification and password reset notifications implement `ShouldQueue`, so without a worker those emails are never sent.
 
 Run workers under a process manager (Supervisor or systemd) with automatic restart. The kit does not ship unit files; configure:
 
 - Command: `php artisan queue:work --queue=default --tries=3 --timeout=60 --memory=512`.
 - `--tries=3`: the worker default is 1, and the notification jobs do not set their own retry count.
-- `--timeout=60`: must stay below the queue connection's `retry_after` (`config/queue.php`), or a stuck job can be delivered twice. `ProcessMediaJob` declares its own timeout, tries and backoff attributes.
+- `--timeout=60`: must stay below the queue connection's `retry_after` (`config/queue.php`), or a stuck job can be delivered twice. The media generation jobs declare their own timeout, tries and backoff attributes.
 - `--memory=512`: a starting point, not a measured value. Decoding a maximum-size image (see [Media](#media)) needs roughly width x height x 4 bytes per image resource, plus copies during resize, so the worker default is too low for large images.
 - `stopwaitsecs` (Supervisor) or `TimeoutStopSec` (systemd) must exceed the longest job timeout. Supervisor and systemd settings are not verified by the kit's maintainers.
 
 Failed jobs land in `failed_jobs` (`QUEUE_FAILED_DRIVER=database-uuids`), inspectable with `php artisan queue:failed` and retried with `php artisan queue:retry`. The scheduler prunes them (see below).
 
-Set `MEDIA_QUEUE=true` when a worker is running; otherwise conversions run synchronously in the request.
+Keep `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT=true` (the default) when a worker is running; set it to `false` only when conversions should run synchronously in the request.
 
 ## Scheduler
 
@@ -275,18 +275,18 @@ Because `database` uses the application database, a database outage also disable
 
 Storage:
 
-- Originals: `media.disk` (fixed to `public`) for public media, `media.private_disk` (fixed to `local`) for private media. The public disk URL is `APP_URL/storage`, which requires `storage:link`.
+- Originals: `media.storage.disk` (fixed to `public`) for public media, `media.storage.private_disk` (fixed to `local`) for private media. The public disk URL is `APP_URL/storage`, which requires `storage:link`.
 - `MEDIA_PREFIX` prefixes every stored path (originals, conversions, derived variants).
 - `MEDIA_CONVERSIONS_DISK` moves generated conversions to another disk; unset keeps them next to the original.
 - Temporary URLs try the disk's native temporary URL first (S3 and similar) and fall back to a signed route for local disks, so `APP_KEY` and `APP_URL` must be correct.
-- `MEDIA_TEMPORARY_URL_DEFAULT_LIFETIME` is the default lifetime in minutes.
+- `MEDIA_TEMPORARY_URL_LIFETIME` is the default lifetime in minutes.
 
 Processing:
 
 - `IMAGE_DRIVER` selects `gd` (default) or `imagick` in `config/images.php`. Verify the extension with `php -m`. Imagick is not verified by the kit's maintainers.
 - `fileinfo`/libmagic is used to detect upload MIME types; uploads are rejected when it cannot identify the content.
-- Dimension limits (`media.image.max_width`, `max_height`, `max_pixels`) reject decompression bombs before decoding. Memory is still the limiting factor: a decoded image can take about width x height x 4 bytes before resize copies. Treat `memory_limit=512M` for workers as a starting point and raise it if large images fail.
-- Animated GIF/APNG/WebP detection scans at most `AnimatedImage::MAX_SCAN_BYTES`, which matches the default image size limit. If you raise `media.max_size_by_type.image`, a large animated GIF can be treated as static and lose its animation.
+- Dimension limits (`media.limits.image.max_width`, `max_height`, `max_pixels`) reject decompression bombs before decoding. Memory is still the limiting factor: a decoded image can take about width x height x 4 bytes before resize copies. Treat `memory_limit=512M` for workers as a starting point and raise it if large images fail.
+- Animated GIF/APNG/WebP detection scans at most `media.limits.image.animated_scan_bytes` (2 MiB by default). Keep it at least as large as the image upload limit; if you lower it, a large animated GIF can be treated as static and lose its animation.
 
 For media operations (structured logs, retries, cleanup, failure paths), see the [Media operations runbook](../modules/Media/docs/operations.md).
 

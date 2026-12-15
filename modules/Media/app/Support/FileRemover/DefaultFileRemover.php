@@ -10,6 +10,12 @@ use Modules\Media\Models\Media;
 use Override;
 use Throwable;
 
+/**
+ * Deletes a media item's original, conversion, and responsive files.
+ *
+ * Storage failures are logged and tolerated: leaving an orphan is preferable
+ * to aborting the database delete.
+ */
 final readonly class DefaultFileRemover implements MediaFileRemover
 {
     #[Override]
@@ -57,12 +63,14 @@ final readonly class DefaultFileRemover implements MediaFileRemover
             return;
         }
 
-        foreach ($responsive as $info) {
-            if ($info['path'] === '') {
-                continue;
-            }
+        foreach ($responsive as $entries) {
+            foreach ($entries as $info) {
+                if ($info['path'] === '') {
+                    continue;
+                }
 
-            $this->removeFile($info['path'], $media->conversions_disk ?? $media->disk);
+                $this->removeFile($info['path'], $media->conversions_disk ?? $media->disk);
+            }
         }
     }
 

@@ -758,8 +758,9 @@ arch('seeders should have run method')
 |--------------------------------------------------------------------------
 |
 | A module may only use another module's public seams (Contracts, Models,
-| Traits, Rules, see ADR-0045). The internal layers are read from the real
-| directory structure so the list does not go stale.
+| Traits, Concerns, Rules, see ADR-0045). Traits stays allowed as a legacy
+| seam while modules migrate to Concerns. The internal layers are read from
+| the real directory structure so the list does not go stale.
 |
 */
 
@@ -769,7 +770,7 @@ foreach ($architectureModules as $module) {
     foreach (glob(dirname(__DIR__, 2)."/modules/{$module}/app/*", GLOB_ONLYDIR) ?: [] as $directory) {
         $layer = basename($directory);
 
-        if (in_array($layer, ['Contracts', 'Models', 'Traits', 'Rules'], true)) {
+        if (in_array($layer, ['Contracts', 'Models', 'Traits', 'Concerns', 'Rules'], true)) {
             continue;
         }
 
@@ -939,7 +940,7 @@ function moduleReferencesFromText(string $text, string $source, int $line): arra
 }
 
 it('modules only reference other modules through public layers', function (): void {
-    $publicLayers = ['Contracts', 'Models', 'Traits', 'Rules'];
+    $publicLayers = ['Contracts', 'Models', 'Traits', 'Concerns', 'Rules'];
 
     $modules = array_map(basename(...), glob(base_path('modules/*'), GLOB_ONLYDIR) ?: []);
 

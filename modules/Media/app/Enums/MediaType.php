@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Media\Enums;
 
+use Modules\Media\Support\Detection\FileTypeRegistry;
+
 /**
  * Coarse classification derived from the MIME detected from file contents.
  *
@@ -18,30 +20,6 @@ enum MediaType: string
     case Video = 'video';
     case Audio = 'audio';
     case Other = 'other';
-
-    /**
-     * Document MIME families, including the values finfo returns for legacy
-     * Office binaries and ZIP-based Office/OpenDocument files.
-     *
-     * @var list<string>
-     */
-    private const array DOCUMENT_MIMES = [
-        'application/pdf',
-        'application/msword',
-        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-        'application/vnd.ms-excel',
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', // @pest-ignore-profanity
-        'application/vnd.ms-powerpoint',
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-        'application/vnd.oasis.opendocument.text',
-        'application/vnd.oasis.opendocument.spreadsheet',
-        'application/vnd.oasis.opendocument.presentation',
-        'application/x-ole-storage',
-        'application/rtf',
-        'text/rtf',
-        'text/plain',
-        'text/csv',
-    ];
 
     /**
      * Normalize a MIME string and map it to a coarse media type.
@@ -66,7 +44,7 @@ enum MediaType: string
             return self::Audio;
         }
 
-        if (in_array($normalized, self::DOCUMENT_MIMES, true)) {
+        if (in_array($normalized, FileTypeRegistry::DOCUMENT_MIMES, true)) {
             return self::Document;
         }
 

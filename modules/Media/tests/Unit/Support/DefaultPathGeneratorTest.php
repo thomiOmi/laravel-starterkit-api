@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Modules\Media\Models\Media;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
+use Modules\Media\Support\Prefix\DefaultMediaPrefix;
 
 covers(DefaultPathGenerator::class);
 
@@ -25,28 +26,28 @@ describe('DefaultPathGenerator derivative directories', function (): void {
     }
 
     it('returns the original file path from collection and file name', function (): void {
-        expect((new DefaultPathGenerator)->getPath(generatorProbeMedia()))->toBe('avatars/photo.webp');
+        expect(new DefaultPathGenerator(new DefaultMediaPrefix)->getPath(generatorProbeMedia()))->toBe('avatars/photo.webp');
     });
 
     it('returns the id-keyed eager conversions directory', function (): void {
-        expect((new DefaultPathGenerator)->getPathForConversions(generatorProbeMedia()))
+        expect(new DefaultPathGenerator(new DefaultMediaPrefix)->getPathForConversions(generatorProbeMedia()))
             ->toBe('conversions/01AAAAAAAAAAAAAAAAAAAAAAAA');
     });
 
     it('returns the id-keyed derived cache directory', function (): void {
-        expect((new DefaultPathGenerator)->getPathForDerivedConversions(generatorProbeMedia()))
+        expect(new DefaultPathGenerator(new DefaultMediaPrefix)->getPathForDerivedConversions(generatorProbeMedia()))
             ->toBe('conversions/derived/01AAAAAAAAAAAAAAAAAAAAAAAA');
     });
 
     it('returns the responsive directory next to the original file', function (): void {
-        expect((new DefaultPathGenerator)->getPathForResponsiveImages(generatorProbeMedia()))
+        expect(new DefaultPathGenerator(new DefaultMediaPrefix)->getPathForResponsiveImages(generatorProbeMedia()))
             ->toBe('avatars/responsive-images');
     });
 
     it('prepends the configured prefix to the original path and every derivative directory', function (): void {
-        config(['media.prefix' => 'media']);
+        config(['media.storage.prefix' => 'media']);
 
-        $generator = new DefaultPathGenerator;
+        $generator = new DefaultPathGenerator(new DefaultMediaPrefix);
         $media = generatorProbeMedia();
 
         expect($generator->getPath($media))->toBe('media/avatars/photo.webp')

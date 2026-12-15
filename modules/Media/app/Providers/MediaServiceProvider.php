@@ -6,6 +6,7 @@ namespace Modules\Media\Providers;
 
 use Illuminate\Console\Command;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
+use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Console\Commands\MediaReprocessCommand;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\Downloaders\MediaDownloader;
@@ -15,6 +16,8 @@ use Modules\Media\Support\FileRemover\DefaultFileRemover;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
+use Modules\Media\Support\Prefix\DefaultMediaPrefix;
+use Modules\Media\Support\Prefix\MediaPrefix;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\Scanners\NullScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
@@ -52,6 +55,7 @@ class MediaServiceProvider extends ModuleServiceProvider
     protected array $commands = [
         MediaCleanupCommand::class,
         MediaReprocessCommand::class,
+        MediaRegenerateCommand::class,
     ];
 
     /**
@@ -60,10 +64,15 @@ class MediaServiceProvider extends ModuleServiceProvider
     #[Override]
     public function register(): void
     {
+        // Bound before parent::register(): module commands are resolved during
+        // that call, so constructor dependencies of commands must already be
+        // available in the container.
+        $this->app->singleton(fn (): MediaPrefix => new DefaultMediaPrefix);
+
         parent::register();
 
         $this->app->singleton(function (): MediaUrlGenerator {
-            $class = config()->string('media.url_generator', DefaultUrlGenerator::class);
+            $class = config()->string('media.urls.generator', DefaultUrlGenerator::class);
 
             if (! is_a($class, MediaUrlGenerator::class, true)) {
                 $class = DefaultUrlGenerator::class;
@@ -72,16 +81,22 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaPathGenerator {
-            $class = config()->string('media.path_generator', DefaultPathGenerator::class);
+            $class = config()->string('media.storage.path_generator', DefaultPathGenerator::class);
 
             if (! is_a($class, MediaPathGenerator::class, true)) {
                 $class = DefaultPathGenerator::class;
             }
 
-            return new $class;
+            // Resolved through the container so each generator receives its
+            // own constructor dependencies (e.g. the media prefix strategy).
+            $generator = $this->app->make($class);
+
+            return $generator instanceof MediaPathGenerator
+                ? $generator
+                : $this->app->make(DefaultPathGenerator::class);
         });
         $this->app->singleton(function (): MediaFileNamer {
-            $class = config()->string('media.file_namer', DefaultFileNamer::class);
+            $class = config()->string('media.storage.file_namer', DefaultFileNamer::class);
 
             if (! is_a($class, MediaFileNamer::class, true)) {
                 $class = DefaultFileNamer::class;
@@ -90,7 +105,7 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaDownloader {
-            $class = config()->string('media.media_downloader', DefaultDownloader::class);
+            $class = config()->string('media.downloader.class', DefaultDownloader::class);
 
             if (! is_a($class, MediaDownloader::class, true)) {
                 $class = DefaultDownloader::class;
@@ -99,7 +114,7 @@ class MediaServiceProvider extends ModuleServiceProvider
             return new $class;
         });
         $this->app->singleton(function (): MediaFileRemover {
-            $class = config()->string('media.file_remover', DefaultFileRemover::class);
+            $class = config()->string('media.storage.file_remover', DefaultFileRemover::class);
 
             if (! is_a($class, MediaFileRemover::class, true)) {
                 $class = DefaultFileRemover::class;

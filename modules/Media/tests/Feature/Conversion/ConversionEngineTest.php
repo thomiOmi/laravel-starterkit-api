@@ -1,0 +1,279 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
+use Modules\Media\Concerns\InteractsWithMedia;
+use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Jobs\GenerateConversionJob;
+use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
+use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
+
+covers(ConversionService::class);
+
+describe('media phase 4 conversion engine', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+        config(['media.queue.conversions_by_default' => false]);
+    });
+
+    function phase4Owner(): Model&HasMedia
+    {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('gallery');
+            }
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('thumb')
+                    ->width(32)
+                    ->height(32)
+                    ->fit('cover')
+                    ->grayscale()
+                    ->sharpen(10);
+
+                $this->addMediaConversion('original')
+                    ->width(48)
+                    ->keepOriginalImageFormat();
+
+                $this->addMediaConversion('animated')
+                    ->width(16)
+                    ->format('gif')
+                    ->allowAnimated()
+                    ->performOnCollections('gallery');
+            }
+        });
+
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'Phase4',
+            'email' => 'phase4-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $owner;
+    }
+
+    function phase4RealAnimatedGif(): string
+    {
+        $source = (string) file_get_contents(__DIR__.'/MediaAnimatedImageTest.php');
+        $start = strpos($source, '$base64 = \'');
+        $valueStart = $start === false ? false : strpos($source, "'", $start);
+        $valueEnd = $valueStart === false ? false : strpos($source, "'", $valueStart + 1);
+
+        $decoded = base64_decode(
+            $valueStart === false || $valueEnd === false ? '' : substr($source, $valueStart + 1, $valueEnd - $valueStart - 1),
+            true
+        );
+        throw_unless(is_string($decoded), RuntimeException::class, 'Animated GIF fixture could not be decoded.');
+
+        return $decoded;
+    }
+
+    it('applies the recorded manipulation pipeline and keep-original format', function (): void {
+        $owner = phase4Owner();
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.png', 100, 80))->toMediaCollection('gallery');
+
+        expect($media->hasGeneratedConversion('thumb'))->toBeTrue()
+            ->and($media->hasGeneratedConversion('original'))->toBeTrue();
+
+        $manager = new ImageManager(new Driver);
+        $thumbPath = $media->conversionPath('thumb');
+        $thumb = $manager->decodePath(Storage::disk($media->disk)->path($thumbPath ?? ''));
+
+        $thumbBytes = Storage::disk($media->disk)->get($thumbPath ?? '');
+        throw_unless(is_string($thumbBytes), RuntimeException::class, 'Thumb file bytes were not readable.');
+
+        $gd = imagecreatefromstring($thumbBytes);
+        throw_unless($gd instanceof GdImage, RuntimeException::class, 'Thumb is not a decodable image.');
+
+        $colorIndex = imagecolorat($gd, 5, 5);
+        throw_unless(is_int($colorIndex), RuntimeException::class, 'Thumb pixel could not be read.');
+
+        $rgb = imagecolorsforindex($gd, $colorIndex);
+
+        expect($thumb->width())->toBe(32)
+            ->and(abs($rgb['red'] - $rgb['green']))->toBeLessThanOrEqual(2)
+            ->and(abs($rgb['green'] - $rgb['blue']))->toBeLessThanOrEqual(2)
+            ->and($media->conversionPath('original'))->toEndWith('.png');
+    });
+
+    it('preserves animated gif frames only when the conversion allows animation', function (): void {
+        $owner = phase4Owner();
+        $media = $owner->addMedia(UploadedFile::fake()->createWithContent('anim.gif', phase4RealAnimatedGif()))
+            ->toMediaCollection('gallery');
+
+        expect($media->hasGeneratedConversion('thumb'))->toBeFalse()
+            ->and($media->hasGeneratedConversion('animated'))->toBeTrue();
+
+        $manager = new ImageManager(new Driver);
+        $animatedPath = $media->conversionPath('animated');
+        $decoded = $manager->decodePath(Storage::disk($media->disk)->path($animatedPath ?? ''));
+
+        expect($decoded->count())->toBeGreaterThan(1);
+    });
+
+    it('honours an explicit queued mode against the sync default', function (): void {
+        Bus::fake([GenerateConversionJob::class]);
+
+        $queuedOwner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('thumb')->width(32)->queued();
+            }
+        });
+        $queuedOwnerId = (string) Str::ulid();
+        $queuedOwner->setAttribute('id', $queuedOwnerId);
+        $queuedOwner->exists = true;
+        DB::table('users')->insert([
+            'id' => $queuedOwnerId,
+            'name' => 'Queued',
+            'email' => 'queued-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $media = $queuedOwner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('default');
+
+        Bus::assertDispatched(fn (GenerateConversionJob $job): bool => $job->mediaId === (string) $media->id
+            && $job->conversionName === 'thumb');
+        expect($media->fresh()?->hasGeneratedConversion('thumb'))->toBeFalse();
+    });
+
+    it('runs deferred conversions after the response', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('thumb')->width(32)->deferred();
+            }
+        });
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'Deferred',
+            'email' => 'deferred-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        Route::post('/phase4-deferred-upload', function () use ($owner) {
+            $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('default');
+
+            return response()->json(['ok' => true]);
+        });
+
+        $this->postJson('/phase4-deferred-upload')->assertOk();
+
+        $media = Media::query()->where('model_id', $ownerId)->sole();
+        expect($media->hasGeneratedConversion('thumb'))->toBeTrue()
+            ->and(Storage::disk($media->disk)->exists($media->conversionPath('thumb') ?? ''))->toBeTrue();
+    });
+
+    it('supports model-instance conversion definitions when the flag is enabled', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public bool $registerMediaConversionsUsingModelInstance = true;
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $name = $this->getAttribute('name');
+                $name = is_string($name) ? $name : '';
+                $this->addMediaConversion('thumb')->width(strlen($name) ?: 32);
+            }
+        });
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->setAttribute('name', 'AlphaBeta');
+        $owner->exists = true;
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'AlphaBeta',
+            'email' => 'instance-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 100))->toMediaCollection('default');
+        $path = $media->conversionPath('thumb');
+
+        $manager = new ImageManager(new Driver);
+        $decoded = $manager->decodePath(Storage::disk($media->disk)->path($path ?? ''));
+
+        expect($decoded->width())->toBe(9);
+    });
+
+    it('serves the expanded modifier vocabulary and rejects unknown modifiers', function (): void {
+        $owner = loginAsUser();
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))->toMediaCollection('avatars');
+
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_40,grayscale,sharpen_10");
+        $response->assertOk();
+
+        expect($response->headers->get('Content-Type'))->toContain('image/webp');
+
+        $this->getJson("/api/v1/media/{$media->id}/s/w_40,unknownop_1")->assertUnprocessable();
+    });
+
+    it('uses a custom conversion job from config', function (): void {
+        config([
+            'media.queue.conversions_by_default' => true,
+            'media.jobs.generate_conversion' => CustomGenerateConversionJob::class,
+        ]);
+        Bus::fake();
+
+        $owner = loginAsUser();
+        $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('avatars');
+
+        Bus::assertDispatched(CustomGenerateConversionJob::class);
+    });
+
+    it('serves a single frame for static modifiers of animated gifs', function (): void {
+        $owner = loginAsUser();
+        $media = $owner->addMedia(UploadedFile::fake()->createWithContent('anim.gif', phase4RealAnimatedGif()))
+            ->toMediaCollection('avatars');
+
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_16");
+        $response->assertOk();
+
+        $manager = new ImageManager(new Driver);
+        $decoded = $manager->decodeBinary((string) $response->getContent());
+
+        expect($decoded->count())->toBe(1);
+    });
+});

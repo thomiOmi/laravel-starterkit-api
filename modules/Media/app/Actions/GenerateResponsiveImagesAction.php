@@ -7,58 +7,76 @@ namespace Modules\Media\Actions;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Modules\Media\Enums\ImageFormat;
+use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\Conversions\WidthCalculator\FixedWidthCalculator;
+use Modules\Media\Support\Conversions\WidthCalculator\WidthCalculator;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\Placeholders\BlurredPlaceholder;
+use Modules\Media\Support\Placeholders\TinyPlaceholderGenerator;
 use Modules\Media\Support\StorageOptions;
 use Throwable;
 
 /**
  * Generate width-capped responsive siblings for an image media item.
  *
- * Widths come from the media.responsive.widths config; anything larger
- * than the original file is skipped so images are never upscaled.
- * Results are persisted on the media responsive_images JSON as
- * {width: {path, size}}; URLs are built on read via Media::getSrcset().
+ * Widths come from the configured WidthCalculator and never exceed the
+ * source width. Results are persisted under the conversion key ('original'
+ * or the conversion name) in the responsive_images JSON as
+ * {width: {path, size, placeholder?}}; URLs are built on read via
+ * Media::getSrcset() / Media::getResponsiveImageUrls().
  */
 final readonly class GenerateResponsiveImagesAction
 {
     /**
-     * @return array<int, array{path: string, size: int|null}>
+     * @return array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>
      */
-    public function handle(Media $media): array
+    public function handle(Media $media, ?Conversion $conversion = null): array
     {
         if (! str_starts_with($media->mime_type, 'image/')) {
             return [];
         }
 
-        $path = $media->getPath();
+        $sourcePath = $conversion instanceof Conversion ? $media->conversionPath($conversion->name) : $media->getPath();
 
-        if (! is_string($path)) {
+        if (! is_string($sourcePath)) {
             return [];
         }
 
-        $sourceDisk = $media->disk;
+        $sourceDisk = $conversion instanceof Conversion ? ($media->conversions_disk ?? $media->disk) : $media->disk;
         $conversionDisk = $media->conversions_disk ?? $media->disk;
 
         try {
-            $sourceWidth = Image::fromStorage($path, $sourceDisk)->width();
+            $source = Image::fromStorage($sourcePath, $sourceDisk);
+            $sourceWidth = $source->width();
+            $sourceHeight = $source->height();
         } catch (Throwable $throwable) {
             $this->reportFailure($media, 'source', $throwable);
 
             return [];
         }
 
-        $widths = $this->targetWidths($sourceWidth);
+        $widths = $this->widthCalculator()->calculate($sourceWidth, $sourceHeight, $media->size);
 
         if ($widths === []) {
             return [];
         }
 
+        $placeholder = $this->tinyPlaceholder($sourcePath, $sourceDisk);
+
         $results = [];
 
         foreach ($widths as $width) {
             try {
-                $results[$width] = $this->generateOne($media, $sourceDisk, $conversionDisk, $path, $width);
+                $entry = $this->generateOne($media, $sourceDisk, $conversionDisk, $sourcePath, $width, $conversion);
+
+                if (is_array($placeholder)) {
+                    $entry = array_merge($entry, $placeholder);
+                }
+
+                $results[$width] = $entry;
             } catch (Throwable $throwable) {
                 $this->reportFailure($media, (string) $width, $throwable);
 
@@ -67,44 +85,76 @@ final readonly class GenerateResponsiveImagesAction
         }
 
         if ($results !== []) {
-            $media->responsive_images = $results;
+            $key = $conversion instanceof Conversion ? $conversion->name : 'original';
+            $all = is_array($media->responsive_images) ? $media->responsive_images : [];
+            $all[$key] = $results;
+            $media->responsive_images = $all;
             $media->save();
+
+            event(new ResponsiveImagesGenerated($media));
         }
 
         return $results;
     }
 
-    /**
-     * @return array<int, int>
-     */
-    private function targetWidths(int $sourceWidth): array
+    private function widthCalculator(): WidthCalculator
     {
-        $widths = [];
+        $configured = config()->string('media.responsive.width_calculator', FixedWidthCalculator::class);
 
-        foreach (config()->array('media.responsive.widths', []) as $width) {
-            if (is_int($width) && $width > 0 && $width <= $sourceWidth) {
-                $widths[] = $width;
+        if (is_a($configured, WidthCalculator::class, true)) {
+            $calculator = resolve($configured);
+
+            if ($calculator instanceof WidthCalculator) {
+                return $calculator;
             }
         }
 
-        $widths = array_values(array_unique($widths));
-        sort($widths);
+        return new FixedWidthCalculator;
+    }
 
-        return $widths;
+    /**
+     * @return array{placeholder?: string, color?: string}|null
+     */
+    private function tinyPlaceholder(string $sourcePath, string $sourceDisk): ?array
+    {
+        if (! config()->boolean('media.placeholder.enabled', false)) {
+            return null;
+        }
+
+        $configured = config()->string('media.placeholder.generator', BlurredPlaceholder::class);
+
+        if (is_a($configured, TinyPlaceholderGenerator::class, true)) {
+            $generator = resolve($configured);
+
+            if ($generator instanceof TinyPlaceholderGenerator) {
+                return $generator->generate($sourcePath, $sourceDisk);
+            }
+        }
+
+        return (new BlurredPlaceholder)->generate($sourcePath, $sourceDisk);
     }
 
     /**
      * @return array{path: string, size: int|null}
      */
-    private function generateOne(Media $media, string $sourceDisk, string $conversionDisk, string $path, int $width): array
+    private function generateOne(Media $media, string $sourceDisk, string $conversionDisk, string $path, int $width, ?Conversion $conversion): array
     {
         $width = max(1, $width);
-        $format = $this->responsiveFormat($media);
+        $format = $conversion instanceof Conversion
+            ? (ImageFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? $conversion->format)->encoderName()
+            : $this->responsiveFormat($media);
 
-        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality(80);
+        // Per-conversion siblings follow the conversion's own format and
+        // quality; originals keep the historical quality default.
+        $quality = $conversion instanceof Conversion ? $conversion->quality : 80;
+        $quality = min(100, max(1, $quality));
 
-        $fileName = $width.'-'.resolve(MediaFileNamer::class)->responsiveFileName($media->file_name);
-        $directory = $media->getResponsiveImagesDirectory();
+        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality($quality);
+
+        $fileName = pathinfo(resolve(MediaFileNamer::class)->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format;
+        $directory = $conversion instanceof Conversion
+            ? $media->getResponsiveImagesDirectory().'/'.$conversion->name
+            : $media->getResponsiveImagesDirectory();
 
         $image->storeAs($directory, $fileName, $conversionDisk, StorageOptions::forVisibility($media->visibility->value));
 
@@ -122,7 +172,7 @@ final readonly class GenerateResponsiveImagesAction
     /**
      * Keep a failed sibling visible without failing the whole conversion job.
      *
-     * Responsive siblings are optional, and MediaConversionService already
+     * Responsive siblings are optional, and ConversionService already
      * logs and skips failed named conversions, so matching that behavior
      * avoids turning a partial image failure into a failed media record.
      */
@@ -137,16 +187,13 @@ final readonly class GenerateResponsiveImagesAction
 
     private function responsiveFormat(Media $media): string
     {
-        $extension = strtolower($media->original_extension ?? pathinfo($media->file_name, PATHINFO_EXTENSION));
+        $format = ImageFormat::fromExtension(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION));
 
-        if ($extension === 'jpeg') {
-            return 'jpg';
+        // Responsive siblings stay on jpg/png/webp; other sources use webp.
+        if ($format instanceof ImageFormat && in_array($format, [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::Webp], true)) {
+            return $format->encoderName();
         }
 
-        if (in_array($extension, ['jpg', 'png', 'webp'], true)) {
-            return $extension;
-        }
-
-        return 'webp';
+        return ImageFormat::Webp->encoderName();
     }
 }

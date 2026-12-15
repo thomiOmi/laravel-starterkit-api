@@ -7,10 +7,18 @@ namespace Modules\Media\Support\Downloaders;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
-use Modules\Media\Support\MediaMimeType;
+use Modules\Media\Support\Detection\MediaMimeType;
+use Modules\Media\Support\TemporaryFiles;
 use Override;
 use Throwable;
 
+/**
+ * Streams a remote file into a local temporary file for addMediaFromUrl.
+ *
+ * Enforces the media size limit while streaming, honors the configured
+ * timeout, verifies TLS unless disabled, and only fetches https unless
+ * plain HTTP is explicitly allowed.
+ */
 final readonly class DefaultDownloader implements MediaDownloader
 {
     #[Override]
@@ -18,65 +26,87 @@ final readonly class DefaultDownloader implements MediaDownloader
     {
         $this->guardUrl($url);
 
+        $maxBytes = config()->integer('media.limits.max_file_size');
+        $tempPath = TemporaryFiles::create('media-download');
+        $completed = false;
+
         try {
-            $response = Http::withHeaders($headers)
-                ->withOptions([
-                    'verify' => config()->boolean('media.media_downloader_ssl', true),
-                    // Redirects are disabled so every destination remains subject to SSRF validation.
-                    'allow_redirects' => false,
-                    'stream' => true,
-                ])
-                ->timeout(config()->integer('media.downloader_timeout', 10))
-                ->get($url);
-        } catch (Throwable $throwable) {
-            Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
+            try {
+                $response = Http::withHeaders($headers)
+                    ->withOptions([
+                        'verify' => config()->boolean('media.downloader.class.ssl', true),
+                        // Redirects are disabled so every destination remains subject to SSRF validation.
+                        'allow_redirects' => false,
+                        'stream' => true,
+                    ])
+                    ->timeout(config()->integer('media.downloader.class.timeout', 10))
+                    ->get($url);
+            } catch (Throwable $throwable) {
+                Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
 
-            throw new InvalidArgumentException('Failed to fetch remote file.', $throwable->getCode(), $throwable);
-        }
-
-        if (! $response->successful()) {
-            Log::warning('Media download failed.', ['url' => $url, 'status' => $response->status()]);
-
-            throw new InvalidArgumentException('Failed to fetch remote file.');
-        }
-
-        $maxBytes = config()->integer('media.max_size') * 1024;
-        $contentLength = $response->header('Content-Length');
-
-        throw_if(ctype_digit($contentLength) && (int) $contentLength > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
-
-        $stream = $response->toPsrResponse()->getBody();
-        $content = '';
-
-        while (! $stream->eof()) {
-            $chunk = $stream->read(min(8192, $maxBytes - strlen($content) + 1));
-
-            if ($chunk === '') {
-                break;
+                throw new InvalidArgumentException('Failed to fetch remote file.', $throwable->getCode(), $throwable);
             }
 
-            $content .= $chunk;
+            if (! $response->successful()) {
+                Log::warning('Media download failed.', ['url' => $url, 'status' => $response->status()]);
 
-            throw_if(strlen($content) > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+                throw new InvalidArgumentException('Failed to fetch remote file.');
+            }
+
+            $contentLength = $response->header('Content-Length');
+
+            throw_if(ctype_digit($contentLength) && (int) $contentLength > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            // Stream to the temp file with the byte cap enforced during the copy,
+            // so a hostile or endless body cannot exhaust memory or fill the disk
+            // beyond the configured limit before validation runs.
+            $out = @fopen($tempPath, 'wb');
+
+            throw_if($out === false, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $stream = $response->toPsrResponse()->getBody();
+            $written = 0;
+
+            try {
+                while (! $stream->eof()) {
+                    $chunk = $stream->read(8192);
+
+                    if ($chunk === '') {
+                        break;
+                    }
+
+                    $written += strlen($chunk);
+
+                    throw_if($written > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+                    fwrite($out, $chunk);
+                }
+            } finally {
+                fclose($out);
+            }
+
+            throw_if($written === 0, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $rawPath = parse_url($url, PHP_URL_PATH);
+            $path = is_string($rawPath) && $rawPath !== '' ? $rawPath : 'file';
+            $filename = basename($path);
+
+            $detected = MediaMimeType::detect($tempPath);
+
+            throw_if($detected === null || MediaMimeType::isBlocked($detected), InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+
+            throw_if($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected), InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            $completed = true;
+
+            return ['path' => $tempPath, 'filename' => $filename, 'mime_type' => $detected, 'size' => $written];
+        } finally {
+            if (! $completed) {
+                TemporaryFiles::delete($tempPath);
+            }
         }
-
-        // The loop throws as soon as the content exceeds the byte limit, so
-        // only the empty-content case is still possible here.
-        throw_if($content === '', InvalidArgumentException::class, 'Failed to fetch remote file.');
-
-        $rawPath = parse_url($url, PHP_URL_PATH);
-        $path = is_string($rawPath) && $rawPath !== '' ? $rawPath : 'file';
-        $filename = basename($path);
-
-        $detected = MediaMimeType::detectFromContent($content);
-
-        throw_if($detected === null || MediaMimeType::isBlocked($detected), InvalidArgumentException::class, 'Failed to fetch remote file.');
-
-        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-
-        throw_if($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected), InvalidArgumentException::class, 'Failed to fetch remote file.');
-
-        return ['content' => $content, 'filename' => $filename];
     }
 
     /**
@@ -91,7 +121,7 @@ final readonly class DefaultDownloader implements MediaDownloader
         throw_unless(is_array($parts), InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $allowHttp = config()->boolean('media.downloader_allow_http', false);
+        $allowHttp = config()->boolean('media.downloader.class.allow_http', false);
 
         throw_if($scheme !== 'https' && (! $allowHttp || $scheme !== 'http'), InvalidArgumentException::class, 'Failed to fetch remote file.');
 

@@ -8,24 +8,20 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 
 | Level | Message | Context keys | Source |
 |-------|---------|--------------|--------|
-| info | `Media processing completed.` | `media_id`, `duration_ms` | `ProcessMediaJob` |
-| info | `Media processing skipped: media not found.` | `media_id` | `ProcessMediaJob` |
-| warning | `Media processing failed.` | `media_id`, `duration_ms`, `error` | `ProcessMediaJob` (a configured conversion failed; no retry) |
-| error | `Media processing failed.` | `media_id`, `duration_ms`, `error` | `ProcessMediaJob` (unexpected exception; the job is re-thrown for retry) |
-| warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `MediaConversionService` |
-| warning | `Media conversions failed.` | `media_id`, `error` | `UploadMediaAction` (sync path) |
-| warning | `Media responsive images failed.` | `media_id`, `error` | `UploadMediaAction` (sync path) |
+| info | `Media conversion skipped: media not found.` | `media_id`, `conversion` | `GenerateConversionJob` |
+| info | `Responsive image generation skipped: media not found.` | `media_id` | `GenerateResponsiveImagesJob` |
+| error | `Media conversion job failed.` | `media_id`, `conversion`, `error` | `GenerateConversionJob` (unexpected exception; the job is re-thrown for retry) |
+| error | `Responsive image generation job failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesJob` (unexpected exception; the job is re-thrown for retry) |
+| warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `ConversionService` (deterministic per-conversion failure; flag recorded, no retry) |
+| warning | `Media responsive image generation failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesAction` (per-width failure; siblings are optional) |
 | warning | `Media orphan files detected.` | `count`, `destructive`, `files` | `media:cleanup` |
 | warning | `Media records with missing files.` | `count`, `media_ids` | `media:cleanup` |
 | warning | `Media download failed.` | `url`, `error` or `status` | `DefaultDownloader` |
 
 Useful filters:
 
-- Failed processing: message `Media processing failed.` or level `error` with `media_id`.
-- Slow processing: sort by `duration_ms` on `Media processing completed.`
+- Failed processing: message `Media conversion failed.` (deterministic, flag recorded) or level `error` job failures with `media_id`.
 - Single media investigation: context `media_id` across all levels.
-
-Processing duration (`duration_ms`) measures wall-clock time for one job attempt, from lookup through conversion and responsive generation.
 
 ## Processing state machine
 
@@ -36,10 +32,10 @@ pending -> processing -> processed
                      \-> failed
 ```
 
-- `pending`: job dispatched (queue mode) or about to process synchronously.
-- `processing`: job started, source file verified.
-- `processed`: conversions and responsive images finished; `processed_at` set.
-- `failed`: exception recorded in `processing_error`; `processed_at` remains null.
+- `pending`: asynchronous units (queued or deferred conversions/responsive jobs) are planned and none has started.
+- `processing`: at least one unit has started and not every planned conversion has a flag yet.
+- `processed`: every planned conversion has a true flag (and responsive targets, when awaited, completed); `processed_at` set.
+- `failed`: every planned conversion has a flag and at least one is false, or a job failed unexpectedly; names are recorded in `processing_error` and `MediaProcessingFailed` fires once on the transition. Responsive sibling failures alone never fail the media.
 
 Inspect a stuck item:
 
@@ -57,7 +53,7 @@ php artisan media:reprocess --conversion=thumbnail
 
 ## Queue retry policy
 
-`ProcessMediaJob` carries an explicit retry policy:
+`GenerateConversionJob` and `GenerateResponsiveImagesJob` carry an explicit retry policy:
 
 | Property | Value | Rationale |
 |----------|-------|-----------|
@@ -67,9 +63,10 @@ php artisan media:reprocess --conversion=thumbnail
 
 Notes:
 
+- Deterministic generation failures (undecodable source, unsupported format) are caught by the generator, recorded as a false `generated_conversions` flag, and do not consume retries. Only unexpected throwables release the job with backoff.
 - Keep `$timeout` strictly less than the connection `retry_after`, otherwise the connection re-delivers the job while it is still running (double execution).
 - After `$tries` is exhausted the job is written to `failed_jobs` (`QUEUE_FAILED_DRIVER`, default `database-uuids`) and the media row stays `failed`.
-- Queue mode is enabled with `MEDIA_QUEUE=true` (`media.queue`); otherwise conversion runs inline during upload.
+- Queue conversion is the default (`media.queue.conversions_by_default`, env `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT=true`); set it to `false` to run conversions inline during upload. Per-conversion `queued()`/`nonQueued()`/`deferred()` definitions and a per-upload `onQueue()` override take precedence over the default. Connection and queue name come from `media.queue.connection` / `media.queue.name`.
 
 Worker:
 
@@ -130,9 +127,9 @@ php artisan schedule:list
 
 ### Uploads return 201 but media never becomes processed
 
-1. Confirm queue mode: `config('media.queue')` / `MEDIA_QUEUE`.
+1. Confirm queue mode: `config('media.queue.conversions_by_default')` / `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT`, plus the per-conversion mode in the owner's definition.
 2. Check worker is running for the configured queue name.
-3. Search logs for `Media processing failed.` with the `media_id`.
+3. Search logs for `Media conversion failed.` or the job error messages with the `media_id`.
 4. Check `media.processing_error` for the stored message.
 5. Fix root cause (disk credentials, missing source, image driver), then `media:reprocess`.
 
@@ -140,7 +137,7 @@ php artisan schedule:list
 
 1. Filter by `conversion` name to see if one definition is bad.
 2. Check available disk/memory on the worker (GD/Imagick decode limits).
-3. Compare with `media.image.*` limits and the configured conversion dimensions.
+3. Compare with `media.limits.image.*` limits and the configured conversion dimensions.
 4. Reprocess the affected collection after correcting the definition.
 
 ### Orphan report grows every day

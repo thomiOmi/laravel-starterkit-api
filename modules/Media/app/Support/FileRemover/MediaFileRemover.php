@@ -6,6 +6,12 @@ namespace Modules\Media\Support\FileRemover;
 
 use Modules\Media\Models\Media;
 
+/**
+ * Strategy for removing stored media files and derivative directories.
+ *
+ * Snapshots are captured while the row still exists, because paths cannot be
+ * resolved after deletion. Swappable through media.storage.file_remover.
+ */
 interface MediaFileRemover
 {
     /**
@@ -16,8 +22,9 @@ interface MediaFileRemover
     /**
      * Remove files from a snapshot captured before the media row was deleted.
      *
-     * The observer captures conversion paths during `deleting` because those
-     * rows are gone by the time an after-commit callback can run.
+     * The observer captures the snapshot during `deleting` because the media
+     * row, and with it every path resolved from it, is gone by the time an
+     * after-commit callback can run.
      */
     public function removeCapturedFiles(MediaFilesSnapshot $snapshot): void;
 

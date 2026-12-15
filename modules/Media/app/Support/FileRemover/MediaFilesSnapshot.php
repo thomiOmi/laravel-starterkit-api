@@ -9,9 +9,10 @@ use Modules\Media\Models\Media;
 /**
  * Storage targets captured while the media row still exists.
  *
- * Conversion rows cascade with the media row, so their paths cannot be read
- * again after the delete commits. The snapshot keeps every path together with
- * the disk it lives on so cleanup stays on the correct storage.
+ * Conversion files live under the conversions directory captured below, so
+ * no per-conversion path lookup is needed after the delete commits. The
+ * snapshot keeps every path together with the disk it lives on so cleanup
+ * stays on the correct storage.
  */
 final readonly class MediaFilesSnapshot
 {
@@ -34,19 +35,15 @@ final readonly class MediaFilesSnapshot
             $files[] = ['path' => $originalPath, 'disk' => $media->disk];
         }
 
-        foreach ($media->conversions()->get() as $conversion) {
-            if ($conversion->path !== '') {
-                $files[] = ['path' => $conversion->path, 'disk' => $conversion->disk];
-            }
-        }
-
         $conversionDisk = $media->conversions_disk ?? $media->disk;
         $responsive = $media->responsive_images;
 
         if (is_array($responsive)) {
-            foreach ($responsive as $info) {
-                if ($info['path'] !== '') {
-                    $files[] = ['path' => $info['path'], 'disk' => $conversionDisk];
+            foreach ($responsive as $entries) {
+                foreach ($entries as $info) {
+                    if ($info['path'] !== '') {
+                        $files[] = ['path' => $info['path'], 'disk' => $conversionDisk];
+                    }
                 }
             }
         }

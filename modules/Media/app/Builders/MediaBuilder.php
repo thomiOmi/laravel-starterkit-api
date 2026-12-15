@@ -9,6 +9,12 @@ use Modules\Media\Models\Media;
 use Override;
 
 /**
+ * Query builder for media listings.
+ *
+ * Whitelists filters, sorts, fields, includes, and searchable columns for the
+ * list endpoint, and keeps the columns MediaResource needs selected when the
+ * client narrows fields.
+ *
  * @extends BaseQueryBuilder<Media>
  */
 class MediaBuilder extends BaseQueryBuilder
@@ -23,9 +29,9 @@ class MediaBuilder extends BaseQueryBuilder
     private const array RESOURCE_FIELDS = [
         'name', 'file_name', 'collection_name', 'mime_type', 'size',
         'visibility', 'disk', 'conversions_disk', 'original_name',
-        'original_extension', 'sha256', 'custom_properties', 'processing_status',
+        'sha256', 'custom_properties', 'generated_conversions', 'processing_status',
         'processed_at', 'order_column', 'uploaded_by_type',
-        'uploaded_by_id', 'model_type', 'model_id', 'responsive_images', 'meta',
+        'uploaded_by_id', 'model_type', 'model_id', 'responsive_images', 'metadata',
         'created_at', 'updated_at',
     ];
 

@@ -7,7 +7,8 @@ namespace Modules\Media\Rules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
-use Modules\Media\Support\MediaMimeType;
+use InvalidArgumentException;
+use Modules\Media\Support\Detection\MediaMimeType;
 
 /**
  * Rejects files whose sniffed content mime is blocked or mismatches
@@ -15,6 +16,7 @@ use Modules\Media\Support\MediaMimeType;
  */
 final class DetectedMimeType implements ValidationRule
 {
+    /** Reject blocked or extension-mismatched content MIME types. */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {
@@ -29,24 +31,10 @@ final class DetectedMimeType implements ValidationRule
             return;
         }
 
-        $detected = MediaMimeType::detect($realPath);
-
-        if ($detected === null) {
-            $fail(__('validation.media_mime_mismatch'));
-
-            return;
-        }
-
-        if (MediaMimeType::isBlocked($detected)) {
-            $fail(__('validation.media_disallowed_extension'));
-
-            return;
-        }
-
-        $extension = strtolower(pathinfo($value->getClientOriginalName(), PATHINFO_EXTENSION));
-
-        if ($extension !== '' && ! MediaMimeType::extensionMatchesMime($extension, $detected)) {
-            $fail(__('validation.media_mime_mismatch'));
+        try {
+            MediaMimeType::detectOrFail($realPath, $value->getClientOriginalName());
+        } catch (InvalidArgumentException $invalidArgumentException) {
+            $fail($invalidArgumentException->getMessage());
         }
     }
 }

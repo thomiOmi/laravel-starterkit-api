@@ -1,0 +1,259 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Modules\Media\Concerns\InteractsWithMedia;
+use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Models\Media;
+
+covers(InteractsWithMedia::class);
+
+describe('media phase 3 sources and trait behavior', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+        Storage::fake('s3');
+        config(['media.queue.conversions_by_default' => false]);
+    });
+
+    function phase3Owner(bool $persist = true): Model&HasMedia
+    {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('avatars')->visibility('public');
+                $this->addMediaCollection('gallery')
+                    ->useFallbackUrl('https://cdn.example.test/base.webp')
+                    ->useFallbackUrl('https://cdn.example.test/thumb.webp', 'thumb')
+                    ->useFallbackPath('/fallbacks/base.webp')
+                    ->useFallbackPath('/fallbacks/thumb.webp', 'thumb');
+                $this->addMediaCollection('remote')
+                    ->useDisk('s3')
+                    ->storeConversionsOnDisk('s3');
+            }
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('thumb')->width(32)->performOnCollections(['gallery', 'remote']);
+            }
+        });
+
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->setAttribute('name', 'Phase3');
+        $owner->setAttribute('email', 'phase3-'.uniqid().'@example.com');
+        $owner->setAttribute('password', bcrypt('password'));
+
+        if ($persist) {
+            $owner->exists = true;
+            DB::table('users')->insert([
+                'id' => $owner->getKey(),
+                'name' => 'Phase3',
+                'email' => $owner->getAttribute('email'),
+                'password' => bcrypt('password'),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $owner;
+    }
+
+    function phase3SoftOwner(): Model&HasMedia
+    {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+            use SoftDeletes;
+        });
+
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'Soft',
+            'email' => 'soft-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $owner;
+    }
+
+    it('moves a path source by default and keeps it when preserving the original', function (): void {
+        $owner = phase3Owner();
+        $source = tempnam(sys_get_temp_dir(), 'phase3-src-');
+        file_put_contents($source, (string) UploadedFile::fake()->image('a.jpg', 20, 20)->getContent());
+
+        $media = $owner->addMedia($source)->toMediaCollection('avatars');
+
+        expect($media)->not->toBeNull()
+            ->and(is_file($source))->toBeFalse();
+
+        $kept = tempnam(sys_get_temp_dir(), 'phase3-keep-');
+        file_put_contents($kept, (string) UploadedFile::fake()->image('b.jpg', 20, 20)->getContent());
+
+        $owner->copyMedia($kept)->toMediaCollection('avatars');
+
+        expect(is_file($kept))->toBeTrue();
+        File::delete($kept);
+    });
+
+    it('copies from a disk and deletes the disk source unless preserving', function (): void {
+        $owner = phase3Owner();
+        Storage::disk('local')->put('incoming/photo.jpg', (string) UploadedFile::fake()->image('photo.jpg', 20, 20)->getContent());
+
+        $media = $owner->addMediaFromDisk('incoming/photo.jpg', 'local')->toMediaCollection('avatars');
+
+        expect($media)->not->toBeNull();
+        Storage::disk('local')->assertMissing('incoming/photo.jpg');
+
+        Storage::disk('local')->put('incoming/photo2.jpg', (string) UploadedFile::fake()->image('photo2.jpg', 20, 20)->getContent());
+        $owner->addMediaFromDisk('incoming/photo2.jpg', 'local')->preservingOriginal()->toMediaCollection('avatars');
+        Storage::disk('local')->assertExists('incoming/photo2.jpg');
+    });
+
+    it('adds media from base64 data and rejects disallowed mime types', function (): void {
+        $owner = phase3Owner();
+        $jpeg = (string) UploadedFile::fake()->image('photo.jpg', 20, 20)->getContent();
+
+        $media = $owner->addMediaFromBase64(base64_encode($jpeg))
+            ->usingFileName('from-base64.jpg')
+            ->toMediaCollection('avatars');
+
+        expect($media)->not->toBeNull()
+            ->and($media->mime_type)->toBe('image/jpeg')
+            ->and(fn (): mixed => $owner->addMediaFromBase64(base64_encode($jpeg), 'image/png')
+                ->usingFileName('nope.jpg')
+                ->toMediaCollection('avatars'))->toThrow(InvalidArgumentException::class);
+    });
+
+    it('adds media from a stream and from a string with a default filename', function (): void {
+        $owner = phase3Owner();
+        $jpeg = (string) UploadedFile::fake()->image('stream.jpg', 20, 20)->getContent();
+        $stream = fopen('php://temp', 'r+b');
+        throw_unless(is_resource($stream), RuntimeException::class, 'Could not open a temp stream.');
+        fwrite($stream, $jpeg);
+        rewind($stream);
+
+        $fromStream = $owner->addMediaFromStream($stream, 'stream.jpg')->toMediaCollection('avatars');
+        fclose($stream);
+
+        $fromString = $owner->addMediaFromString('plain text content')->toMediaCollection('documents');
+
+        expect($fromStream->mime_type)->toBe('image/jpeg')
+            ->and($fromString->original_name)->toBe('text.txt');
+    });
+
+    it('queues attachments on an unsaved model and flushes them on save', function (): void {
+        $owner = phase3Owner(persist: false);
+
+        $result = $owner->addMedia(UploadedFile::fake()->image('pending.jpg', 20, 20))->toMediaCollection('avatars');
+
+        expect($result->exists)->toBeFalse()
+            ->and(Media::query()->where('model_id', $owner->getKey())->count())->toBe(0);
+
+        $owner->save();
+
+        expect($owner->getMedia('avatars'))->toHaveCount(1);
+    });
+
+    it('honours collection disk and conversions disk', function (): void {
+        $owner = phase3Owner();
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('remote.jpg', 100, 100))->toMediaCollection('remote');
+
+        expect($media->disk)->toBe('s3')
+            ->and($media->conversions_disk)->toBe('s3')
+            ->and($media->hasGeneratedConversion('thumb'))->toBeTrue();
+        Storage::disk('s3')->assertExists($media->conversionPath('thumb') ?? '');
+    });
+
+    it('resolves per-conversion fallbacks when the collection is empty', function (): void {
+        $owner = phase3Owner();
+
+        expect($owner->getFirstMediaUrl('gallery'))->toBe('https://cdn.example.test/base.webp')
+            ->and($owner->getFirstMediaUrl('gallery', 'thumb'))->toBe('https://cdn.example.test/thumb.webp')
+            ->and($owner->getFirstMediaPath('gallery', 'thumb'))->toBe('/fallbacks/thumb.webp')
+            ->and($owner->getLastMediaUrl('gallery'))->toBe('https://cdn.example.test/base.webp');
+    });
+
+    it('supports wildcard retrieval, last media, and loadMedia', function (): void {
+        $owner = phase3Owner();
+        $owner->addMedia(UploadedFile::fake()->image('one.jpg', 20, 20))->toMediaCollection('avatars');
+        $second = $owner->addMedia(UploadedFile::fake()->image('two.jpg', 20, 20))->toMediaCollection('gallery');
+
+        expect($owner->getMedia('*'))->toHaveCount(2)
+            ->and($owner->hasMedia('*'))->toBeTrue()
+            ->and($owner->getLastMedia('gallery')?->id)->toBe($second->id)
+            ->and($owner->getLastMediaUrl('gallery'))->toBe($second->url());
+
+        $owner->loadMedia('gallery');
+        expect($owner->relationLoaded('media'))->toBeTrue()
+            ->and($owner->getRelation('media'))->toHaveCount(1);
+    });
+
+    it('copies and moves media between owners preserving the file content', function (): void {
+        $sourceOwner = phase3Owner();
+        $targetOwner = phase3Owner();
+        $media = $sourceOwner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('gallery');
+        $content = Storage::disk($media->disk)->get($media->getPath() ?? '');
+
+        $copied = $media->copy($targetOwner, 'avatars');
+
+        expect($copied->collection_name)->toBe('avatars')
+            ->and(Media::query()->whereKey($media->id)->exists())->toBeTrue()
+            ->and(Storage::disk($copied->disk)->get($copied->getPath() ?? ''))->toBe($content);
+
+        $moved = $media->move($targetOwner, 'gallery');
+
+        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse()
+            ->and($moved->collection_name)->toBe('gallery');
+    });
+
+    it('enforces the per-type size limit for programmatic uploads', function (): void {
+        config(['media.limits.max_file_size_by_type' => ['image' => 1]]);
+        $owner = phase3Owner();
+
+        expect(fn (): mixed => $owner->addMedia(UploadedFile::fake()->image('big.jpg', 800, 800))->toMediaCollection('avatars'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('keeps media on soft delete, removes it on force delete, and honours deletePreservingMedia', function (): void {
+        $owner = phase3SoftOwner();
+        $media = $owner->addMedia(UploadedFile::fake()->image('keep.jpg', 20, 20))->toMediaCollection('default');
+        $path = $media->getPath() ?? '';
+
+        $owner->delete();
+
+        expect(Media::query()->whereKey($media->id)->exists())->toBeTrue();
+        Storage::disk($media->disk)->assertExists($path);
+
+        $owner->forceDelete();
+
+        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse()
+            ->and(Storage::disk($media->disk)->exists($path))->toBeFalse();
+
+        $preserver = phase3SoftOwner();
+        $preserved = $preserver->addMedia(UploadedFile::fake()->image('stay.jpg', 20, 20))->toMediaCollection('default');
+        $preservedPath = $preserved->getPath() ?? '';
+
+        expect($preserver->deletePreservingMedia())->toBeTrue()
+            ->and(Media::query()->whereKey($preserved->id)->exists())->toBeTrue();
+        Storage::disk($preserved->disk)->assertExists($preservedPath);
+    });
+});

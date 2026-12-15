@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+use Modules\Media\Enums\Fit;
+use Modules\Media\Enums\ImageFormat;
+use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
+
+covers(Conversion::class);
+
+describe('Conversion builder', function (): void {
+    it('accepts valid width height fit format and quality', function (): void {
+        $conversion = new Conversion('thumb')
+            ->width(320)
+            ->height(200)
+            ->fit('cover')
+            ->format('jpg')
+            ->quality(85);
+
+        expect($conversion->width)->toBe(320)
+            ->and($conversion->height)->toBe(200)
+            ->and($conversion->fit)->toBe(Fit::Cover)
+            ->and($conversion->format)->toBe(ImageFormat::Jpeg)
+            ->and($conversion->quality)->toBe(85);
+    });
+
+    it('rejects non-positive width and accepts dimensions beyond the former bounds', function (): void {
+        expect(fn (): Conversion => new Conversion('thumb')->width(0))
+            ->toThrow(InvalidArgumentException::class, 'Width must be at least 1.')
+            ->and((new Conversion('thumb')->width(31))->width)->toBe(31)
+            ->and((new Conversion('thumb')->width(5000))->width)->toBe(5000);
+    });
+
+    it('rejects non-positive height and accepts dimensions beyond the former bounds', function (): void {
+        expect(fn (): Conversion => new Conversion('thumb')->height(0))
+            ->toThrow(InvalidArgumentException::class, 'Height must be at least 1.')
+            ->and((new Conversion('thumb')->height(5000))->height)->toBe(5000);
+    });
+
+    it('rejects unknown fit values', function (): void {
+        expect(fn (): Conversion => new Conversion('thumb')->fit('stretch'))
+            ->toThrow(InvalidArgumentException::class, 'Fit must be one of: contain, cover, fill.');
+    });
+
+    it('rejects unsupported formats', function (): void {
+        expect(fn (): Conversion => new Conversion('thumb')->format('tiff'))
+            ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg, png, avif, gif.');
+    });
+
+    it('normalizes format to lowercase', function (): void {
+        $conversion = new Conversion('thumb')->format('JPG');
+
+        expect($conversion->format)->toBe(ImageFormat::Jpeg);
+    });
+
+    it('rejects out of bounds quality', function (): void {
+        expect(fn (): Conversion => new Conversion('thumb')->quality(0))
+            ->toThrow(InvalidArgumentException::class, 'Quality must be between 1 and 100.')
+            ->and(fn (): Conversion => new Conversion('thumb')->quality(101))->toThrow(InvalidArgumentException::class, 'Quality must be between 1 and 100.');
+    });
+});
+
+describe('Conversion modifiers', function (): void {
+    it('parses ipx style modifiers with fit', function (): void {
+        $parsed = Conversion::parse('w_320,h_200,f_webp,q_80,fit_cover');
+
+        expect($parsed)->toMatchArray([
+            'w' => 320,
+            'h' => 200,
+            'f' => 'webp',
+            'q' => 80,
+            'fit' => 'cover',
+        ]);
+    });
+
+    it('parses slash style modifiers with fit', function (): void {
+        $parsed = Conversion::parse('320x200/fit/cover/f/jpg');
+
+        expect($parsed)->toMatchArray([
+            'w' => 320,
+            'h' => 200,
+            'fit' => 'cover',
+            'f' => 'jpg',
+        ]);
+    });
+
+    it('rejects invalid fit in modifiers', function (): void {
+        expect(fn (): array => Conversion::parse('320/fit/stretch'))
+            ->toThrow(InvalidArgumentException::class, 'Fit must be one of: contain, cover, fill.');
+    });
+
+    it('rejects invalid format in modifiers', function (): void {
+        expect(fn (): array => Conversion::parse('320/f/tiff'))
+            ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg, png, avif, gif.');
+    });
+
+    it('parses the slash s/ shorthand with and without a height', function (string $modifiers, array $expected): void {
+        expect(Conversion::parse($modifiers))->toMatchArray($expected);
+    })->with([
+        's/320' => ['s/320', ['s' => '320', 'w' => 320]],
+        's/320x200' => ['s/320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
+        's/320x200/fit/cover' => ['s/320x200/fit/cover', ['s' => '320x200', 'w' => 320, 'h' => 200, 'fit' => 'cover']],
+    ]);
+
+    it('parses the ipx s and resize shorthands with and without a height', function (string $modifiers, array $expected): void {
+        expect(Conversion::parse($modifiers))->toMatchArray($expected);
+    })->with([
+        's_320' => ['s_320', ['s' => '320', 'w' => 320]],
+        's_320x200' => ['s_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
+        'resize_320' => ['resize_320', ['s' => '320', 'w' => 320]],
+        'resize_320x200' => ['resize_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
+        's_320x200,f_webp' => ['s_320x200,f_webp', ['s' => '320x200', 'w' => 320, 'h' => 200, 'f' => 'webp']],
+    ]);
+
+    it('rejects empty modifiers', function (): void {
+        expect(fn (): array => Conversion::parse(''))
+            ->toThrow(InvalidArgumentException::class, 'Modifiers cannot be empty.');
+    });
+
+    it('builds a conversion from modifiers including fit', function (): void {
+        $conversion = Conversion::fromModifiers('w_320,f_webp,q_70,fit_cover');
+
+        expect($conversion->width)->toBe(320)
+            ->and($conversion->format)->toBe(ImageFormat::Webp)
+            ->and($conversion->quality)->toBe(70)
+            ->and($conversion->fit)->toBe(Fit::Cover);
+    });
+
+    it('changes derived file name when fit differs', function (): void {
+        $modifiers = ['w' => 320, 'fit' => 'cover'];
+        $withCover = Conversion::derivedFileName($modifiers, 'abc123456789', 'webp');
+
+        $modifiers['fit'] = 'contain';
+        $withContain = Conversion::derivedFileName($modifiers, 'abc123456789', 'webp');
+
+        expect($withCover)->toContain('fit_cover')
+            ->and($withContain)->toContain('fit_contain')
+            ->and($withCover)->not->toBe($withContain);
+    });
+
+    it('builds the derived path inside the media derived conversions directory', function (): void {
+        $media = new Media;
+        $media->forceFill(['id' => 'm1']);
+
+        $path = $media->getDerivedConversionsDirectory().'/'.Conversion::derivedFileName(['w' => 320], 'abc123456789', 'webp');
+
+        expect($path)->toStartWith('conversions/derived/m1/');
+    });
+});

@@ -10,19 +10,24 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
-use Modules\Media\Models\MediaConversion;
-use Modules\Media\Support\MediaPrefix;
+use Modules\Media\Support\Prefix\MediaPrefix;
 
-#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files}')]
+#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files} {--prune-empty-directories : After deleting orphans, remove empty media directories}')]
 #[Description('Report orphan media files without DB records (deletes only with --force)')]
 final class MediaCleanupCommand extends Command
 {
+    public function __construct(
+        private readonly MediaPrefix $mediaPrefix,
+    ) {
+        parent::__construct();
+    }
+
     public function handle(): int
     {
         $destructive = (bool) $this->option('force') && ! (bool) $this->option('dry-run');
         $disks = array_values(array_unique(array_filter([
-            config()->string('media.disk', 'public'),
-            config()->string('media.private_disk', 'local'),
+            config()->string('media.storage.disk', 'public'),
+            config()->string('media.storage.private_disk', 'local'),
         ], static fn (string $disk): bool => $disk !== '')));
 
         $known = $this->knownPathsAndDirectories();
@@ -31,8 +36,8 @@ final class MediaCleanupCommand extends Command
         $orphans = [];
         $ignored = [];
         $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
-        $scanRoot = MediaPrefix::prefix();
-        $derivedPrefix = MediaPrefix::join('conversions/derived');
+        $scanRoot = $this->mediaPrefix->prefix();
+        $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
 
         // Scan both configured disks once; an orphan is kept with its disk so
         // deletion never touches the wrong storage.
@@ -47,7 +52,7 @@ final class MediaCleanupCommand extends Command
                     continue;
                 }
 
-                // Derived on-demand conversions are regenerable cache — exclude from orphan detection (Spatie pattern).
+                // Derived on-demand conversions are regenerable cache, so they are excluded from orphan detection.
                 // The fixed root covers the default layout (including stray
                 // files without an id level); per-media directories cover
                 // custom path generators.
@@ -94,6 +99,10 @@ final class MediaCleanupCommand extends Command
             ]);
         }
 
+        if ($destructive && (bool) $this->option('prune-empty-directories')) {
+            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($disks, $scanDirectories)));
+        }
+
         // Also check for DB records with missing files.
         $missing = 0;
         $missingIds = [];
@@ -137,13 +146,49 @@ final class MediaCleanupCommand extends Command
 
         foreach (Media::query()->distinct()->pluck('collection_name')->all() as $collection) {
             if (is_string($collection) && $collection !== '') {
-                $directories[] = MediaPrefix::directory($collection);
+                $directories[] = $this->mediaPrefix->directory($collection);
             }
         }
 
-        $directories[] = MediaPrefix::join('conversions');
+        $directories[] = $this->mediaPrefix->join('conversions');
 
         return array_values(array_unique($directories));
+    }
+
+    /**
+     * Remove empty directories under the scanned media roots.
+     *
+     * Directories are visited deepest first so a parent that only contained
+     * empty children is removed in the same pass.
+     *
+     * @param  array<int, string>  $disks
+     * @param  array<int, string>  $scanDirectories
+     */
+    private function pruneEmptyDirectories(array $disks, array $scanDirectories): int
+    {
+        $removed = 0;
+
+        foreach ($disks as $disk) {
+            $storage = Storage::disk($disk);
+
+            foreach ($scanDirectories as $directory) {
+                $directories = collect($storage->allDirectories($directory))
+                    ->sortByDesc(static fn (string $path): int => substr_count($path, '/'))
+                    ->values();
+
+                foreach ($directories as $path) {
+                    if ($storage->allFiles($path) !== [] || $storage->allDirectories($path) !== []) {
+                        continue;
+                    }
+
+                    if ($storage->deleteDirectory($path)) {
+                        $removed++;
+                    }
+                }
+            }
+        }
+
+        return $removed;
     }
 
     /**
@@ -179,22 +224,32 @@ final class MediaCleanupCommand extends Command
             $directories[] = $media->getResponsiveImagesDirectory();
             $derived[] = $media->getDerivedConversionsDirectory();
 
+            $generated = is_array($media->generated_conversions) ? $media->generated_conversions : [];
+
+            foreach ($generated as $name => $flag) {
+                if (! (bool) $flag) {
+                    continue;
+                }
+
+                $conversionPath = $media->conversionPath((string) $name);
+
+                if (is_string($conversionPath) && $conversionPath !== '') {
+                    $known[$conversionPath] = true;
+                }
+            }
+
             $responsive = $media->responsive_images;
 
             if (! is_array($responsive)) {
                 continue;
             }
 
-            foreach ($responsive as $info) {
-                if ($info['path'] !== '') {
-                    $known[$info['path']] = true;
+            foreach ($responsive as $entries) {
+                foreach ($entries as $info) {
+                    if ($info['path'] !== '') {
+                        $known[$info['path']] = true;
+                    }
                 }
-            }
-        }
-
-        foreach (MediaConversion::query()->pluck('path')->all() as $path) {
-            if (is_string($path) && $path !== '') {
-                $known[$path] = true;
             }
         }
 
