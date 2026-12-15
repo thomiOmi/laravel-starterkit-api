@@ -109,7 +109,7 @@ Permissions are `media.view`, `media.create`, `media.delete` (`PermissionEnum`),
 
 1. Media permissions and role grants are seeded by IAM, not by Media: `IAMSeeder` creates every `PermissionEnum` case and grants the `user` role create only; Media's own seeder has an empty `run()` (`MediaSeeder`). Separately, `media.delete` (`PermissionEnum`) is not granted to `user`, so for a regular user deletion rests on ownership: `MediaPolicy::delete()` allows the owning model or the uploader before checking the permission.
 2. Deferred conversions run through Laravel's `defer()` helper in the current process: they have no queue retry and no persistence if the process dies after the response. Use `queued()` when retry/persistence matters.
-3. APNG animated preservation is unverified (the test fixture carries a single real frame plus an `acTL` chunk); animated GIF preservation is verified on GD, animated WebP remains undecodable on GD, and Imagick paths are untested in environments without the extension.
+3. APNG animated preservation is unverified (the test fixture carries a single real frame plus an `acTL` chunk); animated GIF preservation is verified on GD, animated WebP remains undecodable on GD, and the imagick driver paths are exercised in CI tests while APNG preservation remains unverified on both drivers.
 4. Custom media models and custom database connections are not supported yet (the `Media` model is concrete in the trait, actions, and provider bindings); morph maps are supported. Responsive sibling URLs are built from the conversion disk directly instead of through a custom `MediaUrlGenerator`.
 ## Tests
 
