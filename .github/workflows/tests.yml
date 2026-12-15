@@ -64,3 +64,151 @@ jobs:
 
     - name: Run CI Checks
       run: composer ci:check
+
+  database:
+    name: Database (${{ matrix.database }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: MariaDB 11
+            db-connection: mariadb
+            db-image: mariadb:11
+            db-port: 3306
+            db-service-port: 3306
+            db-username: root
+            health-cmd: mysqladmin ping -h 127.0.0.1 -u root -psecret
+          - database: MySQL 8.4
+            db-connection: mysql
+            db-image: mysql:8.4
+            db-port: 3306
+            db-service-port: 3306
+            db-username: root
+            health-cmd: mysqladmin ping -h 127.0.0.1 -u root -psecret
+          - database: PostgreSQL 17
+            db-connection: pgsql
+            db-image: postgres:17
+            db-port: 5432
+            db-service-port: 5432
+            db-username: laravel
+            health-cmd: pg_isready -U laravel -d laravel_test
+
+    services:
+      database:
+        image: ${{ matrix.db-image }}
+        env:
+          MYSQL_DATABASE: laravel_test
+          MARIADB_DATABASE: laravel_test
+          MYSQL_USER: laravel
+          MARIADB_USER: laravel
+          MYSQL_PASSWORD: secret
+          MARIADB_PASSWORD: secret
+          MYSQL_ROOT_PASSWORD: secret
+          MARIADB_ROOT_PASSWORD: secret
+          POSTGRES_DB: laravel_test
+          POSTGRES_USER: laravel
+          POSTGRES_PASSWORD: secret
+        ports:
+          - ${{ matrix.db-port }}:${{ matrix.db-service-port }}
+        options: >-
+          --health-cmd="${{ matrix.health-cmd }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DB_CONNECTION: ${{ matrix.db-connection }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: ${{ matrix.db-port }}
+      DB_DATABASE: laravel_test
+      DB_USERNAME: ${{ matrix.db-username }}
+      DB_PASSWORD: secret
+      CACHE_STORE: redis
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      with:
+        php-version: '8.4'
+        extensions: mbstring, dom, fileinfo, gd, pdo_mysql, pdo_pgsql, redis, xml, curl, zip, intl, pcntl
+        fail-fast: true
+        coverage: none
+        ini-values: |
+          memory_limit=-1
+
+    - name: Get Composer Cache Directory
+      id: composer-cache
+      shell: bash
+      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+    - name: Cache Composer Dependencies
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+        restore-keys: ${{ runner.os }}-composer-
+
+    - name: Install Composer Dependencies
+      run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+    - name: Prepare Application
+      run: composer setup:ci
+
+    - name: Run Database-Backed Suites
+      run: vendor/bin/pest --parallel --testsuite=Modules,Feature
+
+  imagick:
+    name: Imagick (PHP 8.4)
+    runs-on: ubuntu-latest
+
+    env:
+      IMAGE_DRIVER: imagick
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      with:
+        php-version: '8.4'
+        extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, xml, curl, zip, intl, pcntl
+        fail-fast: true
+        coverage: none
+        ini-values: |
+          memory_limit=-1
+
+    - name: Get Composer Cache Directory
+      id: composer-cache
+      shell: bash
+      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+    - name: Cache Composer Dependencies
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+        restore-keys: ${{ runner.os }}-composer-
+
+    - name: Install Composer Dependencies
+      run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+    - name: Prepare Application
+      run: composer setup:ci
+
+    - name: Run Imagick Conversion Suites
+      run: vendor/bin/pest --parallel modules/Media/tests/Feature/Conversion modules/Media/tests/Feature/Responsive modules/Media/tests/Feature/Http/MediaModifierTest.php
