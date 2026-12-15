@@ -44,6 +44,14 @@ pest()
     ->group('arch')
     ->in('Architecture');
 
+// Per-module group bindings (module:{alias}) live in each module's own
+// tests/Pest.php; discover them here so new modules register automatically
+// without editing this file. Included files must only add the group: the
+// TestCase class and RefreshDatabase trait come from the bindings above.
+foreach (glob(__DIR__.'/../modules/*/tests/Pest.php') ?: [] as $modulePestFile) {
+    include_once $modulePestFile;
+}
+
 pest()->beforeEach(function (): void {
     // Prevent BaseQueryBuilder::reportWarning from writing to storage/logs/laravel.log
     // during the "logs in production" test. The phpunit.xml LOG_CHANNEL=null should
