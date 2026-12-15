@@ -20,9 +20,9 @@ Polymorphic media library: one `media` table stores files for any owning model, 
 | Policies | `MediaPolicy` |
 | Providers | module, route, event wiring |
 | Rules | `AllowedFileName`, `DetectedMimeType`, `MaxFileSizeByType`, `MaxImagePixelCount` (width/height use Laravel's `dimensions` rule in the upload request) |
-| MediaCollections | fluent `FileAdder` and the collection rejection exception |
+| MediaCollections | collection definitions and value objects (`MediaCollection`, `File`), fluent `FileAdder`, and the collection rejection exception |
 | Services | `ConversionService`: conversion planning, dispatch, generation, status aggregation |
-| Support | path, prefix strategy, naming, URL, download, removal, scanning, guards, detection, placeholders, temporary files, plus the pure conversion and collection value objects (`Support/Conversions`, `Support/MediaCollections`) |
+| Support | path, prefix strategy, naming, URL, download, removal, scanning, guards, detection, placeholders, temporary files, plus the pure conversion value objects (`Support/Conversions`) |
 | Concerns | `InteractsWithMedia` (`Traits` remains an allowed legacy seam) |
 
 The file count changes often; list the directory (`modules/Media/app`) instead of relying on a number here.

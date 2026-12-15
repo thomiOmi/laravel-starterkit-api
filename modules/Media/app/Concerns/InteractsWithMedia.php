@@ -19,10 +19,10 @@ use Modules\Media\Actions\ReorderMediaAction;
 use Modules\Media\Contracts\HasMedia as HasMediaContract;
 use Modules\Media\Events\CollectionHasBeenCleared;
 use Modules\Media\MediaCollections\FileAdder;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Downloaders\MediaDownloader;
-use Modules\Media\Support\MediaCollections\MediaCollection;
 use Modules\Media\Support\TemporaryFiles;
 use Throwable;
 

@@ -16,7 +16,7 @@ For the configuration reference and extension points see [customization.md](cust
 
 ```php
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Support\MediaCollections\MediaCollection;
+use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Concerns\InteractsWithMedia;
 

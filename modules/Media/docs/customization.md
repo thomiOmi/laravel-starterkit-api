@@ -159,7 +159,7 @@ Custom jobs must be queueable, implement the matching contract, and accept the s
 public function registerMediaCollections(): void
 {
     $this->addMediaCollection('gallery')
-        ->acceptsFile(function (\Modules\Media\Support\MediaCollections\File $file, Model $owner): bool {
+        ->acceptsFile(function (\Modules\Media\MediaCollections\File $file, Model $owner): bool {
             return $file->mimeType === 'image/jpeg' && $file->size < 5_000_000;
         })
         ->registerMediaConversions(function (?Media $media = null): void {

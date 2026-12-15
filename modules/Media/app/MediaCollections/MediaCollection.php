@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\Support\MediaCollections;
+namespace Modules\Media\MediaCollections;
 
 use Closure;
 use InvalidArgumentException;
