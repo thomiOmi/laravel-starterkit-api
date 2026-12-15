@@ -68,7 +68,7 @@ The default page size comes from `config/pagination.php` (`default_per_page`); t
 }
 ```
 
-The `type` member is `{docs_url}/{slug}`. `docs_url` comes from `errors.docs_url` (`ERROR_DOCS_URL`, default `APP_URL` + `/problems`) and the slug comes from `errors.types.{typeKey}` in `config/errors.php`.
+The `type` member is `{docs_url}/{slug}`. `docs_url` comes from `errors.docs_url` (`APP_ERROR_DOCS_URL`, default `APP_URL` + `/problems`) and the slug comes from `errors.types.{typeKey}` in `config/errors.php`.
 
 Error types by status, derived from the exception handler in `bootstrap/app.php`:
 

@@ -94,11 +94,11 @@ final readonly class ProductionSecurityCheck
         $url = config()->string('app.frontend_url', '');
 
         return [
-            'check' => 'FRONTEND_URL',
+            'check' => 'APP_FRONTEND_URL',
             'status' => str_starts_with($url, 'https://') ? 'pass' : 'fail',
             'detail' => str_starts_with($url, 'https://')
-                ? 'FRONTEND_URL uses HTTPS'
-                : "FRONTEND_URL '$url' must use HTTPS in production",
+                ? 'APP_FRONTEND_URL uses HTTPS'
+                : "APP_FRONTEND_URL '$url' must use HTTPS in production",
         ];
     }
 
