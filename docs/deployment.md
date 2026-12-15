@@ -27,7 +27,7 @@ Extensions:
 | `intl` | Declared in `composer.json`; used for locale-aware formatting. |
 | `pdo` plus the driver for your database (`pdo_mysql`, `pdo_pgsql`, ...) | Declared in `composer.json`; database access. |
 | `fileinfo` (libmagic) | MIME detection for uploads (`MediaMimeType` uses `finfo`). |
-| `gd` or `imagick` | Image processing. `config/images.php` defaults to `gd`; set `IMAGE_DRIVER=imagick` when Imagick is installed. Imagick is not verified by the kit's maintainers. |
+| `gd` or `imagick` | Image processing. `config/images.php` defaults to `gd`; set `IMAGE_DRIVER=imagick` when Imagick is installed. The imagick driver is exercised in CI tests; verify the extension with `php -m` on the server. |
 | `openssl`, `mbstring` | Required by the framework and its dependencies (`mbstring` may come from the Symfony polyfill). |
 
 `composer.json` declares `ext-intl` and `ext-pdo` directly. `ext-fileinfo` is also required indirectly: `laravel/framework` requires `league/flysystem`, `league/flysystem` requires `league/mime-type-detection`, and `league/mime-type-detection` requires `ext-fileinfo` (`league/flysystem-local` also requires `ext-fileinfo`). So `composer install` and `composer check-platform-reqs` fail when `ext-fileinfo` is missing. An image driver (`gd` or `imagick`) is not enforced by Composer and is only suggested in `composer.json`, so check it with `php -m` on the server.
@@ -283,10 +283,10 @@ Storage:
 
 Processing:
 
-- `IMAGE_DRIVER` selects `gd` (default) or `imagick` in `config/images.php`. Verify the extension with `php -m`. Imagick is not verified by the kit's maintainers.
+- `IMAGE_DRIVER` selects `gd` (default) or `imagick` in `config/images.php`. Verify the extension with `php -m` on the server. The imagick driver is exercised in CI tests.
 - `fileinfo`/libmagic is used to detect upload MIME types; uploads are rejected when it cannot identify the content.
 - Dimension limits (`media.limits.image.max_width`, `max_height`, `max_pixels`) reject decompression bombs before decoding. Memory is still the limiting factor: a decoded image can take about width x height x 4 bytes before resize copies. Treat `memory_limit=512M` for workers as a starting point and raise it if large images fail.
-- Animated GIF/APNG/WebP detection scans at most `media.limits.image.animated_scan_bytes` (2 MiB by default). Keep it at least as large as the image upload limit; if you lower it, a large animated GIF can be treated as static and lose its animation.
+- Animated GIF/APNG/WebP detection scans at most `media.limits.image.animated_scan_bytes` (10 MiB by default, matching the image upload limit). Keep it at least as large as the image upload limit; if you lower it, a large animated GIF can be treated as static and lose its animation.
 
 For media operations (structured logs, retries, cleanup, failure paths), see the [Media operations runbook](../modules/Media/docs/operations.md).
 
@@ -347,7 +347,7 @@ At boot in production the application also runs the same checks but only writes 
 ## Database notes
 
 - SQLite is the development and test database (`DB_CONNECTION=sqlite`); do not use it in production.
-- The kit's automated tests run on SQLite, and there is no automated MariaDB coverage. The maintainers have verified MariaDB manually. MySQL 8 and PostgreSQL are not verified by the kit's maintainers.
+- Automated tests run on SQLite in the main CI job and on MariaDB 11, MySQL 8.4, and PostgreSQL 17 in the Database matrix job. MariaDB is also verified manually in the maintainers' local environment.
 - `users.status` is a native `enum` on MySQL/MariaDB. Adding a case to `UserStatusEnum` needs a new migration on those drivers.
 - JSON columns are native JSON on MySQL and `longtext` with a `json_valid` check on MariaDB; Eloquent's `json`/`array` casts work with both.
 - The Spatie permission pivot tables use composite primary keys on ULID columns, which need InnoDB with the 3072-byte index limit (DYNAMIC row format, the default on modern MySQL and MariaDB).
@@ -392,4 +392,4 @@ This guide covers a single-server deployment. The kit does not provide, and its 
 - Rollback: returning to a previous release. `php artisan migrate:rollback` is refused in production (see [Preparing the application](#preparing-the-application)), so a migration cannot be undone with it there. Plan your own way back, for example a database backup taken before you run `php artisan migrate --force`. The commands at the end of the [Deploy checklist](#deploy-checklist) only clear configuration caches; they do not roll back code or data.
 - Upgrade steps between kit versions: this guide does not describe how to merge a new kit release into an existing project or how to handle breaking changes between releases.
 - TLS certificates, process manager unit files (Supervisor, systemd), and container deployments, as noted in the sections above.
-- Redis, MySQL 8, PostgreSQL, and Imagick runtime behavior, as noted in the sections above.
+- Redis runtime behavior, as noted above. MySQL, PostgreSQL, and Imagick drivers are exercised in CI tests, but their production deployment procedures (backup, rollback, tuning) remain yours to plan.
