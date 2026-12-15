@@ -83,7 +83,7 @@ Start from `.env.example`, then set production values. `php artisan security:che
 | `APP_KEY` | yes | output of `php artisan key:generate` | Keep secret. |
 | `APP_DEBUG` | yes | `false` | `true` exposes exception details. |
 | `APP_URL` | yes | `https://api.example.com` | Must use HTTPS. Used by console/queue commands and the public disk URL. |
-| `FRONTEND_URL` | yes | `https://app.example.com` | Must use HTTPS. Used for email verification and password reset links. |
+| `APP_FRONTEND_URL` | yes | `https://app.example.com` | Must use HTTPS. Used for email verification and password reset links. |
 | `APP_TRUSTED_HOSTS` | recommended | `api.example.com` | Plain comma-separated hostnames, see below. |
 | `TRUSTED_PROXIES` | optional | unset, or the proxy IP/CIDR | See [Proxy and HTTPS](#proxy-and-https). |
 | `APP_PREVIOUS_KEYS` | optional | unset | Comma-separated old keys during `APP_KEY` rotation. |
@@ -91,7 +91,7 @@ Start from `.env.example`, then set production values. `php artisan security:che
 | `APP_LOCALE`, `APP_FALLBACK_LOCALE` | optional | `en` | Must exist under `lang/`. |
 | `CORS_ALLOWED_ORIGINS` | yes for browser clients | your frontend origin(s) | Comma-separated. Defaults only cover localhost ports. |
 | `RATE_LIMIT_API`, `RATE_LIMIT_AUTH_PER_EMAIL`, `RATE_LIMIT_AUTH_PER_IP`, `RATE_LIMIT_AUTHENTICATED` | optional | defaults in `config/rate-limiting.php` | Positive integers only. Invalid values (text, empty, `0`, negative) fall back to the defaults and fail `security:check`. |
-| `ERROR_DOCS_URL` | optional | `https://api.example.com/problems` | Defaults to `APP_URL/problems`. |
+| `APP_ERROR_DOCS_URL` | optional | `https://api.example.com/problems` | Defaults to `APP_URL/problems`. |
 | `LOG_CHANNEL` | yes | `stack` | |
 | `LOG_STACK` | yes | `daily` | `single` never rotates; `security:check` fails when the stack contains `single`. |
 | `LOG_LEVEL` | yes | `info` or `warning` | `debug` is noisy in production. |
