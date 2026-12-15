@@ -108,22 +108,21 @@ Reason: build-time flags are code decisions in module config and runtime flags u
 | Health endpoint (OBS-01) | Deferred - see issue #227 (plan recorded, not executed) |
 | Laravel Pulse (OBS-02) | Skipped — web dashboard not relevant for API-only kit |
 | Accounting module | Domain-specific, cannot be generalized (ADR-0016) |
-| Image processing | Deferred — 10MB free-typed limit; intervention/image recipe documented (ADR-0015) |
 | Domain model for organizations | Deferred - the Organization module was removed and tenancy is deferred (ADR-0042) |
 | Per-organization roles/scoping | Deferred - tenancy is deferred (ADR-0042); global users remain the identity model |
 
 ## Architecture Overview
 
-- **Modules**: nWidart/laravel-modules; activation via `modules_statuses.json` (FileActivator, `module:enable`/`disable`, ADR-0024, ADR-0029). `IAM` (core) + `Media` (first feature module) ship enabled. A module may depend on another module only when it declares the dependency in `module.json` `requires`, and the graph must be acyclic (ADR-0045). Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Traits`, and `Rules`; every other layer is internal. Media must not import IAM. Today IAM requires Media.
+- **Modules**: nWidart/laravel-modules; activation via `modules_statuses.json` (FileActivator, `module:enable`/`disable`, ADR-0024, ADR-0029). `IAM` (core) + `Media` (first feature module) ship enabled. A module may depend on another module only when it declares the dependency in `module.json` `requires`, and the graph must be acyclic (ADR-0045). Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; every other layer is internal. Media must not import IAM. Today IAM requires Media. Media also ships image processing (conversions, responsive variants, on-demand modifiers) as a first feature module beyond IAM.
 - **Routing**: per-module `RouteServiceProvider` loads `routes/V1.php` with prefix `api/v1`; names `api.{version}.{module}.{name}` (ADR-0029).
 - **Controllers**: plain `abstract readonly Controller` base; invokable `final readonly` controllers (ADR-0009).
 - **Responses**: `SuccessResponse` / `ProblemResponse` (RFC 9457), no `success` boolean.
 - **Testing**: Pest 5, `describe()`/`it()`, typed helpers in `tests/Helpers.php`, module groups `module:{name}` — see [docs/testing.md](../testing.md).
-- **Quality gates**: `composer rector` -> `composer lint` -> `composer types:check` -> `composer test` (unit + feature) -> `composer test:profanity`; `composer ci:check` before push. Coverage runs locally via `composer test:coverage`; CI has no coverage, mutation, or type-coverage gates.
+- **Quality gates**: `composer rector` -> `composer lint` -> `composer types:check` -> `composer test` (unit + feature + modules, then architecture) -> `composer test:profanity`; `composer ci:check` before push. Coverage runs locally via `composer test:coverage`; CI has no coverage, mutation, or type-coverage gates.
 
 ## Constraints
 
-- **Tech stack**: Laravel 13 + PHP 8.4 + MySQL (no Redis requirement; cache/queue default to database)
+- **Tech stack**: Laravel 13 + PHP 8.4/8.5 + MySQL-compatible (MariaDB/MySQL) or PostgreSQL, with SQLite for local development/tests (no Redis requirement; cache/queue default to database)
 - **Auth**: Laravel Sanctum bearer tokens (per-device session management) — settled decision (ADR-0001)
 - **IDs**: ULID-only primary keys — settled decision (ADR-0002)
 - **Language**: All datetime fields in API responses MUST use `Y-m-d H:i:s`

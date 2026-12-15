@@ -166,9 +166,9 @@ flowchart LR
 ```mermaid
 flowchart TB
     A["Module A"] --> S["1. Shared vocabulary in app/ (enum, contract, request, response)"]
-    A --> P["2. Public API seam: import contracts, models, traits, rules"]
+    A --> P["2. Public API seam: import contracts, models, concerns/traits, rules"]
     A --> I["3. Interface in app/Contracts/ + binding in provider"]
-    A --> E["4. Event pub/sub in app/Events/"]
+    A --> E["4. Events dispatched and listened to within modules"]
     E --> L["Listener in module, registered explicitly in boot()"]
 ```
 
@@ -187,7 +187,6 @@ project/
 │   │   └── Commands/            # Global Artisan commands (security:check, module:check-dependencies)
 │   ├── Contracts/               # Cross-module interfaces (Identity)
 │   ├── Enums/                   # Shared vocabulary enums (RoleEnum, PermissionEnum)
-│   ├── Events/                  # Cross-module events (module A dispatches, module B listens)
 │   ├── Features/                # Pennant class-based features used by 2+ modules
 │   ├── Http/
 │   │   ├── Controllers/         # Base Controller
@@ -387,9 +386,13 @@ final readonly class CreateUserAction
 ```php
 final readonly class RegisterController extends Controller
 {
+    public function __construct(
+        private CreateUserAction $createUserAction,
+    ) {}
+
     public function __invoke(RegisterRequest $request): SuccessResponse
     {
-        $user = (new CreateUserAction)->handle(UserRegistrationPayload::fromRequest($request));
+        $user = $this->createUserAction->handle(UserRegistrationPayload::fromRequest($request));
 
         return new SuccessResponse(
             data: UserResource::make($user),
@@ -618,7 +621,7 @@ flowchart TB
 | Level | Mechanism | Timing | Example |
 |---|---|---|---|
 | Module | `modules_statuses.json` (FileActivator, `module:enable`/`disable`) | Build-time | disabled module = fully inert |
-| Feature (static) | `features` array in module `config/config.php` (Fortify-style) | Build-time | Media: upload vs signedUrl |
+| Feature (static) | `features` array in module `config/config.php` (Fortify-style) | Build-time | IAM: self-registration |
 | Feature (runtime) | Pennant flags (classes in `app/Features/`) + EnsureFeatureIsActive | Runtime, per-user | beta flag, gradual rollout |
 
 ### 7.2 Draft code: module config
@@ -728,6 +731,7 @@ Rules, quality gates, and test-writing conventions: see [.ai/rules/tests.md](../
 **Test folder structure** - module tests:
    ```text
    modules/{Module}/tests/
+   ├── Pest.php                  # module group binding (module:{alias})
    ├── Feature/                  # HTTP feature tests (controllers, policies, middleware)
    │   └── V1/                   # optional: mirrors Http/Controllers/V1 when versioned
    └── Unit/                     # isolated unit tests (actions, enums, builders, services)
@@ -751,7 +755,7 @@ Rules, quality gates, and test-writing conventions: see [.ai/rules/tests.md](../
 flowchart LR
     A["composer rector (rector)"] --> B["composer lint (pint)"]
     B --> C["composer types:check (phpstan)"]
-    C --> D["composer test (pest: unit + feature)"]
+    C --> D["composer test (pest: unit + feature + modules, then architecture)"]
     D --> E["composer test:profanity"]
 ```
 
@@ -798,27 +802,7 @@ This document is broken down into `.ai/rules/` (standard format: frontmatter pat
 3. Email reuse after account deletion: soft-deleted users keep their email, so the address cannot be re-registered (unique rule matches the trashed row). Options: rewrite email on delete (e.g. `{id}::{email}`, original preserved in meta) or a partial unique index (driver-dependent). **Deferred** as a product decision.
 ## 11. Static Analysis Tooling
 
-**Definition:** two complementary analyzers run on this repository with
-different goals - PHPStan is the correctness gate inside `composer ci:check`;
-PHPantom LSP (`phpantom_lsp analyze`) reports type-coverage gaps so editor
-completion keeps working everywhere.
-
-**Rules:**
-
-1. PHPStan findings must be fixed at the root cause; `@phpstan-ignore` and
-   baselines are forbidden.
-2. PHPantom findings are advisory. When a finding cannot be resolved without
-   contorting production types, document it here instead of changing code.
-
-### Known accepted divergences (as of 2026-08-23)
-
-1. `app/Builders/BaseQueryBuilder.php` dynamic filter/scope dispatch
-   (`$this->{$method}($value)`): PHPStan cannot resolve the dynamic target;
-   PHPantom resolves the callee signature and flags `int|string` query values.
-   Runtime is safe because named scopes accept scalar values.
-2. `database/seeders/DatabaseSeeder.php::activeModuleSeeders()`: PHPStan
-   narrows `class-string` via `is_subclass_of($seeder, Seeder::class)`;
-   PHPantom does not apply that narrowing and reports the declared
-   `list<class-string<Seeder>>` as incompatible.
-3. `TestResponse::assertJson(array)`: PHPantom's stub declares a string
-   first parameter; Laravel's signature takes an array.
+PHPStan (level max, configured in the root `phpstan.neon`) is the static
+analysis gate inside `composer ci:check`. Findings must be fixed at the
+root cause; `@phpstan-ignore` comments and baselines are forbidden, apart
+from the ones documented as exceptions in `.ai/rules/tests.md`.
