@@ -30,10 +30,10 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed
-php artisan serve
+php artisan dev
 ```
 
-`php artisan migrate --seed` runs every migration and then the enabled module seeders in dependency order (Media before IAM).
+`php artisan migrate --seed` runs every migration and then the enabled module seeders in dependency order (Media before IAM). `php artisan dev` starts the web server, queue worker, and log tailing together, so queued media conversions are processed during local development.
 
 Demo data comes from `Modules\IAM\Database\Seeders\IAMSeeder`:
 
