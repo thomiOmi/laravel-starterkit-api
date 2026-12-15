@@ -79,7 +79,7 @@ jobs:
             db-port: 3306
             db-service-port: 3306
             db-username: root
-            health-cmd: mysqladmin ping -h 127.0.0.1 -u root -psecret
+            health-cmd: mysqladmin ping -h 127.0.0.1 -u laravel -psecret
           - database: MySQL 8.4
             db-connection: mysql
             db-image: mysql:8.4
@@ -118,16 +118,6 @@ jobs:
           --health-timeout=5s
           --health-retries=5
 
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-
     env:
       DB_CONNECTION: ${{ matrix.db-connection }}
       DB_HOST: 127.0.0.1
@@ -135,7 +125,6 @@ jobs:
       DB_DATABASE: laravel_test
       DB_USERNAME: ${{ matrix.db-username }}
       DB_PASSWORD: secret
-      CACHE_STORE: redis
 
     steps:
     - name: Checkout
@@ -144,7 +133,7 @@ jobs:
       uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
       with:
         php-version: '8.4'
-        extensions: mbstring, dom, fileinfo, gd, pdo_mysql, pdo_pgsql, redis, xml, curl, zip, intl, pcntl
+        extensions: mbstring, dom, fileinfo, gd, pdo_mysql, pdo_pgsql, xml, curl, zip, intl, pcntl
         fail-fast: true
         coverage: none
         ini-values: |
@@ -211,4 +200,7 @@ jobs:
       run: composer setup:ci
 
     - name: Run Imagick Conversion Suites
-      run: vendor/bin/pest --parallel modules/Media/tests/Feature/Conversion modules/Media/tests/Feature/Responsive modules/Media/tests/Feature/Http/MediaModifierTest.php
+      run: |
+        vendor/bin/pest --parallel modules/Media/tests/Feature/Conversion
+        vendor/bin/pest --parallel modules/Media/tests/Feature/Responsive
+        vendor/bin/pest --parallel modules/Media/tests/Feature/Http/MediaModifierTest.php
