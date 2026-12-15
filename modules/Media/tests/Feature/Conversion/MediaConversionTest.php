@@ -66,7 +66,7 @@ describe('Media conversions', function (): void {
         expect($originalPath)->toBeString()
             ->and($media->hasGeneratedConversion('thumbnail'))->toBeTrue();
 
-        $media->update(['sha256' => str_repeat('a', 64)]);
+        $media->forceFill(['sha256' => str_repeat('a', 64)])->save();
         $media->markAsConversionNotGenerated('thumbnail');
 
         expect($media->hasGeneratedConversion('thumbnail'))->toBeFalse();

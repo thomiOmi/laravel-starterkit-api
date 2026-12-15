@@ -145,6 +145,23 @@ describe('Media downloader', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
     });
 
+    it('allows plain http urls when the downloader config allows them', function (): void {
+        config(['media.downloader.allow_http' => true]);
+
+        $jpeg = (string) UploadedFile::fake()->image('seed.jpg', 20, 20)->getContent();
+
+        Http::fake([
+            'http://example.com/image.jpg' => Http::response($jpeg, 200),
+        ]);
+
+        $owner = loginAsUser();
+
+        $media = $owner->addMediaFromUrl('http://example.com/image.jpg')->toMediaCollection('default');
+
+        expect($media->exists)->toBeTrue();
+        Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
+    });
+
     it('rejects private IP literals without network access', function (): void {
         $owner = loginAsUser();
 

@@ -15,6 +15,8 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `ConversionService` (deterministic per-conversion failure; flag recorded, no retry) |
 | warning | `Media responsive image generation failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesAction` (per-width failure; siblings are optional) |
 | warning | `Media orphan files detected.` | `count`, `destructive`, `files` | `media:cleanup` |
+| warning | `Media expired derived files detected.` | `count`, `destructive`, `files`, `disks` | `media:cleanup --prune-derived` |
+| warning | `Media malware scanning is disabled: NullScanner is bound...` | _(none)_ | `MediaScanner` binding in production (once per process) |
 | warning | `Media records with missing files.` | `count`, `media_ids` | `media:cleanup` |
 | warning | `Media download failed.` | `url`, `error` or `status` | `DefaultDownloader` |
 
@@ -91,7 +93,7 @@ php artisan queue:retry all   # or a specific UUID
 media:cleanup  daily at 03:00  (withoutOverlapping)
 ```
 
-Default behavior is report-only: orphan files under known media paths are listed, nothing is deleted. `conversions/derived/` is excluded because derived variants are regenerable cache.
+Default behavior is report-only: orphan files under known media paths are listed, nothing is deleted. `conversions/derived/` is excluded from orphan detection because derived variants are regenerable cache; prune that cache explicitly with `--prune-derived` (older than 30 days by default, configurable with `--derived-max-age-days`), which follows the same dry-run/`--force` contract. Derived files older than the cutoff are reported as `Media expired derived files detected.` and deleted only with `--force --prune-derived`. Schedule the prune (for example weekly) so on-demand modifier variants cannot fill the disk unbounded.
 
 Manual runs:
 
@@ -99,6 +101,7 @@ Manual runs:
 php artisan media:cleanup --dry-run   # same as scheduled default
 php artisan media:cleanup             # dry-run (no --force)
 php artisan media:cleanup --force     # actually delete listed orphans
+php artisan media:cleanup --force --prune-derived --derived-max-age-days=30
 ```
 
 Promote the scheduled job to destructive deletion only after reviewing the report (for example, after a successful deployment that intentionally removed media). Prefer an explicit one-off `--force` run over changing the schedule.

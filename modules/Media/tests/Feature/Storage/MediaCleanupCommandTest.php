@@ -83,6 +83,85 @@ describe('media:cleanup', function (): void {
             ->and(Storage::disk('public')->directoryExists('conversions/01orphanid'))->toBeFalse();
     });
 
+    it('prunes expired derived files only with force and prune-derived', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+
+        $expiredPath = 'conversions/derived/'.$media->id.'/w32-expired0.webp';
+        $freshPath = 'conversions/derived/'.$media->id.'/w32-fresh000.webp';
+        Storage::disk('public')->put($expiredPath, 'expired');
+        Storage::disk('public')->put($freshPath, 'fresh');
+        touch(Storage::disk('public')->path($expiredPath), now()->subDays(40)->getTimestamp());
+
+        artisanCommand($this, 'media:cleanup', ['--prune-derived' => true])->assertSuccessful();
+        Storage::disk('public')->assertExists($expiredPath);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true])
+            ->expectsOutputToContain('Deleted 1 expired derived file(s).')
+            ->assertSuccessful();
+
+        Storage::disk('public')->assertMissing($expiredPath);
+        Storage::disk('public')->assertExists($freshPath);
+        Storage::disk('public')->assertExists($media->getPath() ?? '');
+    });
+
+    it('keeps derived files younger than the configured max age', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+
+        $path = 'conversions/derived/'.$media->id.'/w32-kept0000.webp';
+        Storage::disk('public')->put($path, 'variant');
+        touch(Storage::disk('public')->path($path), now()->subDays(40)->getTimestamp());
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true, '--derived-max-age-days' => '3650'])
+            ->expectsOutputToContain('No expired derived files found.')
+            ->assertSuccessful();
+
+        Storage::disk('public')->assertExists($path);
+    });
+
+    it('rejects an invalid derived max age before deleting anything', function (): void {
+        $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
+        Storage::disk('public')->put('avatars/orphan.webp', 'orphan');
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true, '--derived-max-age-days' => 'abc'])
+            ->assertExitCode(1);
+
+        Storage::disk('public')->assertExists('avatars/orphan.webp');
+        Storage::disk('public')->assertExists($keeper->getPath() ?? '');
+    });
+
+    it('skips media rows referencing a disk that no longer exists', function (): void {
+        $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
+        Storage::disk('public')->put('avatars/orphan.webp', 'orphan');
+        MediaFactory::new()->createOne(['disk' => 'removed-disk', 'collection_name' => 'avatars', 'file_name' => 'gone.png']);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])->assertSuccessful();
+
+        Storage::disk('public')->assertMissing('avatars/orphan.webp');
+        Storage::disk('public')->assertExists($keeper->getPath() ?? '');
+    });
+
+    it('prunes expired derived files under a configured storage prefix', function (): void {
+        config(['media.storage.prefix' => 'media']);
+
+        $media = MediaFactory::new()->public()->inCollection('avatars')->createOne(['file_name' => 'photo.png']);
+        Storage::disk('public')->put('media/avatars/photo.png', 'original');
+
+        $expiredPath = 'media/conversions/derived/'.$media->id.'/w32-expired0.webp';
+        Storage::disk('public')->put($expiredPath, 'expired');
+        touch(Storage::disk('public')->path($expiredPath), now()->subDays(40)->getTimestamp());
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true])
+            ->expectsOutputToContain('Deleted 1 expired derived file(s).')
+            ->assertSuccessful();
+
+        Storage::disk('public')->assertMissing($expiredPath);
+        Storage::disk('public')->assertExists('media/avatars/photo.png');
+    });
+
     it('warns about database records with missing files', function (): void {
         $media = MediaFactory::new()->createOne();
 
@@ -132,6 +211,35 @@ describe('media:cleanup', function (): void {
 
         Storage::disk('public')->assertExists($keeper->getPath() ?? '');
         Storage::disk('local')->assertMissing('avatars/stray-on-private-disk.webp');
+    });
+
+    it('scans the configured conversions disk for orphans', function (): void {
+        Storage::fake('conversions');
+        config(['media.storage.conversions_disk' => 'conversions']);
+
+        $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne(['conversions_disk' => 'conversions']);
+        Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
+        Storage::disk('conversions')->put('conversions/orphan.webp', 'orphan');
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])
+            ->expectsOutputToContain('Deleted 1 orphan file(s).')
+            ->assertSuccessful();
+
+        Storage::disk('conversions')->assertMissing('conversions/orphan.webp');
+        Storage::disk('public')->assertExists($keeper->getPath() ?? '');
+    });
+
+    it('does not treat the same path on another disk as a known file', function (): void {
+        $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
+        Storage::disk('local')->put($keeper->getPath() ?? '', 'stray-copy');
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])
+            ->expectsOutputToContain('Deleted 1 orphan file(s).')
+            ->assertSuccessful();
+
+        Storage::disk('local')->assertMissing($keeper->getPath() ?? '');
+        Storage::disk('public')->assertExists($keeper->getPath() ?? '');
     });
 
     it('does not scan the same disk twice when both settings match', function (): void {

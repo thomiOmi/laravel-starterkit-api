@@ -7,6 +7,7 @@ namespace Modules\Media\Actions;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
@@ -101,15 +102,13 @@ final readonly class GenerateResponsiveImagesAction
     {
         $configured = config()->string('media.responsive.width_calculator', FixedWidthCalculator::class);
 
-        if (is_a($configured, WidthCalculator::class, true)) {
-            $calculator = resolve($configured);
+        throw_unless(is_a($configured, WidthCalculator::class, true), InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.width_calculator].");
 
-            if ($calculator instanceof WidthCalculator) {
-                return $calculator;
-            }
-        }
+        $calculator = resolve($configured);
 
-        return new FixedWidthCalculator;
+        throw_unless($calculator instanceof WidthCalculator, InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.width_calculator].");
+
+        return $calculator;
     }
 
     /**
@@ -123,15 +122,13 @@ final readonly class GenerateResponsiveImagesAction
 
         $configured = config()->string('media.placeholder.generator', BlurredPlaceholder::class);
 
-        if (is_a($configured, TinyPlaceholderGenerator::class, true)) {
-            $generator = resolve($configured);
+        throw_unless(is_a($configured, TinyPlaceholderGenerator::class, true), InvalidArgumentException::class, "Invalid media placeholder generator class [{$configured}] configured for [media.placeholder.generator].");
 
-            if ($generator instanceof TinyPlaceholderGenerator) {
-                return $generator->generate($sourcePath, $sourceDisk);
-            }
-        }
+        $generator = resolve($configured);
 
-        return (new BlurredPlaceholder)->generate($sourcePath, $sourceDisk);
+        throw_unless($generator instanceof TinyPlaceholderGenerator, InvalidArgumentException::class, "Invalid media placeholder generator class [{$configured}] configured for [media.placeholder.generator].");
+
+        return $generator->generate($sourcePath, $sourceDisk);
     }
 
     /**

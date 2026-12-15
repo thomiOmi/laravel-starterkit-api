@@ -34,12 +34,12 @@ final readonly class DefaultDownloader implements MediaDownloader
             try {
                 $response = Http::withHeaders($headers)
                     ->withOptions([
-                        'verify' => config()->boolean('media.downloader.class.ssl', true),
+                        'verify' => config()->boolean('media.downloader.ssl', true),
                         // Redirects are disabled so every destination remains subject to SSRF validation.
                         'allow_redirects' => false,
                         'stream' => true,
                     ])
-                    ->timeout(config()->integer('media.downloader.class.timeout', 10))
+                    ->timeout(config()->integer('media.downloader.timeout', 10))
                     ->get($url);
             } catch (Throwable $throwable) {
                 Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
@@ -121,7 +121,7 @@ final readonly class DefaultDownloader implements MediaDownloader
         throw_unless(is_array($parts), InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $allowHttp = config()->boolean('media.downloader.class.allow_http', false);
+        $allowHttp = config()->boolean('media.downloader.allow_http', false);
 
         throw_if($scheme !== 'https' && (! $allowHttp || $scheme !== 'http'), InvalidArgumentException::class, 'Failed to fetch remote file.');
 

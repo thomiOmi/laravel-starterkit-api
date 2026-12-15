@@ -11,9 +11,10 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Prefix\MediaPrefix;
+use Throwable;
 
-#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files} {--prune-empty-directories : After deleting orphans, remove empty media directories}')]
-#[Description('Report orphan media files without DB records (deletes only with --force)')]
+#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files} {--prune-empty-directories : After deleting orphans, remove empty media directories} {--prune-derived : Also delete expired derived on-demand conversion cache files} {--derived-max-age-days=30 : Delete derived cache files older than this many days when --prune-derived is used}')]
+#[Description('Report orphan media files without DB records (deletes only with --force); optionally prune expired derived cache files')]
 final class MediaCleanupCommand extends Command
 {
     public function __construct(
@@ -25,10 +26,25 @@ final class MediaCleanupCommand extends Command
     public function handle(): int
     {
         $destructive = (bool) $this->option('force') && ! (bool) $this->option('dry-run');
-        $disks = array_values(array_unique(array_filter([
-            config()->string('media.storage.disk', 'public'),
-            config()->string('media.storage.private_disk', 'local'),
-        ], static fn (string $disk): bool => $disk !== '')));
+
+        // Validate prune options before anything is scanned or deleted, so
+        // an invalid run can never delete orphans and then report failure.
+        $pruneDerived = (bool) $this->option('prune-derived');
+        $derivedMaxAgeDays = 30;
+
+        if ($pruneDerived) {
+            $rawDerivedMaxAgeDays = $this->option('derived-max-age-days');
+
+            if (! is_string($rawDerivedMaxAgeDays) || ! ctype_digit($rawDerivedMaxAgeDays) || (int) $rawDerivedMaxAgeDays > 3650) {
+                $this->error('The --derived-max-age-days option must be an integer between 0 and 3650.');
+
+                return self::FAILURE;
+            }
+
+            $derivedMaxAgeDays = (int) $rawDerivedMaxAgeDays;
+        }
+
+        $disks = $this->scanDisks();
 
         $known = $this->knownPathsAndDirectories();
         $dbSet = $known['paths'];
@@ -48,7 +64,7 @@ final class MediaCleanupCommand extends Command
                     continue;
                 }
 
-                if (isset($dbSet[$file])) {
+                if (isset($dbSet[$disk.'|'.$file])) {
                     continue;
                 }
 
@@ -99,6 +115,15 @@ final class MediaCleanupCommand extends Command
             ]);
         }
 
+        if ($pruneDerived) {
+            $this->pruneExpiredDerivedFiles(
+                $disks,
+                array_values(array_unique([...$known['derived'], $derivedPrefix])),
+                $derivedMaxAgeDays,
+                $destructive,
+            );
+        }
+
         if ($destructive && (bool) $this->option('prune-empty-directories')) {
             $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($disks, $scanDirectories)));
         }
@@ -111,7 +136,14 @@ final class MediaCleanupCommand extends Command
             $path = $media->getPath();
             $recordDisk = $media->disk !== '' ? $media->disk : ($disks[0] ?? 'public');
 
-            if (! is_string($path) || ! Storage::disk($recordDisk)->exists($path)) {
+            try {
+                $fileExists = is_string($path) && Storage::disk($recordDisk)->exists($path);
+            } catch (Throwable $throwable) {
+                $fileExists = false;
+                $this->warn(sprintf('Unreadable disk [%s] for media %s: %s', $recordDisk, $media->id, $throwable->getMessage()));
+            }
+
+            if (! $fileExists) {
                 $missing++;
                 $missingIds[] = (string) $media->id;
                 $this->warn(sprintf('Missing file for media %s: %s', $media->id, $path ?? 'null'));
@@ -128,6 +160,53 @@ final class MediaCleanupCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Disks to scan: the configured public, private, and conversions disks
+     * plus every disk actually referenced by media rows, so orphans on a
+     * per-media custom disk are found instead of silently skipped.
+     *
+     * @return array<int, string>
+     */
+    private function scanDisks(): array
+    {
+        $configuredDisks = [
+            config()->string('media.storage.disk', 'public'),
+            config()->string('media.storage.private_disk', 'local'),
+        ];
+
+        $configuredConversionsDisk = config('media.storage.conversions_disk');
+
+        if (is_string($configuredConversionsDisk) && $configuredConversionsDisk !== '') {
+            $configuredDisks[] = $configuredConversionsDisk;
+        }
+
+        $databaseDisks = Media::query()->distinct()->pluck('disk')
+            ->merge(Media::query()->distinct()->pluck('conversions_disk'))
+            ->filter(static fn (mixed $disk): bool => is_string($disk) && $disk !== '')
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $candidateDisks = array_values(array_unique([...$configuredDisks, ...$databaseDisks]));
+
+        // A row (or config value) referencing a removed disk must not abort
+        // the whole cleanup: skip unresolvable disks with a warning so the
+        // remaining disks are still scanned and reported.
+        $disks = [];
+
+        foreach ($candidateDisks as $disk) {
+            try {
+                Storage::disk($disk);
+                $disks[] = $disk;
+            } catch (Throwable $throwable) {
+                $this->warn(sprintf('Skipped disk [%s]: %s', $disk, $throwable->getMessage()));
+            }
+        }
+
+        return $disks;
     }
 
     /**
@@ -153,6 +232,71 @@ final class MediaCleanupCommand extends Command
         $directories[] = $this->mediaPrefix->join('conversions');
 
         return array_values(array_unique($directories));
+    }
+
+    /**
+     * Delete derived on-demand conversion cache files older than the cutoff.
+     *
+     * Derived files are regenerable cache, so expiring them is safe: the
+     * next request for the same modifiers simply regenerates the file.
+     * Deletion follows the same dry-run/--force contract as orphan cleanup.
+     *
+     * @param  array<int, string>  $disks
+     * @param  array<int, string>  $directories
+     */
+    private function pruneExpiredDerivedFiles(array $disks, array $directories, int $maxAgeDays, bool $destructive): int
+    {
+        $cutoff = now()->subDays($maxAgeDays)->timestamp;
+        $expired = [];
+
+        foreach ($disks as $disk) {
+            $storage = Storage::disk($disk);
+
+            foreach ($directories as $directory) {
+                if ($directory === '' || ! $storage->directoryExists($directory)) {
+                    continue;
+                }
+
+                foreach ($storage->allFiles($directory) as $file) {
+                    $modifiedAt = $storage->lastModified($file);
+
+                    // Per-media derived directories nest inside the fixed
+                    // derived root, so the same file can be listed twice.
+                    if ($modifiedAt <= $cutoff) {
+                        $expired[$disk.'|'.$file] = ['disk' => $disk, 'path' => $file];
+                    }
+                }
+            }
+        }
+
+        if ($expired === []) {
+            $this->info('No expired derived files found.');
+
+            return 0;
+        }
+
+        $this->info(sprintf('Found %d expired derived file(s):', count($expired)));
+
+        foreach ($expired as $expiredFile) {
+            $this->line(' - '.$expiredFile['path'].' ('.$expiredFile['disk'].')');
+
+            if ($destructive) {
+                Storage::disk($expiredFile['disk'])->delete($expiredFile['path']);
+            }
+        }
+
+        $this->info($destructive
+            ? sprintf('Deleted %d expired derived file(s).', count($expired))
+            : 'Dry run: no derived files deleted. Pass --force with --prune-derived to delete.');
+
+        Log::warning('Media expired derived files detected.', [
+            'count' => count($expired),
+            'destructive' => $destructive,
+            'files' => array_column($expired, 'path'),
+            'disks' => array_values(array_unique(array_column($expired, 'disk'))),
+        ]);
+
+        return count($expired);
     }
 
     /**
@@ -205,6 +349,9 @@ final class MediaCleanupCommand extends Command
      * through the same seams (see Media::getConversionsDirectory()),
      * so cleanup reads and deletes exactly what they wrote.
      *
+     * Known paths are keyed `disk|path`; directories and derived roots are
+     * plain paths applied per scanned disk.
+     *
      * @return array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>}
      */
     private function knownPathsAndDirectories(): array
@@ -214,10 +361,17 @@ final class MediaCleanupCommand extends Command
         $derived = [];
 
         foreach (Media::query()->cursor() as $media) {
+            // Known paths are keyed by disk and path: the same path on a
+            // different disk is a different file and must not be kept just
+            // because another disk holds a known file at that path.
+            $conversionDisk = is_string($media->conversions_disk) && $media->conversions_disk !== ''
+                ? $media->conversions_disk
+                : $media->disk;
+
             $path = $media->getPath();
 
-            if (is_string($path)) {
-                $known[$path] = true;
+            if (is_string($path) && $media->disk !== '') {
+                $known[$media->disk.'|'.$path] = true;
             }
 
             $directories[] = $media->getConversionsDirectory();
@@ -233,8 +387,8 @@ final class MediaCleanupCommand extends Command
 
                 $conversionPath = $media->conversionPath((string) $name);
 
-                if (is_string($conversionPath) && $conversionPath !== '') {
-                    $known[$conversionPath] = true;
+                if (is_string($conversionPath) && $conversionPath !== '' && $conversionDisk !== '') {
+                    $known[$conversionDisk.'|'.$conversionPath] = true;
                 }
             }
 
@@ -246,8 +400,8 @@ final class MediaCleanupCommand extends Command
 
             foreach ($responsive as $entries) {
                 foreach ($entries as $info) {
-                    if ($info['path'] !== '') {
-                        $known[$info['path']] = true;
+                    if ($info['path'] !== '' && $conversionDisk !== '') {
+                        $known[$conversionDisk.'|'.$info['path']] = true;
                     }
                 }
             }

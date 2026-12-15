@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\UploadMediaAction;
@@ -193,6 +194,21 @@ describe('Media hardening', function (): void {
             assertProblemResponse($response, 400);
             expect(Media::query()->count())->toBe(0);
             Storage::disk('local')->assertMissing('default/evil.php');
+        });
+    });
+
+    describe('mass assignment', function (): void {
+        it('rejects sensitive attributes in mass assignment', function (): void {
+            expect(fn (): Media => new Media([
+                'name' => 'hero',
+                'file_name' => 'hero.png',
+                'disk' => 'public',
+                'visibility' => 'public',
+                'model_type' => 'App\\Models\\User',
+                'model_id' => 'someone-else',
+                'sha256' => str_repeat('a', 64),
+                'processing_status' => 'failed',
+            ]))->toThrow(MassAssignmentException::class, 'to allow mass assignment on [Modules\\Media\\Models\\Media]');
         });
     });
 });

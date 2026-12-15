@@ -113,6 +113,23 @@ describe('Conversion modifiers', function (): void {
         's_320x200,f_webp' => ['s_320x200,f_webp', ['s' => '320x200', 'w' => 320, 'h' => 200, 'f' => 'webp']],
     ]);
 
+    it('rejects extract dimensions above the maximum', function (): void {
+        expect(fn (): array => Conversion::parse('extract_0_0_5000_100'))
+            ->toThrow(InvalidArgumentException::class, 'Extract width and height must be between 1 and 2000.');
+    });
+
+    it('rejects negative or oversized extract offsets', function (): void {
+        expect(fn (): array => Conversion::parse('extract_-1_0_100_100'))
+            ->toThrow(InvalidArgumentException::class, 'Extract offset must be between 0 and 2000.')
+            ->and(fn (): array => Conversion::parse('extract_0_3000_100_100'))
+            ->toThrow(InvalidArgumentException::class, 'Extract offset must be between 0 and 2000.');
+    });
+
+    it('rejects gamma above the maximum', function (): void {
+        expect(fn (): array => Conversion::parse('gamma_99'))
+            ->toThrow(InvalidArgumentException::class, 'Gamma must be between 0 and 10.');
+    });
+
     it('rejects empty modifiers', function (): void {
         expect(fn (): array => Conversion::parse(''))
             ->toThrow(InvalidArgumentException::class, 'Modifiers cannot be empty.');

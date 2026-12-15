@@ -174,7 +174,7 @@ describe('media phase 5 responsive images', function (): void {
     it('keeps private media responsive urls empty', function (): void {
         $owner = phase5Owner();
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
-        $media->update(['visibility' => MediaVisibilityEnum::Private]);
+        $media->forceFill(['visibility' => MediaVisibilityEnum::Private])->save();
 
         expect($media->fresh()?->getResponsiveImageUrls())->toBe([])
             ->and($media->fresh()?->getSrcset())->toBeNull();

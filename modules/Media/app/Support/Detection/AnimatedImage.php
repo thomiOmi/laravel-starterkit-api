@@ -25,9 +25,9 @@ final readonly class AnimatedImage
      */
     private static function maxScanBytes(): int
     {
-        $configured = config()->integer('media.limits.image.animated_scan_bytes', 2048 * 1024);
+        $configured = config()->integer('media.limits.image.animated_scan_bytes', 10 * 1024 * 1024);
 
-        return $configured > 0 ? $configured : 2048 * 1024;
+        return $configured > 0 ? $configured : 10 * 1024 * 1024;
     }
 
     public static function fromPath(string $path): bool

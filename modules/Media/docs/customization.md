@@ -15,7 +15,7 @@ All keys live in `modules/Media/config/config.php` and are read as `media.*`.
 | `limits.allowed_extensions` | `null` | Final-extension allowlist; `null` disables it |
 | `limits.disallowed_extensions` | registry default | Rejected anywhere in the file name |
 | `limits.image.max_width` / `max_height` / `max_pixels` | 8000 / 8000 / 25 000 000 | Decompression-bomb limits (pixels) |
-| `limits.image.animated_scan_bytes` | `2 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
+| `limits.image.animated_scan_bytes` | `10 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
 
 PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply and can be lower.
 
@@ -60,12 +60,14 @@ Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDi
 | `downloader.timeout` | `10` | Download timeout in seconds |
 | `downloader.allow_http` | `false` | Allow plain HTTP downloads |
 
+Remote downloads are capped at `limits.max_file_size` for every media type (the type is only known after sniffing the downloaded bytes), enforced while streaming.
+
 ### Engine
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `image_generators` | raster generator | Ordered generators that turn a stored file into a decodable image |
-| `scanner` | `NullScanner` | Malware scanner hook run before storing |
+| `scanner` | `NullScanner` | Malware scanner hook run before storing; the default is a no-op and logs a warning in production |
 | `jobs.generate_conversion` | `GenerateConversionJob` | Queued job for one named conversion |
 | `jobs.generate_responsive_images` | `GenerateResponsiveImagesJob` | Queued job for responsive siblings |
 
@@ -186,7 +188,7 @@ Relation::enforceMorphMap(['member' => User::class]);
 
 ## Known limitations
 
-- No derivatives for non-image media: no PDF thumbnails, SVG rasterization, video posters, or audio waveforms.
+- No derivatives for non-image media: no PDF thumbnails, video posters, or audio waveforms. SVG is rejected at upload (blocked extension segment and MIME type), so no SVG rasterization path exists.
 - No range requests: file routes stream the whole body.
 - The `Media` model is concrete (no custom media model or custom database connection yet).
 - On the GD driver, animated WebP cannot be decoded and APNG multi-frame preservation is unverified.

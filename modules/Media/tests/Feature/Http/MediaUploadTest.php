@@ -55,6 +55,20 @@ describe('POST /api/v1/media', function (): void {
         Event::assertDispatched(fn (MediaHasBeenAdded $event): bool => $event->media->is($media));
     });
 
+    it('assigns increasing order columns to sequential uploads in one collection', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        foreach (['first.png', 'second.png', 'third.png'] as $filename) {
+            $file = UploadedFile::fake()->image($filename, 32, 32);
+
+            assertSuccessResponse($this->post('/api/v1/media', ['file' => $file]), 201);
+        }
+
+        expect(Media::query()->orderBy('order_column')->pluck('order_column')->all())
+            ->toBe([1, 2, 3]);
+    });
+
     it('omits internal fields from upload, show and list responses', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);

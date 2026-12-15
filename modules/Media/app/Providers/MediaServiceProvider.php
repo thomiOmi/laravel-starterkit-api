@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Modules\Media\Providers;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use InvalidArgumentException;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Console\Commands\MediaReprocessCommand;
@@ -72,64 +74,72 @@ class MediaServiceProvider extends ModuleServiceProvider
         parent::register();
 
         $this->app->singleton(function (): MediaUrlGenerator {
-            $class = config()->string('media.urls.generator', DefaultUrlGenerator::class);
+            $strategy = $this->resolveStrategy('media.urls.generator', DefaultUrlGenerator::class, MediaUrlGenerator::class);
+            throw_unless($strategy instanceof MediaUrlGenerator, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.urls.generator].');
 
-            if (! is_a($class, MediaUrlGenerator::class, true)) {
-                $class = DefaultUrlGenerator::class;
-            }
-
-            return new $class;
+            return $strategy;
         });
         $this->app->singleton(function (): MediaPathGenerator {
-            $class = config()->string('media.storage.path_generator', DefaultPathGenerator::class);
+            $strategy = $this->resolveStrategy('media.storage.path_generator', DefaultPathGenerator::class, MediaPathGenerator::class);
+            throw_unless($strategy instanceof MediaPathGenerator, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.storage.path_generator].');
 
-            if (! is_a($class, MediaPathGenerator::class, true)) {
-                $class = DefaultPathGenerator::class;
-            }
-
-            // Resolved through the container so each generator receives its
-            // own constructor dependencies (e.g. the media prefix strategy).
-            $generator = $this->app->make($class);
-
-            return $generator instanceof MediaPathGenerator
-                ? $generator
-                : $this->app->make(DefaultPathGenerator::class);
+            return $strategy;
         });
         $this->app->singleton(function (): MediaFileNamer {
-            $class = config()->string('media.storage.file_namer', DefaultFileNamer::class);
+            $strategy = $this->resolveStrategy('media.storage.file_namer', DefaultFileNamer::class, MediaFileNamer::class);
+            throw_unless($strategy instanceof MediaFileNamer, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.storage.file_namer].');
 
-            if (! is_a($class, MediaFileNamer::class, true)) {
-                $class = DefaultFileNamer::class;
-            }
-
-            return new $class;
+            return $strategy;
         });
         $this->app->singleton(function (): MediaDownloader {
-            $class = config()->string('media.downloader.class', DefaultDownloader::class);
+            $strategy = $this->resolveStrategy('media.downloader.class', DefaultDownloader::class, MediaDownloader::class);
+            throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.class].');
 
-            if (! is_a($class, MediaDownloader::class, true)) {
-                $class = DefaultDownloader::class;
-            }
-
-            return new $class;
+            return $strategy;
         });
         $this->app->singleton(function (): MediaFileRemover {
-            $class = config()->string('media.storage.file_remover', DefaultFileRemover::class);
+            $strategy = $this->resolveStrategy('media.storage.file_remover', DefaultFileRemover::class, MediaFileRemover::class);
+            throw_unless($strategy instanceof MediaFileRemover, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.storage.file_remover].');
 
-            if (! is_a($class, MediaFileRemover::class, true)) {
-                $class = DefaultFileRemover::class;
-            }
-
-            return new $class;
+            return $strategy;
         });
         $this->app->singleton(function (): MediaScanner {
-            $class = config()->string('media.scanner', NullScanner::class);
+            $scanner = $this->resolveStrategy('media.scanner', NullScanner::class, MediaScanner::class);
+            throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner].');
 
-            if (! is_a($class, MediaScanner::class, true)) {
-                $class = NullScanner::class;
+            // The default scanner intentionally does nothing. Warn once per
+            // process in production so a missing scanner cannot pass as
+            // silent protection; local and testing stay quiet.
+            if ($scanner instanceof NullScanner && $this->app->environment('production')) {
+                Log::warning('Media malware scanning is disabled: NullScanner is bound. Configure media.scanner with a real MediaScanner implementation before accepting uploads in production.');
             }
 
-            return new $class;
+            return $scanner;
         });
+    }
+
+    /**
+     * Resolve a configured media strategy through the container.
+     *
+     * Invalid configured classes fail loud instead of silently falling back
+     * to a default: a typo must never be able to swap a security-relevant
+     * strategy (such as the scanner) for a no-op without a signal. The
+     * instance is re-checked against the contract by each singleton closure
+     * because the container can hold an instance binding of any type.
+     *
+     * @param  class-string  $defaultClass
+     * @param  class-string<object>  $contract
+     */
+    private function resolveStrategy(string $configKey, string $defaultClass, string $contract): object
+    {
+        $class = config()->string($configKey, $defaultClass);
+
+        throw_unless(is_a($class, $contract, true), InvalidArgumentException::class, "Invalid media strategy class [{$class}] configured for [{$configKey}]: must implement [{$contract}].");
+
+        $instance = $this->app->make($class);
+
+        throw_unless($instance instanceof $contract, InvalidArgumentException::class, "Invalid media strategy class [{$class}] configured for [{$configKey}]: must implement [{$contract}].");
+
+        return $instance;
     }
 }

@@ -129,7 +129,7 @@ describe('Media responsive images', function (): void {
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
             ->toMediaCollection('gallery');
 
-        $media->update(['visibility' => MediaVisibilityEnum::Public]);
+        $media->forceFill(['visibility' => MediaVisibilityEnum::Public])->save();
 
         $srcset = $media->fresh()?->getSrcset();
 

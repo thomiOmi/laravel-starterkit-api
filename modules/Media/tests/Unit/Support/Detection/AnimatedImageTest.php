@@ -49,6 +49,10 @@ describe('AnimatedImage', function (): void {
         expect(probeGif(gifWithFirstFrameBytes(300 * 1024)))->toBeTrue();
     });
 
+    it('detects a two frame gif whose first frame exceeds the old 2 MiB budget', function (): void {
+        expect(probeGif(gifWithFirstFrameBytes(3 * 1024 * 1024)))->toBeTrue();
+    });
+
     it('treats a large single frame gif as static', function (): void {
         $header = hex2bin('47494638396101000100800000000000ffffff');
 
