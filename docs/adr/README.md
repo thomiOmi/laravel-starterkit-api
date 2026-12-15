@@ -54,6 +54,7 @@ This directory records architecture decisions (ADR) for the Laravel Starterkit A
 | [0048](0048-remove-scramble.md) | Remove Scramble for 1.0.0 | Accepted | 2026-12-02 |
 | [0049](0049-module-policies-use-policy-attribute.md) | Module Policies Bound with `#[UsePolicy]` | Accepted | 2026-12-08 |
 | [0050](0050-single-action-controllers.md) | Single-Action Controllers | Accepted | 2026-12-12 |
+| [0051](0051-first-party-media-library.md) | First-Party Media Library as a Starterkit Feature | Accepted | 2026-12-15 |
 
 ## Process
 
