@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Media\MediaCollections;
+namespace Modules\Media\Exceptions;
 
 use InvalidArgumentException;
 

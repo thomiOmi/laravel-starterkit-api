@@ -11,9 +11,9 @@ use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Modules\Media\Actions\UploadMediaAction;
+use Modules\Media\Exceptions\MediaCollectionRejectsFile;
 use Modules\Media\Http\Requests\V1\MediaUploadRequest;
 use Modules\Media\Http\Resources\MediaResource;
-use Modules\Media\MediaCollections\MediaCollectionRejectsFile;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MediaUploadController extends Controller
