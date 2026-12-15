@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-08
+supersedes: []
+superseded_by: ADR-0029
+tags: []
+---
+
 # ADR-0008: Single Route Discovery via RouteServiceProvider
-
-- Status: Superseded by ADR-0029
-- Date: 2026-08-08
-
 ## Context
 
 IAM registered its own routes via `configureRoutes()` in its service provider, plus there was a fallback legacy `routes/api.php`. Two discovery mechanisms produced inconsistent route names (`v1.*` vs `v1.iam.*`).

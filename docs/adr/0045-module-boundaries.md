@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-11-07
+supersedes: [ADR-0004, ADR-0005]
+superseded_by: null
+tags: [architecture]
+---
+
 # ADR-0045: Module Boundaries
-
-- Status: Accepted
-- Date: 2026-11-07
-
 ## Context
 
 ADR-0004 and ADR-0005 state that modules never import each other and communicate only through contracts in `app/`. The code does not match that claim:

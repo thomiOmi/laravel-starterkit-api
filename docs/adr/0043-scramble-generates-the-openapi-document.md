@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-10-19
+supersedes: [ADR-0019]
+superseded_by: ADR-0048
+tags: []
+---
+
 # ADR-0043: Scramble Generates the OpenAPI Document
-
-- Status: Superseded by ADR-0048
-- Date: 2026-10-19
-
 ## Context
 
 ADR-0019 decided to "Skip Scramble documentation for now", keeping `dedoc/scramble` and `config/scramble.php` installed for a possible resume. Since then the package has remained a production dependency (`dedoc/scramble` `^0.13.30` in the `require` section of `composer.json`) and Scramble is live: it registers `GET docs/api` (the UI) and `GET docs/api.json` (the document), and `php artisan scramble:export` produces a JSON document marked `openapi: 3.1.0` with 32 paths and 43 operations.

@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-17
+supersedes: [ADR-0008, ADR-0024]
+superseded_by: null
+tags: []
+---
+
 # ADR-0029: Standardize on nwidart/laravel-modules
-
-- Status: Accepted
-- Date: 2026-08-17
-
 ## Context
 
 The kit originally shipped a hand-rolled module system: a custom `MakeModuleCommand` (1,422 lines) with `module:make`, an app-level `ModuleServiceProvider` base class, an orchestrator `ModuleLoaderServiceProvider` reading a central allow-list registry in `config/modules.php`, module routes in TitleCase `Routes/` directories loaded by the base provider, and custom stubs under `resources/stubs/`. This duplicated functionality that the mature, battle-tested `nwidart/laravel-modules` package provides (module scaffolding, config merging, migration loading, per-module manifests), and the central registry made activation a code-review ceremony instead of an operational status.

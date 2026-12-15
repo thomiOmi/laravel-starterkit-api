@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-26
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0031: First-Party Image Processing and On-The-Fly Variants
-
-- Status: Accepted
-- Date: 2026-08-26
-
 ## Context
 
 ADR-0030 deferred conversions/thumbnails, responsive images, and signed

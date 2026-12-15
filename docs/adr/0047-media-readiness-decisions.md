@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-11-25
+supersedes: []
+superseded_by: null
+tags: [media]
+---
+
 # ADR-0047: Media Readiness Decisions for 1.0.0
-
-- Status: Accepted
-- Date: 2026-11-25
-
 ## Context
 
 The owner wants the Media module ready for use before 1.0.0. Contract changes made now are cheap; the same changes after the release are breaking. The goal is not parity with Spatie Media Library but the subset an adopter of a starter kit needs: upload, validation, storage, type classification, presentation, deletion, authorization, and lifecycle events for images, documents, video, and audio. Derived per-type files, range streaming, and external binaries stay out of the 1.0.0 scope.

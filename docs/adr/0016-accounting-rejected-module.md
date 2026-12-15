@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-09
+supersedes: []
+superseded_by: null
+tags: [architecture]
+---
+
 # ADR-0016: Accounting Rejected as a Module
-
-- Status: Accepted
-- Date: 2026-08-09
-
 ## Context
 
 A new module was planned to prove the modular architecture. Accounting (chart of accounts, per-country tax) was a candidate.

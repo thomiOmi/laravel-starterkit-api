@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-03
+supersedes: []
+superseded_by: null
+tags: [iam]
+---
+
 # ADR-0003: No IP / User-Agent Encryption in personal_access_tokens
-
-- Status: Accepted
-- Date: 2026-08-03
-
 ## Context
 
 A common hardening suggestion is to encrypt the IP address and user-agent columns in `personal_access_tokens` so that identifying data is not stored in plaintext.

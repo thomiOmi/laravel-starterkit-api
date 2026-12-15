@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-14
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0026: Rules Coverage Decisions (G5)
-
-- Status: Accepted
-- Date: 2026-08-14
-
 ## Context
 
 Gate G5 requires every file type in the repository to be covered by structured conventions. The conventions lived scattered across docs, skills, and the architecture test without a single source of truth. The rules system (`.ai/rules/`) now holds 27 rule files, but four design decisions behind them were never recorded. This ADR records them so future changes stay consistent.

@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-11
+supersedes: []
+superseded_by: ADR-0042
+tags: [database, architecture]
+---
+
 # ADR-0023: Tenancy as an Opt-In Organization Module (Single Database)
-
-- Status: Superseded by ADR-0042
-- Date: 2026-08-11
-
 ## Context
 
 The starterkit targets projects that fork or clone the repository, mostly single-tenant. Some will need multi-tenancy (a provider running multiple customer instances). The roadmap decision was: keep one public repository, self-hosted, with tenancy as an optional capability.

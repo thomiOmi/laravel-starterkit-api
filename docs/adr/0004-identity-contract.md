@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-03
+supersedes: []
+superseded_by: ADR-0045
+tags: [iam]
+---
+
 # ADR-0004: Identity Contract for User Type-Hinting
-
-- Status: Superseded by ADR-0045
-- Date: 2026-08-03
-
 ## Context
 
 Feature modules must not import `Modules\IAM\Models\User` directly (module isolation). App-layer code (middleware, requests, responses) needs to type-hint the authenticated user without depending on the concrete model.

@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-09-03
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0035: Remove Variant Query Endpoint in Favor of Path Modifiers
-
-- Status: Accepted
-- Date: 2026-09-03
-
 ## Context
 
 `GET /api/v1/media/{media}/variant?w=320&format=webp` was introduced in ADR-0031 as an on-the-fly variant endpoint with query parameters (`w` 32..2000, `format` webp|jpg). It coexisted with `GET /api/v1/media/{media}/s/{modifiers}` (`MediaModifier`) which uses path modifiers (`s_320,f_webp,q_80` or `s/320/f/webp`) plus `w/h/s/f/q/fit/kernel` support, readable cache (`w320-h200-f_webp-...`), and private `no-store` handling.

@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-11
+supersedes: []
+superseded_by: ADR-0042
+tags: []
+---
+
 # ADR-0025: Global Users With Organization Membership (Single-DB Data Model)
-
-- Status: Superseded by ADR-0042
-- Date: 2026-08-11
-
 ## Context
 
 With single-database tenancy (ADR-0023), we must decide where identity lives. Two options were considered:

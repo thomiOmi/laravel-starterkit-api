@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-10-13
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0041: Upload Original Writes Resolve Through the Path Generator
-
-- Status: Accepted
-- Date: 2026-10-13
-
 ## Context
 
 ADR-0040 wired every derivative read and write through `MediaPathGenerator` but deliberately left original-file writes on `MediaPrefix`: `UploadMediaAction::storeRaw()` and `storeProcessedImage()` stored uploads under the default layout before the row existed, while `getPath()` reads honored `custom_path_generators`. For custom generators the seam was therefore half-built — derivatives were fully consistent, but an uploaded original landed on the default layout while reads looked it up under the custom one, so eager generation found no source file and every custom upload was silently broken.

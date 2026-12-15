@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-26
+supersedes: []
+superseded_by: null
+tags: [media]
+---
+
 # ADR-0032: Signed Media URLs, Media Events, and Cached Variants
-
-- Status: Accepted
-- Date: 2026-08-26
-
 ## Context
 
 ADR-0030 deferred signed private URLs and events; ADR-0031 additionally

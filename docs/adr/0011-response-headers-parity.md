@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-08
+supersedes: []
+superseded_by: null
+tags: [api]
+---
+
 # ADR-0011: Response Headers Parity Without a Shared Trait
-
-- Status: Accepted
-- Date: 2026-08-08
-
 ## Context
 
 `SuccessResponse` and `ProblemResponse` handled headers differently (nulls, ints, arrays). Extracting a shared trait was considered; it would couple the two response envelopes.

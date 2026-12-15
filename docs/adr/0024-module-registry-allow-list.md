@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-11
+supersedes: []
+superseded_by: ADR-0029
+tags: [architecture]
+---
+
 # ADR-0024: Module Registry Allow-List Without Environment Toggle
-
-- Status: Superseded by ADR-0029
-- Date: 2026-08-11
-
 ## Context
 
 Before this change, every folder under `modules/` was auto-discovered: its service providers were registered by iterating the directory. That made private modules impossible to ship in the public repository without making their code public, and there was no way to ship an installed-but-inactive capability.

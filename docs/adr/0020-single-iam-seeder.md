@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-07
+supersedes: []
+superseded_by: null
+tags: [iam, architecture]
+---
+
 # ADR-0020: Single IAM Seeder, No Cross-Module Querying
-
-- Status: Accepted
-- Date: 2026-08-07
-
 ## Context
 
 `UserSeeder` and `RoleSeeder` ran separately and `assignRolesToExistingUsers()` queried across modules, causing Spatie cache races in parallel CI and inconsistent seeding order.

@@ -1,9 +1,14 @@
+---
+status: accepted
+date: 2026-09-04
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0038: Responsive Images Generation Design
 
-- Status: Accepted
-- Date: 2026-09-04
 - Partially superseded by ADR-0039 (path generation)
-
 ## Context
 
 The `media.responsive_images` JSON column exists (migration `2026_08_23_024502`, cast in `Media`), plus contracts with zero generation behind them: `MediaPathGenerator::getPathForResponsiveImages()`, `MediaFileNamer::responsiveFileName()`. `UploadMediaAction` persists `'responsive_images' => []` on every upload. Spatie generates responsive variants via a width calculator (`FileSizeOptimizedWidthCalculator`: widths each ~30% smaller), a `GenerateResponsiveImagesJob`, tiny blurred placeholders, and `responsive_images` JSON consumed as `srcset`. This is an API-only project: no Blade components consume placeholders or JS, API clients build `srcset` themselves from URLs.

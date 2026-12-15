@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-09
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0014: LIKE Wildcard Full Scan Accepted
-
-- Status: Accepted
-- Date: 2026-08-09
-
 ## Context
 
 `BaseFilter` uses `%value%` (leading wildcard), which cannot use a B-tree index. FULLTEXT indexing was considered as an alternative.

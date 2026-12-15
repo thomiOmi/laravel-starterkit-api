@@ -1,9 +1,14 @@
+---
+status: accepted
+date: 2026-12-08
+supersedes: [ADR-0006]
+superseded_by: null
+tags: [architecture]
+---
+
 # ADR-0049: Module Policies Bound with #[UsePolicy]
 
-- Status: Accepted
-- Date: 2026-12-08
 - Supersedes ADR-0006
-
 ## Context
 
 ADR-0006 decided that policies for module models live in the owning module (`Modules/{Module}/Policies`) and are registered explicitly with `Gate::policy()` from a `configurePolicies()` method in the module service provider.

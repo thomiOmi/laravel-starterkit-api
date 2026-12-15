@@ -1,16 +1,22 @@
-# ADR-NNNN: Title
+---
+status: {{ status }}
+date: {{ date }}
+supersedes: []
+superseded_by: null
+tags: [{{ tags }}]
+---
 
-- Status: Proposed | Accepted | Deprecated | Superseded by ADR-NNNN
-- Date: YYYY-MM-DD
+# ADR-{{ number }}: {{ title }}
 
 ## Context
 
-What is the issue that we are seeing that is motivating this decision, and the environment in which it was made?
+What is the issue that we are seeing that is motivating this decision, and the environment in which it was made? Include rejected alternatives and why they lost.
 
 ## Decision
 
-What is the change that we are proposing and/or doing?
+Chosen option: what is the change that we are proposing and/or doing, in one or a few sentences?
 
 ## Consequences
 
-What becomes easier or more difficult to do because of this change?
+* Good, because what becomes easier?
+* Bad, because what becomes harder?

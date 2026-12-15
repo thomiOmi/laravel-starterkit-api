@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-14
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0028: EnsureEmailIsVerified Overrides the Native `verified` Middleware
-
-- Status: Accepted
-- Date: 2026-08-14
-
 ## Context
 
 Laravel ships an `EnsureEmailIsVerified` middleware and registers it under the `verified` alias. The stock middleware is web-oriented: an unverified user is redirected to the `verification.notice` route (a web page).

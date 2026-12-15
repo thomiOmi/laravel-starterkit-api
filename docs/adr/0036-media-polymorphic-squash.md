@@ -1,9 +1,14 @@
+---
+status: accepted
+date: 2026-08-30
+supersedes: [ADR-0030]
+superseded_by: null
+tags: [media]
+---
+
 # ADR-0036: Media Polymorphic Squash, Trait, Conversions and Single-File Avatars
 
-- Status: Accepted
-- Date: 2026-08-30
 - Supersedes: ADR-0030 (Custom Media Module)
-
 ## Context
 
 ADR-0030 described a single-table `media` owned by `users` via `uploaded_by` FK, with `MediaUrlResolver` cross-module contract. The module was not reusable (`Post`/`Product`/`Organization` could not own media), `MediaVisibilityEnum` lived in `App\Enums` despite being Media-owned, and `avatars` single_file was hard-coded. Conversions were deferred to a separate `media_conversions` table, and `InteractsWithMedia` was missing.
