@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-03
+supersedes: []
+superseded_by: null
+tags: [iam]
+---
+
 # ADR-0001: Sanctum Bearer Tokens over JWT
-
-- Status: Accepted
-- Date: 2026-08-03
-
 ## Context
 
 The starterkit needed a token-based auth strategy. JWT (tymon/jwt-auth) is stateless and cannot support per-device session management.

@@ -1,8 +1,13 @@
+---
+status: accepted
+date: 2026-08-07
+revised: 2026-08-14
+supersedes: []
+superseded_by: null
+tags: [iam, architecture]
+---
+
 # ADR-0007: Enum Placement (Shared Vocabulary vs Module-Owned)
-
-- Status: Accepted (revised 2026-08-14)
-- Date: 2026-08-07
-
 ## Context
 
 `UserStatusEnum` is used by root migrations; `PermissionEnum` is used by `app/Http/Requests/BulkActionRequest.php`. Both sit outside the architecture-test allowlist, so moving them into the IAM module would break `modules should be isolated`.

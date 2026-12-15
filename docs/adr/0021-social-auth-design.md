@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-09
+supersedes: []
+superseded_by: null
+tags: [iam]
+---
+
 # ADR-0021: Social Auth Design (Pivot, Stateless State, Email Binding)
-
-- Status: Accepted
-- Date: 2026-08-09
-
 ## Context
 
 Phase 3 added Google/GitHub login via Socialite. Design questions: where to store provider bindings, how to keep OAuth callbacks session-free (API-only kit), and how to bind emails.

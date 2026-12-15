@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-10-19
+supersedes: [ADR-0023, ADR-0025]
+superseded_by: null
+tags: [architecture]
+---
+
 # ADR-0042: Tenancy Deferred: Organization Module Removed
-
-- Status: Accepted
-- Date: 2026-10-19
-
 ## Context
 
 ADR-0023 made tenancy an opt-in `Organization` module wrapping `stancl/tenancy`, and ADR-0025 defined the global-users / organization-membership data model for it. The module shipped as inactive scaffolding only (`modules/Organization/Config/tenancy.php`, `modules/Organization/Database/Migrations/tenant/`, `modules/Organization/Providers/OrganizationServiceProvider.php`, `modules/Organization/Routes/V1.php`, `modules/Organization/Routes/tenant.php`, and `tests/Feature/OrganizationModuleTest.php`): there was no working organization feature behind it.

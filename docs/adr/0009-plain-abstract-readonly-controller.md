@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-08
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0009: Plain Abstract Readonly Controller Base
-
-- Status: Accepted
-- Date: 2026-08-08
-
 ## Context
 
 The audit flagged the controller base class as unnecessary framework coupling. Laravel 13 docs state controllers do not need to extend a base class; `ControllerDispatcher` auto-falls back to direct method calls when `callAction` is absent.

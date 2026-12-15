@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-08
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0010: Typed Config Access
-
-- Status: Accepted
-- Date: 2026-08-08
-
 ## Context
 
 Bare `config()` returns `mixed`, which erodes PHPStan type coverage. Several call sites cast values manually.

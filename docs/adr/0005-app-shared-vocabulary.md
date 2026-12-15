@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-07
+supersedes: []
+superseded_by: ADR-0045
+tags: []
+---
+
 # ADR-0005: app/ Is Shared Vocabulary and Contract
-
-- Status: Superseded by ADR-0045
-- Date: 2026-08-07
-
 ## Context
 
 Contracts, Enums, and Concerns are used across layers (root Database/Middleware/HTTP/Providers and all modules). Architecture tests enforce `modules should be isolated`, so modules cannot import each other.

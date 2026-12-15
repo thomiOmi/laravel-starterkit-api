@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-11-23
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0046: First-Party Wrapper Classification (G2)
-
-- Status: Accepted
-- Date: 2026-11-23
-
 ## Context
 
 Gate G2 of P3 requires every first-party wrapper to be classified as keep, simplify, or remove, with a reason that does not go stale. For this decision a wrapper is a first-party class in `app/` or `modules/*/app/` that wraps or replaces a Laravel or vendor capability. The audit was made on `main` at `cf04540`, before the code change delivered in PR #427.

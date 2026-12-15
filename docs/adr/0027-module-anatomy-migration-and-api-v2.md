@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-14
+supersedes: []
+superseded_by: null
+tags: [database, api, architecture]
+---
+
 # ADR-0027: Module Anatomy Migration Timing and API V2 Versioning
-
-- Status: Accepted
-- Date: 2026-08-14
-
 ## Context
 
 The architecture document (`docs/architecture.md`) section 3 defines the target module anatomy where HTTP layers live in a `Http/` container (`Http/Controllers`, `Http/Requests`, `Http/Resources`) and CLI layers in `Console/Commands`, mirroring the stock Laravel `app/` skeleton. The rules system (`.ai/rules/modules-structure.md`) and the base `ModuleServiceProvider` (which registers commands from `Console/Commands`) already follow this target anatomy.

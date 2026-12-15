@@ -1,8 +1,13 @@
+---
+status: accepted
+date: 2026-08-11
+revised: 2026-08-11
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0018: Idempotency Keys Opt-In Per Route
-
-- Status: Accepted (revised 2026-08-11)
-- Date: 2026-08-11
-
 ## Context
 
 The first design applied the idempotency middleware to the whole `api` group. Review showed: (1) Sanctum's default guard resolves the token lazily, so a global application adds no extra security; (2) it conflicts with the "Explicit over magic" philosophy; (3) most routes have no duplicate-submission risk worth protecting.

@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-03
+supersedes: []
+superseded_by: null
+tags: [database]
+---
+
 # ADR-0002: ULID-Only Primary Keys
-
-- Status: Accepted
-- Date: 2026-08-03
-
 ## Context
 
 The kit considered UUID, integer, and a configurable ID strategy. Each extra strategy adds dead code paths and cognitive load for kit consumers.

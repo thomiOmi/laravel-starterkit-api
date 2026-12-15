@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-08-23
+supersedes: []
+superseded_by: ADR-0036
+tags: [media, architecture]
+---
+
 # ADR-0030: Custom Media Module Inspired by Spatie Media Library
-
-- Status: Superseded by ADR-0036
-- Date: 2026-08-23
-
 ## Context
 
 The kit previously shipped the `spatie/laravel-medialibrary` package inside a

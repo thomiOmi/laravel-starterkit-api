@@ -1,8 +1,12 @@
+---
+status: superseded
+date: 2026-10-05
+supersedes: []
+superseded_by: ADR-0040
+tags: [media]
+---
+
 # ADR-0039: MediaPathGenerator Owns Only the Original Path, MediaPrefix Owns Every Path
-
-- Status: Superseded by ADR-0040
-- Date: 2026-10-05
-
 ## Context
 
 ADR-0037 and ADR-0038 were written while the media module was still being shaped, and both state that derivative paths are produced by the path generator: ADR-0037:13 says `getPathForConversions` builds conversion paths via `dirname`, and ADR-0038:13 says responsive paths come from `getPathForResponsiveImages()`. ADR-0038:8 also flagged both methods as "contracts with zero generation behind them", so the gap was visible while those ADRs were being written.

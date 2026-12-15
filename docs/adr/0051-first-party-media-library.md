@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-12-15
+supersedes: []
+superseded_by: null
+tags: [media]
+---
+
 # ADR-0051: First-Party Media Library as a Starterkit Feature
-
-- Status: Accepted
-- Date: 2026-12-15
-
 ## Context
 
 ADR-0030 built a deliberately lightweight custom Media module inspired by

@@ -1,8 +1,12 @@
+---
+status: proposed
+date: 2026-10-26
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0044: Adopter Target and Customization Points
-
-- Status: Proposed
-- Date: 2026-10-26
-
 ## Context
 
 The PRD and roadmap describe adopters who fork or clone the kit to build a product vertical. Nothing records which parts an adopter is expected to change, which parts the kit keeps stable, or whether an adopter can pull later upstream changes.

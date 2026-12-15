@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-09
+supersedes: []
+superseded_by: null
+tags: [media, architecture]
+---
+
 # ADR-0015: Media Storage as First Feature Module
-
-- Status: Accepted
-- Date: 2026-08-09
-
 ## Context
 
 The roadmap required a first feature module to prove the modular architecture. Accounting was rejected (see ADR-0016); Media Storage has the highest reuse potential in real projects (avatars, documents, receipts, galleries).

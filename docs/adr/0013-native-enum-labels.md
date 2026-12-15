@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-08
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0013: Native Enum Labels
-
-- Status: Accepted
-- Date: 2026-08-08
-
 ## Context
 
 Enums (e.g. `UserStatusEnum`) need human-readable labels in API responses and notifications. A third-party translation package was considered but adds a dependency for a simple need.

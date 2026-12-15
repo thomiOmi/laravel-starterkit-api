@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-10
+supersedes: []
+superseded_by: null
+tags: []
+---
+
 # ADR-0022: Custom EnsureFeatureIsActive over Native Pennant Middleware
-
-- Status: Accepted
-- Date: 2026-08-10
-
 ## Context
 
 Pennant ships `EnsureFeaturesAreActive`, which aborts with 400 by default and supports feature classes. The kit already had a `EnsureFeatureIsActive` (403 + `auth.http_forbidden` typeKey) registered as alias `feature-flag`.

@@ -1,9 +1,14 @@
+---
+status: accepted
+date: 2026-10-13
+supersedes: [ADR-0039]
+superseded_by: null
+tags: [media]
+---
+
 # ADR-0040: MediaPathGenerator Owns Derivative Directories
 
-- Status: Accepted
-- Date: 2026-10-13
 - Supersedes ADR-0039
-
 ## Context
 
 ADR-0039 left `getPathForConversions()` and `getPathForResponsiveImages()` as an intentional but unwired seam: both returned file paths, had zero production call sites, and production built derivative directories inline through `MediaPrefix`. A custom `path_generator` therefore moved original-file reads while every derivative read and write stayed on the default layout, so reads and deletes could disagree about where files live.

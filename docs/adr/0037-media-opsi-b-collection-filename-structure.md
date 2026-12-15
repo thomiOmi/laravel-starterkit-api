@@ -1,9 +1,14 @@
+---
+status: accepted
+date: 2026-09-03
+supersedes: []
+superseded_by: null
+tags: [media, database, architecture]
+---
+
 # ADR-0037: Media Option B Full Replacement ULID collection/file_name + Structure Cleanup
 
-- Status: Accepted
-- Date: 2026-09-03
 - Partially superseded by ADR-0039 (path generation)
-
 ## Context
 
 PR #293 `feat/media-full-ulid-name-filename` migrates `media` from `path` FK to polymorphic ULID `collection/file_name` virtual path. User draft proposes Support subfolders `PathGenerator/FileNamer/FileRemover/UrlGenerator`, DRY `MediaModifier` into `MediaConversion`, removing `media_conversions` table, aligning `media` schema 1:1 Spatie `id() + uuid nullable`, and removing `config.collections/conversions` in favor of model-driven `registerMediaCollections`. Exploration shows current `Support` has 6 files (`DefaultPathGenerator`, `FileAdder`, `MediaCollection`, `MediaConversion` value object, `MediaModifier`, `PendingMedia`), `media_conversions` holds eager `thumbnail/medium/large` rows (`MediaConversion` Eloquent), and `config` holds `collections {avatars single_file}` + `conversions {thumbnail 320 webp}`. Need decision on folder shape, DRY boundary, table retention, PK type, and config removal.

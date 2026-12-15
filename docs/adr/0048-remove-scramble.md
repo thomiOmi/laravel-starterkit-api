@@ -1,9 +1,14 @@
+---
+status: accepted
+date: 2026-12-02
+supersedes: [ADR-0043]
+superseded_by: null
+tags: []
+---
+
 # ADR-0048: Remove Scramble for 1.0.0
 
-- Status: Accepted
-- Date: 2026-12-02
 - Supersedes ADR-0043
-
 ## Context
 
 ADR-0043 made Scramble the supported OpenAPI generator. A read-only audit of the exported document compared 60 items across 10 representative endpoints with real HTTP responses. Only 26 items (43.3%) were accurate. The main causes were the `application/problem+json` RFC 9457 error shape (10 items), the `SuccessResponse` envelope (9), invisible permissions and middleware (8), and further status, summary, and naming mismatches (7). All 43 operations were documented with a `200` success code, while register, role create, and media upload actually return `201`. The export produced 23 `SE001 UnknownType` errors and a Redocly lint run reported 13 errors.

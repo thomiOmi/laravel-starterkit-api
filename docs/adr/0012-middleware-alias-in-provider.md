@@ -1,8 +1,12 @@
+---
+status: accepted
+date: 2026-08-08
+supersedes: []
+superseded_by: null
+tags: [architecture]
+---
+
 # ADR-0012: Middleware Aliases Registered in Module Service Provider
-
-- Status: Accepted
-- Date: 2026-08-08
-
 ## Context
 
 Module middleware (e.g. `EnsureUserIsActive` in `Modules\IAM\Http\Middleware`) must be referenced from routes. Registering the alias in `bootstrap/app.php` would require importing a module class there, violating module isolation.
