@@ -625,6 +625,7 @@ final class Conversion
                         break;
                     case 'gamma':
                         throw_unless(is_numeric($value) && (float) $value > 0, InvalidArgumentException::class, 'Gamma must be greater than 0.');
+                        throw_if((float) $value > 10, InvalidArgumentException::class, 'Gamma must be between 0 and 10.');
                         $result['gamma'] = (float) $value;
                         break;
                     case 'tint':
@@ -646,6 +647,8 @@ final class Conversion
                     case 'extract':
                         $extractParts = explode('_', $value);
                         throw_unless(count($extractParts) === 4 && array_reduce($extractParts, fn ($carry, $part): bool => $carry && self::parseInt($part) !== null, true) && (int) $extractParts[2] > 0 && (int) $extractParts[3] > 0, InvalidArgumentException::class, 'Extract must be left_top_width_height.');
+                        throw_if((int) $extractParts[2] > 2000 || (int) $extractParts[3] > 2000, InvalidArgumentException::class, 'Extract width and height must be between 1 and 2000.');
+                        throw_if((int) $extractParts[0] < 0 || (int) $extractParts[0] > 2000 || (int) $extractParts[1] < 0 || (int) $extractParts[1] > 2000, InvalidArgumentException::class, 'Extract offset must be between 0 and 2000.');
                         $result['extract'] = $value;
                         break;
                     case 'pos':

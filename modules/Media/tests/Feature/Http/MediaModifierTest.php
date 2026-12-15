@@ -115,7 +115,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         Storage::fake('attachments');
         $user = loginAsUser();
         $media = seedImageMedia($user);
-        $media->update(['conversions_disk' => 'attachments']);
+        $media->forceFill(['conversions_disk' => 'attachments'])->save();
 
         $response = $this->getJson("/api/v1/media/{$media->id}/s/32");
 
@@ -186,7 +186,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
     it('changes the derived cache identity when the media content version changes', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);
-        $media->update(['sha256' => str_repeat('a', 64)]);
+        $media->forceFill(['sha256' => str_repeat('a', 64)])->save();
 
         $first = $this->getJson("/api/v1/media/{$media->id}/s/48");
         $first->assertOk();
@@ -194,7 +194,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $firstFiles = Storage::disk('public')->allFiles('conversions/derived/'.$media->id);
         expect($firstFiles)->toHaveCount(1);
 
-        $media->update(['sha256' => str_repeat('b', 64)]);
+        $media->forceFill(['sha256' => str_repeat('b', 64)])->save();
 
         $second = $this->getJson("/api/v1/media/{$media->id}/s/48");
 
@@ -251,6 +251,8 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         'width above maximum' => '2001',
         'unsupported format' => '64/f/tiff',
         'unknown fit' => '64/fit/stretch',
+        'extract above maximum' => 'extract_0_0_5000_100',
+        'gamma above maximum' => 'gamma_99',
     ]);
 
     it('honours the fit modifier on derived conversions', function (): void {
