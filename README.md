@@ -43,7 +43,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed
-php artisan serve
+php artisan dev
 ```
 
 For the full walkthrough - first module, dependencies, seeding, permissions, events, and private modules - see [docs/getting-started.md](docs/getting-started.md).
