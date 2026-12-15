@@ -218,13 +218,16 @@ Predefined groups:
 
 | Group | Purpose |
 |---|---|
+| `'module:{alias}'` | All tests for one module (for example `'module:media'` or `'module:iam'`), bound in the module's own `tests/Pest.php` and discovered by the root test registry |
 | `'smoke'` | Critical-path tests for deployment validation |
 | `'slow'` | Tests that take >5 seconds |
 | `'integration'` | Tests that hit external services |
 
-Run with: `php artisan test --group=smoke`
+Run with: `php artisan test --group=smoke` or `vendor/bin/pest --group=module:media`
 
-Add new groups sparingly. Prefer `--filter` for most filtering needs.
+A group that selects 0 tests means its binding is not registered - check `vendor/bin/pest --list-groups` before trusting an empty run. Add new groups sparingly. Prefer `--filter` for most filtering needs.
+
+Pest team-management todos (`->todo()`, `->wip()`, `->done()`) are not currently used in this codebase. If introduced, `todo()` must link to a GitHub issue (`->todo(issue: 123)`); bare todos are treated like bare TODO comments and are not allowed.
 
 ## Snapshot Testing
 
