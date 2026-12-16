@@ -39,6 +39,18 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         return $media;
     }
 
+    it('rate limits modifier requests with the media-modifier limiter', function (): void {
+        config(['rate-limiting.media_modifier.limit' => 1]);
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+
+        $first = $this->getJson("/api/v1/media/{$media->id}/s/32");
+        $second = $this->getJson("/api/v1/media/{$media->id}/s/48");
+
+        $first->assertOk();
+        assertProblemResponse($second, 429, 'rate-limit-exceeded');
+    });
+
     it('serves a resized webp conversion with long-lived cache headers', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);

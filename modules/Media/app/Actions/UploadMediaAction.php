@@ -21,6 +21,7 @@ use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Manipulations;
+use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\Detection\FileHash;
 use Modules\Media\Support\Detection\ImageDimensions;
 use Modules\Media\Support\Detection\MediaMimeType;
@@ -35,10 +36,12 @@ use Throwable;
 /**
  * Store an uploaded file on the configured disk and persist a Media row.
  *
- * Originals are stored as-is so the persisted mime_type and size always
- * describe the stored bytes. Only uploads carrying manipulations for the
- * original itself go through the first-party image pipeline (EXIF
- * orientation applied, re-encoded); conversions orient their derivatives.
+ * Decodable still images are re-encoded in their original format with
+ * EXIF orientation applied, which drops embedded metadata (including GPS)
+ * from the stored bytes. Uploads carrying manipulations for the original
+ * itself additionally go through the optimizing pipeline. Animated or
+ * undecodable images, explicit preservingOriginal() uploads, and
+ * non-images are stored as-is; conversions process their own derivatives.
  */
 final readonly class UploadMediaAction
 {
@@ -58,21 +61,33 @@ final readonly class UploadMediaAction
         $this->scanForMalware($payload->file);
         $this->guardCollectionAcceptance($payload, $model, $detectedMime);
 
-        // Originals are stored as-is (bytes preserved). Re-encoding through the
-        // image pipeline happens only when the caller supplied manipulations
-        // for the original itself; conversions orient and process their own
-        // derivatives from the stored bytes.
-        if ($payload->preservingOriginal || $payload->manipulations === []) {
+        // Still images are re-encoded (orientation applied, metadata such
+        // as EXIF GPS dropped) so stored originals never leak embedded
+        // metadata. Explicit preservingOriginal() uploads, animated
+        // images, and non-images keep their bytes untouched.
+        if ($payload->preservingOriginal) {
             return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
         }
 
-        try {
-            return $this->dispatchUploaded($this->storeProcessedImage($payload, $model, $uploader), $payload);
-        } catch (ImageException) {
-            // Undecodable bytes that still passed extension validation are
-            // stored untouched rather than failing the whole upload.
-            return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
+        if ($payload->manipulations !== []) {
+            try {
+                return $this->dispatchUploaded($this->storeProcessedImage($payload, $model, $uploader), $payload);
+            } catch (ImageException) {
+                // Undecodable bytes that still passed extension validation are
+                // stored untouched rather than failing the whole upload.
+                return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
+            }
         }
+
+        if ($this->isStrippableStillImage($payload->file, $detectedMime)) {
+            try {
+                return $this->dispatchUploaded($this->storeProcessedImage($payload, $model, $uploader, sanitizeOnly: true), $payload);
+            } catch (ImageException) {
+                return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
+            }
+        }
+
+        return $this->dispatchUploaded($this->storeRaw($payload, $model, $uploader), $payload);
     }
 
     /**
@@ -123,13 +138,17 @@ final readonly class UploadMediaAction
     /**
      * @return array{media: Media, url: string|null}
      */
-    private function storeProcessedImage(MediaUploadPayload $payload, Model $model, ?Model $uploader = null): array
+    private function storeProcessedImage(MediaUploadPayload $payload, Model $model, ?Model $uploader = null, bool $sanitizeOnly = false): array
     {
         $visibility = $this->resolveVisibility($payload->collectionName, $model);
         $disk = $this->resolveDisk($payload, $visibility, $model);
         $this->guardDiskAlignment($visibility, $disk, $payload->conversionsDisk);
-        $image = Image::fromUpload($payload->file)->orient()->optimize();
-        $image = Manipulations::apply($image, $payload->manipulations);
+        // Sanitize-only re-encodes in the original format (orientation
+        // applied, embedded metadata dropped) without optimize(), which
+        // would silently convert the upload to WebP.
+        $image = $sanitizeOnly
+            ? Image::fromUpload($payload->file)->orient()
+            : Manipulations::apply(Image::fromUpload($payload->file)->orient()->optimize(), $payload->manipulations);
 
         $storedPath = $image->store(dirname($this->originalUploadPath($model, $payload->collectionName, $payload->file->hashName())), $disk, StorageOptions::forVisibility($visibility->value, $payload->customHeaders));
 
@@ -161,6 +180,25 @@ final readonly class UploadMediaAction
         );
 
         return ['media' => $media, 'url' => $media->url()];
+    }
+
+    /**
+     * Whether the upload is a still image that can be safely re-encoded
+     * to drop embedded metadata. GIF is excluded: it carries no EXIF
+     * profile, and re-encoding rewrites the header and may disturb the
+     * palette. Animated images keep their bytes so animation is
+     * preserved; undecodable formats fall back to raw storage via the
+     * ImageException catch in handle().
+     */
+    private function isStrippableStillImage(UploadedFile $file, string $detectedMime): bool
+    {
+        if (! in_array($detectedMime, ['image/jpeg', 'image/png', 'image/webp', 'image/bmp', 'image/avif', 'image/heic', 'image/heif'], true)) {
+            return false;
+        }
+
+        $realPath = $file->getRealPath();
+
+        return is_string($realPath) && $realPath !== '' && ! AnimatedImage::fromPath($realPath);
     }
 
     /**

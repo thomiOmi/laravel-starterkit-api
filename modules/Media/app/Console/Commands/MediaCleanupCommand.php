@@ -9,11 +9,12 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FileAttributes;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Prefix\MediaPrefix;
 use Throwable;
 
-#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files} {--prune-empty-directories : After deleting orphans, remove empty media directories} {--prune-derived : Also delete expired derived on-demand conversion cache files} {--derived-max-age-days=30 : Delete derived cache files older than this many days when --prune-derived is used}')]
+#[Signature('media:cleanup {--force : Actually delete orphan files (default is dry-run)} {--dry-run : Show what would be deleted without removing files} {--prune-empty-directories : After deleting orphans, remove empty media directories} {--prune-derived : Also delete expired derived on-demand conversion cache files} {--force-prune-derived : Delete expired derived files without --force (orphans stay report-only)} {--derived-max-age-days=30 : Delete derived cache files older than this many days when --prune-derived is used}')]
 #[Description('Report orphan media files without DB records (deletes only with --force); optionally prune expired derived cache files')]
 final class MediaCleanupCommand extends Command
 {
@@ -58,7 +59,7 @@ final class MediaCleanupCommand extends Command
         // Scan both configured disks once; an orphan is kept with its disk so
         // deletion never touches the wrong storage.
         foreach ($disks as $disk) {
-            foreach (Storage::disk($disk)->allFiles($scanRoot === '' ? '/' : $scanRoot) as $file) {
+            foreach ($this->iterateDiskFiles($disk, $scanRoot) as $file) {
                 // Skip .gitignore and hidden files.
                 if (basename($file) === '.gitignore' || str_starts_with(basename($file), '.')) {
                     continue;
@@ -120,7 +121,7 @@ final class MediaCleanupCommand extends Command
                 $disks,
                 array_values(array_unique([...$known['derived'], $derivedPrefix])),
                 $derivedMaxAgeDays,
-                $destructive,
+                $destructive || (bool) $this->option('force-prune-derived'),
             );
         }
 
@@ -132,7 +133,7 @@ final class MediaCleanupCommand extends Command
         $missing = 0;
         $missingIds = [];
 
-        foreach (Media::query()->cursor() as $media) {
+        foreach (Media::query()->select(['id', 'model_type', 'model_id', 'collection_name', 'file_name', 'disk'])->cursor() as $media) {
             $path = $media->getPath();
             $recordDisk = $media->disk !== '' ? $media->disk : ($disks[0] ?? 'public');
 
@@ -287,7 +288,7 @@ final class MediaCleanupCommand extends Command
 
         $this->info($destructive
             ? sprintf('Deleted %d expired derived file(s).', count($expired))
-            : 'Dry run: no derived files deleted. Pass --force with --prune-derived to delete.');
+            : 'Dry run: no derived files deleted. Pass --force-prune-derived (with --prune-derived) to delete.');
 
         Log::warning('Media expired derived files detected.', [
             'count' => count($expired),
@@ -336,6 +337,24 @@ final class MediaCleanupCommand extends Command
     }
 
     /**
+     * Stream every file path under the scan root through the Flysystem
+     * adapter listing instead of materializing allFiles() into one array,
+     * so cleanup memory stays bounded on large disks.
+     *
+     * @return iterable<int, string>
+     */
+    private function iterateDiskFiles(string $disk, string $root): iterable
+    {
+        $adapter = Storage::disk($disk)->getAdapter();
+
+        foreach ($adapter->listContents($root, true) as $item) {
+            if ($item instanceof FileAttributes) {
+                yield $item->path();
+            }
+        }
+    }
+
+    /**
      * @param  array<int, string>  $scanDirectories
      */
     private function isUnderScannedDirectories(string $file, array $scanDirectories): bool
@@ -360,7 +379,9 @@ final class MediaCleanupCommand extends Command
         $directories = [];
         $derived = [];
 
-        foreach (Media::query()->cursor() as $media) {
+        // Only the columns the path generators and derivative bookkeeping
+        // read are selected, keeping per-row memory low on large tables.
+        foreach (Media::query()->select(['id', 'model_type', 'model_id', 'collection_name', 'file_name', 'disk', 'conversions_disk', 'generated_conversions', 'responsive_images'])->cursor() as $media) {
             // Known paths are keyed by disk and path: the same path on a
             // different disk is a different file and must not be kept just
             // because another disk holds a known file at that path.

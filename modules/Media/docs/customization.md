@@ -189,7 +189,7 @@ Relation::enforceMorphMap(['member' => User::class]);
 ## Known limitations
 
 - No derivatives for non-image media: no PDF thumbnails, video posters, or audio waveforms. SVG is rejected at upload (blocked extension segment and MIME type), so no SVG rasterization path exists.
-- No range requests: file routes stream the whole body.
+- Range requests are answered only on local disks (single byte range, 206/416); on remote disks the signed file route streams the whole body and seeking is left to the CDN.
 - The `Media` model is concrete (no custom media model or custom database connection yet).
 - On the GD driver, animated WebP cannot be decoded and APNG multi-frame preservation is unverified.
 - Responsive sibling URLs are built from the conversion disk directly and do not pass through a custom `MediaUrlGenerator`.

@@ -105,6 +105,24 @@ describe('media:cleanup', function (): void {
         Storage::disk('public')->assertExists($media->getPath() ?? '');
     });
 
+    it('force-prune-derived deletes expired derived files without deleting orphans', function (): void {
+        $media = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+        Storage::disk('public')->put('avatars/orphan.webp', 'orphan');
+
+        $expiredPath = 'conversions/derived/'.$media->id.'/w32-expired0.webp';
+        Storage::disk('public')->put($expiredPath, 'expired');
+        touch(Storage::disk('public')->path($expiredPath), now()->subDays(40)->getTimestamp());
+
+        artisanCommand($this, 'media:cleanup', ['--prune-derived' => true, '--force-prune-derived' => true])
+            ->expectsOutputToContain('Deleted 1 expired derived file(s).')
+            ->assertSuccessful();
+
+        Storage::disk('public')->assertMissing($expiredPath);
+        Storage::disk('public')->assertExists('avatars/orphan.webp');
+        Storage::disk('public')->assertExists($media->getPath() ?? '');
+    });
+
     it('keeps derived files younger than the configured max age', function (): void {
         $media = MediaFactory::new()->public()->createOne();
         Storage::disk('public')->put($media->getPath() ?? '', 'original');

@@ -190,6 +190,20 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($limit)
                 ->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('media-upload', function (Request $request) {
+            $limit = RateLimit::resolve(config('rate-limiting.media_upload.limit'), RateLimit::MEDIA_UPLOAD);
+
+            return Limit::perMinute($limit)
+                ->by($request->user()?->id ?: $request->ip());
+        });
+
+        RateLimiter::for('media-modifier', function (Request $request) {
+            $limit = RateLimit::resolve(config('rate-limiting.media_modifier.limit'), RateLimit::MEDIA_MODIFIER);
+
+            return Limit::perMinute($limit)
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 
     /**

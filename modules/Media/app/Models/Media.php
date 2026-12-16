@@ -34,6 +34,7 @@ use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
+use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
@@ -646,19 +647,7 @@ class Media extends Model
      */
     public function getSrcset(?string $conversion = null): ?string
     {
-        $urls = $this->getResponsiveImageUrls($conversion);
-
-        if ($urls === []) {
-            return null;
-        }
-
-        $entries = [];
-
-        foreach ($urls as $width => $url) {
-            $entries[] = $url.' '.$width.'w';
-        }
-
-        return implode(', ', $entries);
+        return resolve(MediaPresentationService::class)->srcset($this, $conversion);
     }
 
     /**
@@ -669,18 +658,7 @@ class Media extends Model
      */
     public function getResponsiveImageUrls(?string $conversion = null): array
     {
-        if (! $this->isPublic()) {
-            return [];
-        }
-
-        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
-        $urls = [];
-
-        foreach ($this->responsiveEntries($conversion) as $width => $info) {
-            $urls[$width] = $disk->url($info['path']);
-        }
-
-        return $urls;
+        return resolve(MediaPresentationService::class)->responsiveUrls($this, $conversion);
     }
 
     /**
@@ -688,11 +666,7 @@ class Media extends Model
      */
     public function getPlaceholder(?string $conversion = null): ?string
     {
-        $entries = $this->responsiveEntries($conversion);
-        $first = $entries === [] ? null : reset($entries);
-        $placeholder = is_array($first) ? ($first['placeholder'] ?? null) : null;
-
-        return is_string($placeholder) ? $placeholder : null;
+        return resolve(MediaPresentationService::class)->placeholder($this, $conversion);
     }
 
     /**
@@ -700,38 +674,7 @@ class Media extends Model
      */
     public function getPlaceholderColor(?string $conversion = null): ?string
     {
-        $entries = $this->responsiveEntries($conversion);
-        $first = $entries === [] ? null : reset($entries);
-        $color = is_array($first) ? ($first['color'] ?? null) : null;
-
-        return is_string($color) ? $color : null;
-    }
-
-    /**
-     * Responsive entries for one conversion key ('original' by default).
-     *
-     * @return array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>
-     */
-    private function responsiveEntries(?string $conversion = null): array
-    {
-        $all = is_array($this->responsive_images) ? $this->responsive_images : [];
-        $entries = $all[$conversion ?? 'original'] ?? null;
-
-        if (! is_array($entries)) {
-            return [];
-        }
-
-        $result = [];
-
-        foreach ($entries as $width => $info) {
-            if ($info['path'] !== '') {
-                $result[(int) $width] = $info;
-            }
-        }
-
-        ksort($result);
-
-        return $result;
+        return resolve(MediaPresentationService::class)->placeholderColor($this, $conversion);
     }
 
     /** Read a custom property with a default. */

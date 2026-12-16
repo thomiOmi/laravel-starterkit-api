@@ -93,7 +93,7 @@ php artisan queue:retry all   # or a specific UUID
 media:cleanup  daily at 03:00  (withoutOverlapping)
 ```
 
-Default behavior is report-only: orphan files under known media paths are listed, nothing is deleted. `conversions/derived/` is excluded from orphan detection because derived variants are regenerable cache; prune that cache explicitly with `--prune-derived` (older than 30 days by default, configurable with `--derived-max-age-days`), which follows the same dry-run/`--force` contract. Derived files older than the cutoff are reported as `Media expired derived files detected.` and deleted only with `--force --prune-derived`. Schedule the prune (for example weekly) so on-demand modifier variants cannot fill the disk unbounded.
+Default behavior is report-only: orphan files under known media paths are listed, nothing is deleted. `conversions/derived/` is excluded from orphan detection because derived variants are regenerable cache; prune that cache explicitly with `--prune-derived` (older than 30 days by default, configurable with `--derived-max-age-days`). Derived files older than the cutoff are reported as `Media expired derived files detected.` and deleted only with `--force --prune-derived`, or with `--force-prune-derived`, which deletes expired derived files while orphans stay report-only. The shipped schedule (`routes/console.php`) already runs the daily cleanup with `--prune-derived --force-prune-derived`, so on-demand modifier variants cannot fill the disk unbounded unless an adopter removes that flag.
 
 Manual runs:
 

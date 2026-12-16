@@ -101,12 +101,11 @@ describe('POST /api/v1/media', function (): void {
             ->not->toHaveKey('fallback_path');
     });
 
-    it('preserves the source format and bytes of decodable images', function (): void {
+    it('preserves the source format of decodable still images', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $file = UploadedFile::fake()->image('shot.jpg', 100, 80);
-        $bytes = (string) $file->getContent();
 
         $response = $this->post('/api/v1/media', [
             'file' => $file,
@@ -114,9 +113,48 @@ describe('POST /api/v1/media', function (): void {
 
         assertSuccessResponse($response, 201);
         $media = Media::query()->sole();
+        $storedBytes = (string) Storage::disk($media->disk)->get($media->getPath() ?? '');
         expect($media->mime_type)->toBe('image/jpeg')
             ->and($media->getPath() ?? '')->toEndWith('.jpg')
-            ->and(Storage::disk($media->disk)->get($media->getPath() ?? ''))->toBe($bytes);
+            ->and(getimagesizefromstring($storedBytes))->toMatchArray(['mime' => 'image/jpeg', 0 => 100, 1 => 80]);
+    });
+
+    it('strips EXIF metadata from stored still images', function (): void {
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $jpeg = (string) UploadedFile::fake()->image('shot.jpg', 100, 80)->getContent();
+        $exifPayload = "Exif\x00\x00FAKEGPSDATA";
+        $exifSegment = "\xFF\xE1".pack('n', strlen($exifPayload) + 2).$exifPayload;
+        $withExif = substr_replace($jpeg, $exifSegment, 2, 0);
+        $file = UploadedFile::fake()->createWithContent('shot.jpg', $withExif);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => $file,
+        ]);
+
+        assertSuccessResponse($response, 201);
+        $media = Media::query()->sole();
+        $storedBytes = (string) Storage::disk($media->disk)->get($media->getPath() ?? '');
+        expect($storedBytes)->not->toContain('Exif')
+            ->and($storedBytes)->not->toContain('FAKEGPSDATA')
+            ->and(getimagesizefromstring($storedBytes))->toMatchArray(['mime' => 'image/jpeg', 0 => 100, 1 => 80]);
+    });
+
+    it('rate limits uploads with the media-upload limiter', function (): void {
+        config(['rate-limiting.media_upload.limit' => 1]);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $first = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('one.jpg', 10, 10),
+        ]);
+        $second = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('two.jpg', 10, 10),
+        ]);
+
+        assertSuccessResponse($first, 201);
+        assertProblemResponse($second, 429, 'rate-limit-exceeded');
     });
 
     it('stores non-image files untouched when their extension is allowed', function (): void {

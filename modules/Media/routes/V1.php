@@ -23,13 +23,15 @@ Route::prefix('media')->middleware(['signed', 'throttle:api'])->group(function (
 // uploads (e.g. avatars) before confirming their email address.
 Route::prefix('media')->middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function (): void {
     Route::post('/', MediaUploadController::class)
-        ->middleware('permission:'.PermissionEnum::MediaCreate->value)
+        ->middleware(['permission:'.PermissionEnum::MediaCreate->value, 'throttle:media-upload'])
         ->name('upload');
 
     Route::get('/', MediaListController::class)->name('index');
 
     Route::get('/{media}', MediaShowController::class)->name('show');
-    Route::get('/{media}/s/{modifiers}', MediaModifierController::class)->name('modifier')->where('modifiers', '.*');
+    Route::get('/{media}/s/{modifiers}', MediaModifierController::class)
+        ->middleware('throttle:media-modifier')
+        ->name('modifier')->where('modifiers', '.*');
     Route::patch('/{media}', MediaUpdateController::class)->name('update');
     Route::delete('/{media}', MediaDeleteController::class)->name('delete');
 })->whereUlid(['media']);

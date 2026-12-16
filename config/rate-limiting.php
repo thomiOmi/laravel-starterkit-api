@@ -54,4 +54,23 @@ return [
     'authenticated' => [
         'limit' => env('RATE_LIMIT_AUTHENTICATED', RateLimit::AUTHENTICATED),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Media Rate Limiting
+    |--------------------------------------------------------------------------
+    |
+    | Uploads and on-demand image modifiers cost far more per request than
+    | a typical API call (storage writes, image decoding), so they get
+    | stricter per-user limiters on top of the general api limiter.
+    |
+    */
+
+    'media_upload' => [
+        'limit' => env('RATE_LIMIT_MEDIA_UPLOAD', RateLimit::MEDIA_UPLOAD),
+    ],
+
+    'media_modifier' => [
+        'limit' => env('RATE_LIMIT_MEDIA_MODIFIER', RateLimit::MEDIA_MODIFIER),
+    ],
 ];

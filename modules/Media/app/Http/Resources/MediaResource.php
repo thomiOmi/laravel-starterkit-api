@@ -75,6 +75,11 @@ class MediaResource extends JsonResource
             $fallbackUrl = $collection?->fallbackUrl;
         }
 
+        // Responsive presentation values are only derivable when responsive
+        // entries were generated; without them the presenter can only
+        // return the empty defaults, so skip the computation entirely.
+        $hasResponsiveImages = is_array($media->responsive_images) && $media->responsive_images !== [];
+
         return [
             /**
              * Media ULID primary key.
@@ -190,25 +195,25 @@ class MediaResource extends JsonResource
              *
              * @example "https://cdn.example.com/media/gallery/responsive-images/320-01j9....webp 320w, https://cdn.example.com/media/gallery/responsive-images/640-01j9....webp 640w"
              */
-            'srcset' => $media->getSrcset(),
+            'srcset' => $hasResponsiveImages ? $media->getSrcset() : null,
             /**
              * Responsive URLs of the original keyed by width.
              *
              * @example {"320": "https://cdn.example.com/media/gallery/responsive-images/320-01j9....webp", "640": "https://cdn.example.com/media/gallery/responsive-images/640-01j9....webp"}
              */
-            'responsive' => $media->getResponsiveImageUrls(),
+            'responsive' => $hasResponsiveImages ? $media->getResponsiveImageUrls() : [],
             /**
              * Tiny placeholder data URI when placeholders are enabled.
              *
              * @example data:image/webp;base64,UklGRiQAAABXRUJQVlA4...
              */
-            'placeholder' => $media->getPlaceholder(),
+            'placeholder' => $hasResponsiveImages ? $media->getPlaceholder() : null,
             /**
              * Dominant placeholder color.
              *
              * @example #3b4a5a
              */
-            'placeholder_color' => $media->getPlaceholderColor(),
+            'placeholder_color' => $hasResponsiveImages ? $media->getPlaceholderColor() : null,
             /**
              * Aggregate processing state: pending, processing, processed, failed.
              *
