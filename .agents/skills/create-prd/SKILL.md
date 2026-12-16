@@ -7,7 +7,7 @@ description: >
   "feature specification", or wants to capture product scope before coding -
   even when they just describe an idea or say "write this feature up". If the
   request is about an architecture or design decision instead, use the
-  create-adr skill.
+  manage-adr skill.
 metadata:
   version: "1.0"
 ---
@@ -41,5 +41,5 @@ The PRD captures WHAT the product needs and WHY, before any code is written. It 
 ## Do not
 
 - Do not implement the feature after writing the PRD.
-- Do not write design decisions inside the PRD — route them to the `create-adr` skill.
+- Do not write design decisions inside the PRD — route them to the `manage-adr` skill.
 - Do not invent requirement IDs that collide with existing ones — check the main PRD first.

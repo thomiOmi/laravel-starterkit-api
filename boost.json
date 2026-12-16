@@ -21,9 +21,9 @@
         "laravel-modules-development",
         "laravel-permission-development",
         "pest-plugin-agent",
-        "create-adr",
         "create-prd",
         "laravel-attributes",
+        "manage-adr",
         "modular-architecture"
     ]
 }
