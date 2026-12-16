@@ -126,6 +126,36 @@ describe('Media hardening', function (): void {
                 ->and(Media::query()->count())->toBe(0);
         });
 
+        it('refuses private media when the configured conversions disk is public', function (): void {
+            config(['media.storage.conversions_disk' => 'public']);
+            $user = loginAsUser();
+
+            expect(fn (): mixed => $user->addMedia(UploadedFile::fake()->createWithContent('notes.txt', 'hello world'))->toMediaCollection('default'))
+                ->toThrow(RuntimeException::class)
+                ->and(Media::query()->count())->toBe(0)
+                ->and(Storage::disk('local')->allFiles())->toBeEmpty();
+        });
+
+        it('refuses private processed images when the configured conversions disk is public', function (): void {
+            config(['media.storage.conversions_disk' => 'public']);
+            $user = loginAsUser();
+
+            expect(fn (): mixed => $user->addMedia(UploadedFile::fake()->image('photo.jpg', 20, 20))->toMediaCollection('default'))
+                ->toThrow(RuntimeException::class)
+                ->and(Media::query()->count())->toBe(0)
+                ->and(Storage::disk('local')->allFiles())->toBeEmpty();
+        });
+
+        it('refuses public media when the configured conversions disk is private', function (): void {
+            config(['media.storage.conversions_disk' => 'local']);
+            $user = loginAsUser();
+
+            expect(fn (): mixed => $user->addMedia(UploadedFile::fake()->image('photo.jpg', 20, 20))->toMediaCollection('avatars'))
+                ->toThrow(RuntimeException::class)
+                ->and(Media::query()->count())->toBe(0)
+                ->and(Storage::disk('public')->allFiles())->toBeEmpty();
+        });
+
         it('refuses unknown disks', function (): void {
             $user = loginAsUser();
 

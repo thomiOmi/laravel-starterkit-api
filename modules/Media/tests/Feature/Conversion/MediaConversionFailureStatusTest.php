@@ -8,9 +8,11 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
+use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Conversions\Conversion;
 
 describe('processing status when conversions fail', function (): void {
     beforeEach(function (): void {
@@ -64,5 +66,32 @@ describe('processing status when conversions fail', function (): void {
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
         expect($processed->processing_status->value)->toBe('processed');
+    });
+
+    it('marks a conversion failed when the storage disk returns false', function (): void {
+        $media = MediaFactory::new()->createOne([
+            'mime_type' => 'image/png',
+            'conversions_disk' => 'conversion-failures',
+        ]);
+        Storage::disk($media->disk)->put(
+            $media->getPath() ?? '',
+            (string) UploadedFile::fake()->image('seed.png', 40, 40)->getContent(),
+        );
+
+        $failedDisk = Mockery::mock(Storage::fake('conversion-failures'))->makePartial();
+        $failedDisk->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('conversion-failures', $failedDisk);
+        Event::fake([ConversionHasBeenCompleted::class]);
+
+        $generated = resolve(ConversionService::class)->generateOne($media, new Conversion('thumbnail')->width(32));
+        $updated = $media->fresh();
+        throw_unless($updated instanceof Media, RuntimeException::class, 'Updated media was not found.');
+
+        expect($generated)->toBeFalse()
+            ->and($updated->hasGeneratedConversion('thumbnail'))->toBeFalse();
+
+        Event::assertDispatched(fn (ConversionHasBeenCompleted $event): bool => $event->media->is($media)
+            && $event->conversion->name === 'thumbnail'
+            && ! $event->completed);
     });
 });

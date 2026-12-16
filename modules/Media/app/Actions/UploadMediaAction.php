@@ -142,7 +142,8 @@ final readonly class UploadMediaAction
     {
         $visibility = $this->resolveVisibility($payload->collectionName, $model);
         $disk = $this->resolveDisk($payload, $visibility, $model);
-        $this->guardDiskAlignment($visibility, $disk, $payload->conversionsDisk);
+        $conversionsDisk = $this->resolveConversionsDisk($payload, $model, $disk);
+        $this->guardDiskAlignment($visibility, $disk, $conversionsDisk);
         // Sanitize-only re-encodes in the original format (orientation
         // applied, embedded metadata dropped) without optimize(), which
         // would silently convert the upload to WebP.
@@ -173,6 +174,7 @@ final readonly class UploadMediaAction
             model: $model,
             uploader: $uploader,
             disk: $disk,
+            conversionsDisk: $conversionsDisk,
             fullPath: $fullPath,
             mimeType: $image->mimeType(),
             size: (int) Storage::disk($disk)->size($fullPath),
@@ -208,7 +210,8 @@ final readonly class UploadMediaAction
     {
         $visibility = $this->resolveVisibility($payload->collectionName, $model);
         $disk = $this->resolveDisk($payload, $visibility, $model);
-        $this->guardDiskAlignment($visibility, $disk, $payload->conversionsDisk);
+        $conversionsDisk = $this->resolveConversionsDisk($payload, $model, $disk);
+        $this->guardDiskAlignment($visibility, $disk, $conversionsDisk);
         $file = $payload->file;
         $filename = resolve(MediaFileNamer::class)->originalFileName($file->hashName());
         $fullPath = $this->originalUploadPath($model, $payload->collectionName, $filename);
@@ -234,6 +237,7 @@ final readonly class UploadMediaAction
             model: $model,
             uploader: $uploader,
             disk: $disk,
+            conversionsDisk: $conversionsDisk,
             fullPath: $fullPath,
             mimeType: $detectedMime,
             size: (int) $file->getSize(),
@@ -412,15 +416,35 @@ final readonly class UploadMediaAction
     }
 
     /**
-     * Enforce strict private/public storage alignment.
+     * Enforce visibility alignment for original and conversion disks.
      *
-     * Explicit disk overrides must reference a configured filesystem disk.
      * Private media may never land on the public disk (directly reachable
      * via /storage); public media may never land on the private disk
-     * (unreachable URL). Third-party disks (e.g. s3) stay allowed for
-     * either visibility.
+     * (unreachable URL). Other resolvable disks stay allowed for either
+     * visibility.
      */
-    private function guardDiskAlignment(MediaVisibilityEnum $visibility, string $disk, ?string $conversionsDisk): void
+    private function resolveConversionsDisk(MediaUploadPayload $payload, Model $model, string $disk): string
+    {
+        $perCallDisk = $payload->conversionsDisk;
+
+        if (is_string($perCallDisk) && $perCallDisk !== '') {
+            return $perCallDisk;
+        }
+
+        if ($model instanceof HasMedia) {
+            $collection = $model->getMediaCollection($payload->collectionName);
+
+            if ($collection instanceof MediaCollection && is_string($collection->conversionsDisk) && $collection->conversionsDisk !== '') {
+                return $collection->conversionsDisk;
+            }
+        }
+
+        $configuredDisk = config('media.storage.conversions_disk');
+
+        return is_string($configuredDisk) && $configuredDisk !== '' ? $configuredDisk : $disk;
+    }
+
+    private function guardDiskAlignment(MediaVisibilityEnum $visibility, string $disk, string $conversionsDisk): void
     {
         if (! $this->diskResolves($disk)) {
             throw new RuntimeException(__('validation.media_store_failed'));
@@ -437,18 +461,16 @@ final readonly class UploadMediaAction
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
-        if (is_string($conversionsDisk) && $conversionsDisk !== '') {
-            if (! $this->diskResolves($conversionsDisk)) {
-                throw new RuntimeException(__('validation.media_store_failed'));
-            }
+        if (! $this->diskResolves($conversionsDisk)) {
+            throw new RuntimeException(__('validation.media_store_failed'));
+        }
 
-            if ($visibility === MediaVisibilityEnum::Private && $conversionsDisk === $publicDisk) {
-                throw new RuntimeException(__('validation.media_store_failed'));
-            }
+        if ($visibility === MediaVisibilityEnum::Private && $conversionsDisk === $publicDisk) {
+            throw new RuntimeException(__('validation.media_store_failed'));
+        }
 
-            if ($visibility === MediaVisibilityEnum::Public && $conversionsDisk === $privateDisk) {
-                throw new RuntimeException(__('validation.media_store_failed'));
-            }
+        if ($visibility === MediaVisibilityEnum::Public && $conversionsDisk === $privateDisk) {
+            throw new RuntimeException(__('validation.media_store_failed'));
         }
     }
 
@@ -594,24 +616,9 @@ final readonly class UploadMediaAction
      *
      * @throws Throwable When the media row cannot be persisted.
      */
-    private function persistRow(MediaUploadPayload $payload, Model $model, ?Model $uploader, string $disk, string $fullPath, string $mimeType, int $size, array $metadata): Media
+    private function persistRow(MediaUploadPayload $payload, Model $model, ?Model $uploader, string $disk, string $conversionsDisk, string $fullPath, string $mimeType, int $size, array $metadata): Media
     {
         $isSingle = $this->isSingleFileCollection($payload->collectionName, $model);
-        $configuredDisk = config('media.storage.conversions_disk');
-        $perCallDisk = $payload->conversionsDisk;
-        $collectionConversionsDisk = null;
-
-        if ($model instanceof HasMedia) {
-            $collection = $model->getMediaCollection($payload->collectionName);
-
-            if ($collection instanceof MediaCollection && is_string($collection->conversionsDisk) && $collection->conversionsDisk !== '') {
-                $collectionConversionsDisk = $collection->conversionsDisk;
-            }
-        }
-
-        $conversionsDisk = is_string($perCallDisk) && $perCallDisk !== ''
-            ? $perCallDisk
-            : ($collectionConversionsDisk ?? (is_string($configuredDisk) && $configuredDisk !== '' ? $configuredDisk : $disk));
 
         try {
             // A custom file namer runs after the client-name guard, so the

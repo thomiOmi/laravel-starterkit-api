@@ -72,6 +72,38 @@ describe('responsive image failure reporting', function (): void {
             ->and($warnings[0]['context']['error'])->toBe('namer unavailable');
     });
 
+    it('logs and skips a responsive sibling when storage returns false', function (): void {
+        $warnings = [];
+
+        Log::shouldReceive('warning')->andReturnUsing(
+            function (string $message, array $context) use (&$warnings): void {
+                $warnings[] = ['message' => $message, 'context' => $context];
+            },
+        );
+
+        $media = MediaFactory::new()->createOne([
+            'mime_type' => 'image/png',
+            'file_name' => 'photo.png',
+            'conversions_disk' => 'responsive-failures',
+        ]);
+        Storage::disk($media->disk)->put(
+            $media->getPath() ?? '',
+            (string) UploadedFile::fake()->image('photo.png', 640, 480)->getContent(),
+        );
+
+        $failedDisk = Mockery::mock(Storage::fake('responsive-failures'))->makePartial();
+        $failedDisk->shouldReceive('put')->once()->andReturn(false);
+        Storage::set('responsive-failures', $failedDisk);
+
+        $result = resolve(GenerateResponsiveImagesAction::class)->handle($media);
+
+        expect($result)->toBeEmpty()
+            ->and(Media::query()->findOrFail($media->id)->responsive_images)->toBeEmpty()
+            ->and($warnings)->toHaveCount(1)
+            ->and($warnings[0]['context']['conversion'])->toBe('320')
+            ->and($warnings[0]['context']['error'])->not->toBeEmpty();
+    });
+
     it('still generates responsive siblings when every step succeeds', function (): void {
         $media = MediaFactory::new()->createOne([
             'mime_type' => 'image/png',

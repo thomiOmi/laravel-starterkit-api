@@ -84,16 +84,22 @@ describe('Media storage prefix', function (): void {
         Storage::disk('public')->assertExists($conversionPath ?? '');
     });
 
-    it('uses the configured conversions disk when set', function (): void {
+    it('uses the configured conversions disk for public media', function (): void {
         config(['media.storage.conversions_disk' => 'public']);
-        config(['media.limits.allowed_extensions' => ['pdf']]);
+        config(['media.queue.conversions_by_default' => false]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
-        $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'),
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'collection_name' => 'avatars',
         ]);
 
-        expect(Media::query()->sole()->conversions_disk)->toBe('public');
+        assertSuccessResponse($response, 201);
+
+        $media = Media::query()->sole();
+
+        expect($media->disk)->toBe('public')
+            ->and($media->conversions_disk)->toBe('public');
     });
 });

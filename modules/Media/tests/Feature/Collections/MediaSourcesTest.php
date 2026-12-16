@@ -39,6 +39,9 @@ describe('media phase 3 sources and trait behavior', function (): void {
                     ->useFallbackUrl('https://cdn.example.test/thumb.webp', 'thumb')
                     ->useFallbackPath('/fallbacks/base.webp')
                     ->useFallbackPath('/fallbacks/thumb.webp', 'thumb');
+                $this->addMediaCollection('private-misaligned')
+                    ->visibility('private')
+                    ->storeConversionsOnDisk('public');
                 $this->addMediaCollection('remote')
                     ->useDisk('s3')
                     ->storeConversionsOnDisk('s3');
@@ -231,6 +234,15 @@ describe('media phase 3 sources and trait behavior', function (): void {
 
         expect(fn (): mixed => $owner->addMedia(UploadedFile::fake()->image('big.jpg', 800, 800))->toMediaCollection('avatars'))
             ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('rejects private collections configured to store conversions on the public disk', function (): void {
+        $owner = phase3Owner();
+
+        expect(fn (): mixed => $owner->addMedia(UploadedFile::fake()->createWithContent('notes.txt', 'hello world'))->toMediaCollection('private-misaligned'))
+            ->toThrow(RuntimeException::class)
+            ->and(Media::query()->count())->toBe(0)
+            ->and(Storage::disk('local')->allFiles())->toBeEmpty();
     });
 
     it('keeps media on soft delete, removes it on force delete, and honours deletePreservingMedia', function (): void {

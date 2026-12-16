@@ -195,7 +195,8 @@ final readonly class ConversionService
 
             $encoded = $image->encodeUsingFormat($this->outputImageFormat($media, $conversion)->interventionFormat(), quality: $conversion->quality);
 
-            Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
+            $stored = Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
+            throw_if($stored === false, RuntimeException::class, __('validation.media_store_failed'));
 
             $this->setFlag($media, $conversion->name, true);
             event(new ConversionHasBeenCompleted($media, $conversion, true));
