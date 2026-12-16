@@ -89,7 +89,7 @@ You do NOT need to register modules in `config/app.php`.
 2. The scaffold already produces the versioned contract: `routes/V1.php` is mounted by the generated `RouteServiceProvider` via `config('apiroute.supported_versions')` (default `['V1']`); additional versions follow `V{number}.php` casing
 3. In `app/Providers/RouteServiceProvider.php`, list `V1` (or the version) in `config('apiroute.supported_versions')` so `mapApiRoutes()` mounts it on `api/v1` with name prefix `api.v1.{alias}.`
 4. Enable the module with `php artisan module:enable {ModuleName}` (writes `modules_statuses.json`)
-5. Declare inter-module dependencies in `module.json` `requires` (empty by default); validate with `php artisan module:check-dependencies`. Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Traits`, and `Rules`; every other layer is internal (ADR-0045)
+5. Declare inter-module dependencies in `module.json` `requires` (empty by default); validate with `php artisan module:check-dependencies`. Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; every other layer is internal (ADR-0045)
 6. Run `php artisan module:migrate` for the module's migrations (or `migrate --path=modules/{ModuleName}/database/migrations`)
 7. Add a feature test asserting the generated route contract (see console-commands rule); scaffolded modules must boot and pass the architecture tests
 

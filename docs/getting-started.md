@@ -85,7 +85,7 @@ A module declares its dependencies in `module.json`:
 php artisan module:check-dependencies
 ```
 
-The command checks every module on disk (including disabled ones): each dependency must be installed and enabled, and the graph must be acyclic. Cross-module references are allowed only into the public seams `Contracts`, `Models`, `Traits`, and `Rules`; everything else is internal to its module ([ADR-0045](adr/0045-module-boundaries.md)). Today IAM (core) requires Media (core).
+The command checks every module on disk (including disabled ones): each dependency must be installed and enabled, and the graph must be acyclic. Cross-module references are allowed only into the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; everything else is internal to its module ([ADR-0045](adr/0045-module-boundaries.md)). Today IAM (core) requires Media (core).
 
 ## 5. Seeding
 
