@@ -78,7 +78,7 @@ Run `php artisan boost:update --discover` to install Boost-provided guidelines a
 | `laravel-attributes` | `.ai/skills/laravel-attributes/` | PHP 8 attributes for Laravel models, jobs, commands, form requests |
 | `modular-architecture` | `.ai/skills/modular-architecture/` | Module DDD structure: Actions, Builders, Controllers, Payloads, Requests, Resources |
 | `create-prd` | `.ai/skills/create-prd/` | PRD creation from `docs/prd/template.md` with clarifying questions |
-| `create-adr` | `.ai/skills/create-adr/` | Architecture Decision Records in Nygard format from `docs/adr/template.md` |
+| `manage-adr` | `.ai/skills/manage-adr/` | Architecture Decision Records lifecycle (create, index, supersede) with frontmatter, via `adr:*` artisan commands |
 
 Use the `skill` tool to load a skill when the task matches its description. List all available skills with the `available_skills` list in the system prompt.
 
@@ -136,7 +136,7 @@ Use the `skill` tool to load a skill when the task matches its description. List
 Area-specific conventions (testing, controllers, actions, models, routes, responses, database) live in `.ai/rules/` and are matched to files by glob. Read the rule files matching your work before editing. When the user asks you to record a settled convention, use `record-rule` so the next agent inherits it.
 
 - Only record a rule when the user explicitly asks for one; never record one on your own initiative, as a side effect of a change, or to summarize work you just did.
-- Core rules and their enforcement: [docs/rules.md](docs/rules.md).
+- Core rules and their enforcement: [docs/rules.md](../../docs/rules.md).
 
 ## Quality Gates
 
