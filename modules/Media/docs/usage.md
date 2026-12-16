@@ -139,6 +139,9 @@ On a media item:
 ```php
 $media->url();                 // null for private media
 $media->url('thumb');          // null when the conversion is not generated
+$media->getUrl();              // alias of url()
+$media->getFullUrl('thumb');   // alias of url('thumb')
+$media->getFullUrlOrFallback(null, '/images/placeholder.webp'); // url() or the fallback
 $media->getAvailableUrl(['thumb', 'medium']); // first available, then original
 $media->getPath();             // original path
 $media->getPath('thumb');      // conversion path (null when not generated)

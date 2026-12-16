@@ -325,6 +325,9 @@ class Media extends Model
     /**
      * Get the public URL for the media, or null for private media.
      * When a conversion name is provided, returns the conversion URL if it exists, otherwise null.
+     *
+     * This is the canonical URL accessor; getUrl() and getFullUrl() are
+     * aliases and getFullUrlOrFallback() adds a fallback.
      */
     public function url(?string $conversion = null): ?string
     {
@@ -341,7 +344,7 @@ class Media extends Model
         return $this->versionedUrl($url);
     }
 
-    /** Get the public URL (null for private media or missing conversions). */
+    /** Alias of url() (null for private media or missing conversions). */
     public function getUrl(?string $conversion = null): ?string
     {
         return $this->url($conversion);
@@ -469,7 +472,12 @@ class Media extends Model
         return $url.$separator.'v='.$version;
     }
 
-    /** Get the URL, or the given fallback when it is unavailable. */
+    /**
+     * Get the URL, or the given fallback when it is unavailable.
+     *
+     * The fallback covers both private media (url() is always null) and a
+     * conversion that has not been generated.
+     */
     public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
     {
         return $this->url($conversion) ?? $fallback;
