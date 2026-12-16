@@ -8,7 +8,7 @@ paths:
 
 ## Goal
 
-Module contracts in `modules/{Module}/app/Contracts/`; cross-module contracts (shared vocabulary) in `app/Contracts/`. A module may depend on another module only when it declares the dependency in `module.json` `requires`, and the graph must be acyclic (ADR-0045). Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Traits`, and `Rules`; every other layer is internal.
+Module contracts in `modules/{Module}/app/Contracts/`; cross-module contracts (shared vocabulary) in `app/Contracts/`. A module may depend on another module only when it declares the dependency in `module.json` `requires`, and the graph must be acyclic (ADR-0045). Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; every other layer is internal.
 
 ## Rules
 
