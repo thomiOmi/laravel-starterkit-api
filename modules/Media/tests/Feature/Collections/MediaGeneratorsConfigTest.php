@@ -150,7 +150,16 @@ describe('Media generators config', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Invalid media placeholder generator class');
     });
 
-    it('warns when the no-op scanner is bound in production', function (): void {
+    it('fails when the no-op scanner is bound in production', function (): void {
+        $this->app->instance('env', 'production');
+        $this->app->forgetInstance(MediaScanner::class);
+
+        expect(fn (): MediaScanner => resolve(MediaScanner::class))
+            ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
+    });
+
+    it('allows the no-op scanner in production when explicitly opted out', function (): void {
+        config(['media.scanner_allow_null_in_production' => true]);
         Event::fake([MessageLogged::class]);
         $this->app->instance('env', 'production');
         $this->app->forgetInstance(MediaScanner::class);

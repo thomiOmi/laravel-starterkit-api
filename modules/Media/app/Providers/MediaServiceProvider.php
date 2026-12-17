@@ -30,6 +30,7 @@ use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 use Override;
+use RuntimeException;
 
 class MediaServiceProvider extends ModuleServiceProvider
 {
@@ -132,10 +133,17 @@ class MediaServiceProvider extends ModuleServiceProvider
             $scanner = $this->resolveStrategy('media.scanner', NullScanner::class, MediaScanner::class);
             throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner].');
 
-            // The default scanner intentionally does nothing. Warn once per
-            // process in production so a missing scanner cannot pass as
-            // silent protection; local and testing stay quiet.
+            // The default scanner intentionally does nothing. In production
+            // that must be a hard failure unless the operator explicitly opts
+            // out, so a missing scanner cannot pass as silent protection;
+            // local and testing stay quiet.
             if ($scanner instanceof NullScanner && $this->app->environment('production')) {
+                throw_if(
+                    ! config()->boolean('media.scanner_allow_null_in_production', false),
+                    RuntimeException::class,
+                    'Media malware scanning is disabled: NullScanner is bound. Configure media.scanner with a real MediaScanner implementation or explicitly set media.scanner_allow_null_in_production to true.'
+                );
+
                 Log::warning('Media malware scanning is disabled: NullScanner is bound. Configure media.scanner with a real MediaScanner implementation before accepting uploads in production.');
             }
 

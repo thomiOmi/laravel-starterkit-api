@@ -200,10 +200,14 @@ return [
     | is a no-op; implement MediaScanner to wire ClamAV or another engine.
     | No env override on purpose: swapping scanners is a code decision.
     |
+    | In production a no-op scanner fails the upload unless
+    | "scanner_allow_null_in_production" is explicitly set to true.
+    |
     | Supported: any MediaScanner implementation.
     |
     */
     'scanner' => NullScanner::class,
+    'scanner_allow_null_in_production' => false,
 
     /*
     |--------------------------------------------------------------------------
