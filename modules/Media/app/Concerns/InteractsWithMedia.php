@@ -276,18 +276,12 @@ trait InteractsWithMedia
      */
     public function getMedia(string $collection = 'default'): Collection
     {
-        return $this->mediaQuery($collection)
-            ->orderBy('order_column')
-            ->oldest()
-            ->get();
+        return $this->mediaQuery($collection)->ordered()->get();
     }
 
     public function getFirstMedia(string $collection = 'default'): ?Media
     {
-        return $this->mediaQuery($collection)
-            ->orderBy('order_column')
-            ->oldest()
-            ->first();
+        return $this->mediaQuery($collection)->ordered()->first();
     }
 
     public function getLastMedia(string $collection = 'default'): ?Media
@@ -336,7 +330,7 @@ trait InteractsWithMedia
                     $query->where('collection_name', $collection);
                 }
 
-                $query->orderBy('order_column')->oldest();
+                $query->ordered();
             },
         ]);
 
