@@ -87,6 +87,32 @@ describe('Manipulations', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Image rotation angle must be numeric.');
     });
 
+    it('rejects unknown filters in the legacy pipeline', function (): void {
+        expect(fn (): array => Manipulations::legacyToPipeline(['filter' => 'sepia']))
+            ->toThrow(InvalidArgumentException::class, 'Unsupported image filter [sepia].');
+    });
+
+    it('rejects non-string filters in the legacy pipeline', function (): void {
+        expect(fn (): array => Manipulations::legacyToPipeline(['filter' => 123]))
+            ->toThrow(InvalidArgumentException::class, 'Image filter must be a string.');
+    });
+
+    it('normalizes every supported legacy manipulation', function (): void {
+        $operations = Manipulations::legacyToPipeline([
+            'filter' => 'grayscale',
+            'blur' => 5,
+            'sharpen' => 3,
+            'rotate' => 90,
+        ]);
+
+        expect($operations)->toBe([
+            ['method' => 'grayscale', 'args' => []],
+            ['method' => 'blur', 'args' => [5]],
+            ['method' => 'sharpen', 'args' => [3]],
+            ['method' => 'rotate', 'args' => [90.0]],
+        ]);
+    });
+
     it('returns the image unchanged when no manipulations are present', function (): void {
         $source = manipImage();
         $before = $source->toBytes();
