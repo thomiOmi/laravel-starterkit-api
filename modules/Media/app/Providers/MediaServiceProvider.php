@@ -19,7 +19,6 @@ use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
-use Modules\Media\Support\Image\MediaGdDriver;
 use Modules\Media\Support\Image\MediaImagickDriver;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
@@ -73,11 +72,15 @@ class MediaServiceProvider extends ModuleServiceProvider
     {
         parent::boot();
 
-        // Register the media drivers lazily: resolving the image manager here
-        // would defeat its deferred provider on every request.
-        $this->app->afterResolving('image', static function (ImageManager $manager): void {
+        // Register the imagick driver lazily: resolving the image manager here
+        // would defeat its deferred provider on every request. extend() also
+        // decorates an already-resolved manager, so boot order cannot leave an
+        // unextended instance in the container for the rest of the request.
+        // GD needs no override: it drops metadata while encoding by itself.
+        $this->app->extend('image', static function (ImageManager $manager): ImageManager {
             $manager->extend('imagick', fn (): MediaImagickDriver => new MediaImagickDriver);
-            $manager->extend('gd', fn (): MediaGdDriver => new MediaGdDriver);
+
+            return $manager;
         });
     }
 

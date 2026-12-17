@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Media\Support\Image;
 
 use Illuminate\Image\Drivers\ImagickDriver;
-use Intervention\Image\Config;
 use Intervention\Image\Drivers\Imagick\Driver as InterventionImagickDriver;
 use Intervention\Image\ImageManager;
 
@@ -21,6 +20,6 @@ final class MediaImagickDriver extends ImagickDriver
 {
     protected function createManager(): ImageManager
     {
-        return new ImageManager(new InterventionImagickDriver(new Config(strip: true)));
+        return new ImageManager(new InterventionImagickDriver(MediaImageConfig::make()));
     }
 }
