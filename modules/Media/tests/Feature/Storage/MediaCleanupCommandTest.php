@@ -69,6 +69,22 @@ describe('media:cleanup', function (): void {
         Storage::disk('public')->assertExists('other-module/file.txt');
     });
 
+    it('reports orphans that could not be deleted', function (): void {
+        $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');
+        Storage::disk('public')->put('avatars/orphan.webp', 'orphan');
+
+        $disk = Mockery::mock(Storage::disk('public'));
+        $disk->shouldReceive('delete')->once()->with('avatars/orphan.webp')->andReturn(false);
+        Storage::set('public', $disk);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])
+            ->expectsOutputToContain('Failed to delete 1 orphan file(s).')
+            ->assertSuccessful();
+
+        expect(Storage::disk('public')->exists('avatars/orphan.webp'))->toBeTrue();
+    });
+
     it('prunes empty media directories only when asked', function (): void {
         $keeper = MediaFactory::new()->public()->inCollection('avatars')->createOne();
         Storage::disk('public')->put($keeper->getPath() ?? '', 'keeper');

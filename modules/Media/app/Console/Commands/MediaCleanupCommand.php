@@ -94,16 +94,41 @@ final class MediaCleanupCommand extends Command
         } else {
             $this->info(sprintf('Found %d orphan file(s):', count($orphans)));
 
+            $deleted = 0;
+            $failed = [];
+
             foreach ($orphans as $orphan) {
                 $this->line(' - '.$orphan['path'].' ('.$orphan['disk'].')');
 
-                if ($destructive) {
-                    Storage::disk($orphan['disk'])->delete($orphan['path']);
+                if (! $destructive) {
+                    continue;
+                }
+
+                try {
+                    $removed = Storage::disk($orphan['disk'])->delete($orphan['path']);
+                } catch (Throwable) {
+                    $removed = false;
+                }
+
+                if ($removed) {
+                    $deleted++;
+                } else {
+                    $failed[] = $orphan;
                 }
             }
 
             if ($destructive) {
-                $this->info(sprintf('Deleted %d orphan file(s).', count($orphans)));
+                $this->info(sprintf('Deleted %d orphan file(s).', $deleted));
+
+                if ($failed !== []) {
+                    $this->warn(sprintf('Failed to delete %d orphan file(s).', count($failed)));
+
+                    Log::warning('Media orphan deletion failed.', [
+                        'count' => count($failed),
+                        'files' => array_column($failed, 'path'),
+                        'disks' => array_values(array_unique(array_column($failed, 'disk'))),
+                    ]);
+                }
             } else {
                 $this->info('Dry run: no files deleted. Pass --force to delete.');
             }
