@@ -18,6 +18,8 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | warning | `Media expired derived files detected.` | `count`, `destructive`, `files`, `disks` | `media:cleanup --prune-derived` |
 | warning | `Media malware scanning is disabled: NullScanner is bound...` | _(none)_ | `MediaScanner` binding in production (once per process) |
 | warning | `Media records with missing files.` | `count`, `media_ids` | `media:cleanup` |
+| warning | `Media replacement cleanup incomplete.` | `media_id`, `old_disk`, `paths` | `UploadMediaAction` (single-file replacement; leftover files are orphans for `media:cleanup`) |
+| warning | `Media replacement cleanup failed.` | `media_id`, `old_disk`, `error` | `UploadMediaAction` (single-file replacement; the new file and row are kept) |
 | warning | `Media download failed.` | `url`, `error` or `status` | `DefaultDownloader` |
 
 Useful filters:

@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Image\ImageException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Image;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
@@ -635,6 +636,14 @@ final readonly class UploadMediaAction
                 $file = $payload->file;
 
                 if ($isSingle) {
+                    // Serialize concurrent single-file uploads through the
+                    // owning row so two first uploads cannot both miss the
+                    // collection lookup on engines without gap locks.
+                    $model->newQueryWithoutScopes()
+                        ->whereKey($model->getKey())
+                        ->lockForUpdate()
+                        ->first();
+
                     $existing = Media::query()
                         ->where('model_type', $model->getMorphClass())
                         ->where('model_id', $model->getKey())
@@ -734,41 +743,107 @@ final readonly class UploadMediaAction
 
                 return $media;
             });
+        } catch (Throwable $throwable) {
+            try {
+                Storage::disk($disk)->delete($fullPath);
+            } catch (Throwable) {
+                // Keep the original failure: an orphaned file is recoverable
+                // through media:cleanup, a masked exception is not.
+            }
 
-            // Clean up replaced files after successful single_file replacement,
-            // using the pre-save snapshot (disks may have changed too).
-            if ($isSingle && $media->wasChanged('file_name') && is_string($replacedFileName) && $replacedFileName !== $media->file_name) {
-                $oldDisk = is_string($replacedDisk) ? $replacedDisk : $disk;
-                $oldConversionsDisk = is_string($replacedConversionsDisk) ? $replacedConversionsDisk : $disk;
+            throw $throwable;
+        }
 
-                Storage::disk($oldDisk)->delete($this->originalUploadPath($model, $media->collection_name, $replacedFileName));
-                Storage::disk($oldConversionsDisk)->deleteDirectory($media->getDerivedConversionsDirectory());
-                Storage::disk($oldConversionsDisk)->deleteDirectory($media->getConversionsDirectory());
+        if ($isSingle && $media->wasChanged('file_name') && is_string($replacedFileName) && $replacedFileName !== $media->file_name) {
+            $this->cleanupReplacedFiles(
+                model: $model,
+                media: $media,
+                replacedFileName: $replacedFileName,
+                replacedDisk: $replacedDisk,
+                replacedConversionsDisk: $replacedConversionsDisk,
+                replacedResponsive: $replacedResponsive,
+                fallbackDisk: $disk,
+            );
+        }
 
-                if ($replacedResponsive !== null) {
-                    foreach ($replacedResponsive as $entries) {
-                        foreach ($entries as $info) {
-                            if ($info['path'] === '') {
-                                continue;
-                            }
+        try {
+            $this->enforceCollectionLimit($model, $payload->collectionName);
+        } catch (Throwable) {
+            // Limit enforcement is best-effort cleanup; the upload itself succeeded.
+        }
 
-                            Storage::disk($oldConversionsDisk)->delete($info['path']);
-                        }
+        return $media;
+    }
+
+    /**
+     * Remove the previous single-file original and derivatives after commit.
+     *
+     * Cleanup runs outside the upload transaction and never throws: once the
+     * replacement row is committed, a storage failure must leave the old files
+     * as orphans for media:cleanup instead of failing the upload or deleting
+     * the new file.
+     *
+     * @param  array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null  $replacedResponsive
+     */
+    private function cleanupReplacedFiles(
+        Model $model,
+        Media $media,
+        string $replacedFileName,
+        ?string $replacedDisk,
+        ?string $replacedConversionsDisk,
+        ?array $replacedResponsive,
+        string $fallbackDisk,
+    ): void {
+        $oldDisk = is_string($replacedDisk) ? $replacedDisk : $fallbackDisk;
+        $oldConversionsDisk = is_string($replacedConversionsDisk) ? $replacedConversionsDisk : $fallbackDisk;
+
+        try {
+            $leftovers = [];
+            $oldOriginalPath = $this->originalUploadPath($model, $media->collection_name, $replacedFileName);
+
+            if (! Storage::disk($oldDisk)->delete($oldOriginalPath)) {
+                $leftovers[] = $oldOriginalPath;
+            }
+
+            $derivedDirectory = $media->getDerivedConversionsDirectory();
+
+            if (! Storage::disk($oldConversionsDisk)->deleteDirectory($derivedDirectory)) {
+                $leftovers[] = $derivedDirectory;
+            }
+
+            $conversionsDirectory = $media->getConversionsDirectory();
+
+            if (! Storage::disk($oldConversionsDisk)->deleteDirectory($conversionsDirectory)) {
+                $leftovers[] = $conversionsDirectory;
+            }
+
+            foreach ($replacedResponsive ?? [] as $entries) {
+                foreach ($entries as $responsiveEntry) {
+                    $responsivePath = $responsiveEntry['path'];
+
+                    if ($responsivePath === '') {
+                        continue;
+                    }
+
+                    if (! Storage::disk($oldConversionsDisk)->delete($responsivePath)) {
+                        $leftovers[] = $responsivePath;
                     }
                 }
             }
 
-            try {
-                $this->enforceCollectionLimit($model, $payload->collectionName);
-            } catch (Throwable) {
-                // Limit enforcement is best-effort cleanup; the upload itself succeeded.
+            if ($leftovers !== []) {
+                Log::warning('Media replacement cleanup incomplete.', [
+                    'media_id' => $media->getKey(),
+                    'old_disk' => $oldDisk,
+                    'paths' => $leftovers,
+                ]);
             }
-
-            return $media;
         } catch (Throwable $throwable) {
-            Storage::disk($disk)->delete($fullPath);
-
-            throw $throwable;
+            Log::warning('Media replacement cleanup failed.', [
+                'media_id' => $media->getKey(),
+                'old_disk' => $oldDisk,
+                'error' => $throwable->getMessage(),
+            ]);
         }
     }
 }
