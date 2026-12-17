@@ -78,3 +78,9 @@ Part of D5 is now delivered and two contracts moved before 1.0.0:
 - Uploads: decodable still images are re-encoded in their original format with EXIF orientation applied, dropping embedded metadata such as GPS. Animated images, GIF, non-images, undecodable bytes, and explicit `preservingOriginal()` uploads are still stored byte-for-byte. This intentionally supersedes the "originals are stored as-is" statement above.
 - D3 (remove the `$conversion` argument from `getTemporaryUrl()`) no longer applies: `MediaUrlGenerator::getTemporaryUrl()` now resolves a conversion URL correctly, so the argument is kept.
 - The scheduled `media:cleanup` now runs with `--prune-derived --force-prune-derived`, honoring the bounded derived-cache promise without making orphan deletion automatic.
+
+## Follow-up (2026-12-17)
+
+- D4's cleanup ordering is delivered: the `media` row is removed first and the captured files are deleted after commit (`MediaObserver`, `MediaFilesSnapshot`).
+- The `media_conversions` table no longer exists, so the cascade reference in D4 is historical; derivative paths come from the `generated_conversions` and `responsive_images` JSON columns.
+- `media:cleanup` now scans both `media.storage.disk` and `media.storage.private_disk` for orphans, closing the limitation recorded in Consequences.

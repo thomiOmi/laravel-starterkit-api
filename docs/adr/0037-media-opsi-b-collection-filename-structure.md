@@ -26,4 +26,8 @@ PR #293 `feat/media-full-ulid-name-filename` migrates `media` from `path` FK to 
 
 - One PR `feat/media-structure-cleanup` after #293: move 3 interfaces, delete `MediaModifier`, add `fromModifiers()`, delete `config.collections/conversions`, update `UploadMediaAction`/`MediaConversionService` to model-driven. `pint` + `types:check` 0, `migrate:fresh`, 628 tests pass.
 - Eager conversions stay DB-tracked, on-demand stays file-cache, both share `MediaConversion` value object — less duplication, clearer boundary.
-- No PK migration churn — ULID stays, `avatar` flow via `collection/file_name` survives `migrate:fresh`.
+- No PK migration churn - ULID stays, `avatar` flow via `collection/file_name` survives `migrate:fresh`.
+
+## Corrections
+
+- 2026-12-17: Decision 5 no longer holds: the `media_conversions` table was removed. Eager conversions are tracked in the `generated_conversions` JSON column of the `media` table.
