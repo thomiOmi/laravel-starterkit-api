@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Enums\MediaType;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Detection\ImageDimensions;
 use Modules\Media\Support\Detection\MediaMimeType;
 
 covers(MediaUploadController::class);
@@ -120,7 +122,22 @@ describe('real format uploads', function (): void {
         $realPath = $file->getRealPath();
         $detected = is_string($realPath) && $realPath !== '' ? MediaMimeType::detect($realPath) : null;
 
+        // An image whose dimensions cannot be probed is rejected when the
+        // driver could decode it, because the dimension limits cannot
+        // protect that path.
+        $unverifiableImage = is_string($detected)
+            && MediaMimeType::isImage($detected)
+            && ImageDimensions::measure((string) $realPath) === null
+            && resolve(ConversionService::class)->supportsType($detected);
+
         $response = $this->post('/api/v1/media', ['file' => $file]);
+
+        if ($accepted && $unverifiableImage) {
+            assertProblemResponse($response, 400, 'invalid-request-payload');
+            expect($response->json('detail'))->toBe(__('validation.media_dimensions_exceeded'));
+
+            return;
+        }
 
         if ($accepted) {
             assertSuccessResponse($response, 201);
