@@ -145,6 +145,17 @@ describe('media phase 3 sources and trait behavior', function (): void {
                 ->toMediaCollection('avatars'))->toThrow(InvalidArgumentException::class);
     });
 
+    it('accepts an array of allowed mime types for base64 media', function (): void {
+        $owner = phase3Owner();
+        $jpeg = (string) UploadedFile::fake()->image('photo.jpg', 20, 20)->getContent();
+
+        $media = $owner->addMediaFromBase64(base64_encode($jpeg), ['image/png', 'image/jpeg'])
+            ->usingFileName('from-base64-array.jpg')
+            ->toMediaCollection('avatars');
+
+        expect($media->mime_type)->toBe('image/jpeg');
+    });
+
     it('adds media from a stream and from a string with a default filename', function (): void {
         $owner = phase3Owner();
         $jpeg = (string) UploadedFile::fake()->image('stream.jpg', 20, 20)->getContent();

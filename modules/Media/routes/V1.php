@@ -16,7 +16,7 @@ use Modules\Media\Http\Controllers\V1\MediaUploadController;
 // are minted via Media::signedUrl() (also via show ?expires=).
 Route::prefix('media')->middleware(['signed', 'throttle:api'])->group(function (): void {
     Route::get('/{media}/file', MediaFileController::class)->name('file');
-    Route::get('/{media}/file/{conversion}', MediaFileController::class)->name('file.conversion')->where('conversion', '[A-Za-z0-9_-]+');
+    Route::get('/{media}/file/{conversion}', MediaFileController::class)->name('file.conversion')->where('conversion', '[A-Za-z0-9_.-]+');
 })->whereUlid(['media']);
 
 // Intentionally no 'verified' middleware: users may manage their own

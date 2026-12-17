@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Media\Http\Controllers\V1;
 
-use App\Contracts\Identity;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\SuccessResponse;
-use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Support\Facades\Gate;
 use Modules\Media\Actions\MediaUpdateAction;
 use Modules\Media\Http\Requests\V1\MediaUpdateRequest;
@@ -26,7 +24,7 @@ final readonly class MediaUpdateController extends Controller
      *
      * @return SuccessResponse<MediaResource>
      */
-    public function __invoke(MediaUpdateRequest $request, #[CurrentUser] Identity $currentUser, Media $media): SuccessResponse
+    public function __invoke(MediaUpdateRequest $request, Media $media): SuccessResponse
     {
         Gate::authorize('update', $media);
 

@@ -93,9 +93,9 @@ interface HasMedia
     /**
      * Start a fluent attachment from a base64-encoded string (data URIs accepted).
      *
-     * @param  string  $allowedMimeTypes  When given, the decoded file must match one of them.
+     * @param  string|array<int, string>  ...$allowedMimeTypes  When given, the decoded file must match one of them.
      */
-    public function addMediaFromBase64(string $data, string ...$allowedMimeTypes): FileAdder;
+    public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder;
 
     /**
      * Start a fluent attachment from an open stream resource.

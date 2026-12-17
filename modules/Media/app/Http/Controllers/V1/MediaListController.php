@@ -13,6 +13,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Modules\Media\Http\Requests\V1\MediaListRequest;
 use Modules\Media\Http\Resources\MediaResource;
 use Modules\Media\Models\Media;
+use Symfony\Component\HttpFoundation\Response;
 
 final readonly class MediaListController extends Controller
 {
@@ -23,7 +24,7 @@ final readonly class MediaListController extends Controller
      */
     public function __invoke(MediaListRequest $request, #[CurrentUser] Identity $currentUser): SuccessResponse
     {
-        abort_unless($currentUser instanceof Model, 500, 'Invalid user model');
+        abort_unless($currentUser instanceof Model, Response::HTTP_INTERNAL_SERVER_ERROR, 'Invalid user model');
 
         $media = Media::query()
             ->where('model_type', $currentUser->getMorphClass())
