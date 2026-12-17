@@ -171,7 +171,7 @@ The signature is the credential: it grants access until it expires, regardless o
 
 `GET /api/v1/media/{media}/s/{modifiers}` (authenticated, `Gate::view`) generates and caches an anonymous conversion.
 
-- Size: `w_320`, `h_200`, `s_320x200` (IPX style) or `320x200/fit/cover` (slash style).
+- Size: `w_320`, `h_200`, `s_320x200`, combined with other keys as in `w_320,h_200,fit_cover,f_webp`. Only the IPX style is accepted; slash-style modifiers are rejected.
 - `fit_contain|cover|fill` (aliases `inside`, `outside`), `pos_center|top|bottom|left|right|top-left|...`.
 - `f_webp|jpg|jpeg|png|avif|gif`, `q_1..100`.
 - Pipeline: `rotate_45`, `flip`, `flop`, `grayscale`, `blur_5`, `sharpen_10`, `gamma_2.2`, `tint_ff8800`, `negate`, `brightness_10`, `contrast_10`, `trim_5`, `extract_left_top_width_height`, `b_ffffff`.

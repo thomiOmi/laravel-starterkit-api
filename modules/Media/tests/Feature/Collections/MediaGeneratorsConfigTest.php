@@ -259,8 +259,8 @@ describe('Media generators config', function (): void {
         $file = UploadedFile::fake()->image('seed.jpg', 200, 100);
         Storage::disk('public')->put($media->getPath() ?? '', (string) $file->getContent());
 
-        $this->getJson("/api/v1/media/{$media->id}/s/32")->assertOk();
-        $this->getJson("/api/v1/media/{$media->id}/s/32")->assertOk();
+        $this->getJson("/api/v1/media/{$media->id}/s/w_32")->assertOk();
+        $this->getJson("/api/v1/media/{$media->id}/s/w_32")->assertOk();
 
         expect(Storage::disk('public')->allFiles('custom-prefix/default/conversions/derived/'.$media->id))->toHaveCount(1);
     });
