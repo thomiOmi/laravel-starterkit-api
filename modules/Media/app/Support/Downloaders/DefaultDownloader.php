@@ -46,13 +46,13 @@ final readonly class DefaultDownloader implements MediaDownloader
                     ->timeout(config()->integer('media.downloader.timeout', 10))
                     ->get($url);
             } catch (Throwable $throwable) {
-                Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
+                Log::warning('Media download failed.', ['url' => $this->safeUrlForLog($url), 'error' => $throwable->getMessage()]);
 
                 throw new InvalidArgumentException('Failed to fetch remote file.', $throwable->getCode(), $throwable);
             }
 
             if (! $response->successful()) {
-                Log::warning('Media download failed.', ['url' => $url, 'status' => $response->status()]);
+                Log::warning('Media download failed.', ['url' => $this->safeUrlForLog($url), 'status' => $response->status()]);
 
                 throw new InvalidArgumentException('Failed to fetch remote file.');
             }
@@ -111,6 +111,33 @@ final readonly class DefaultDownloader implements MediaDownloader
                 TemporaryFiles::delete($tempPath);
             }
         }
+    }
+
+    /**
+     * Strip credentials, query, and fragment before a URL reaches the logs.
+     *
+     * Signed URLs and URLs with userinfo can carry secrets; only the origin
+     * and path are useful for diagnosis.
+     */
+    private function safeUrlForLog(string $url): string
+    {
+        $parts = parse_url($url);
+
+        if (! is_array($parts)) {
+            return '';
+        }
+
+        $host = (string) ($parts['host'] ?? '');
+
+        if ($host === '') {
+            return '';
+        }
+
+        $scheme = (string) ($parts['scheme'] ?? '');
+        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+        $path = is_string($parts['path'] ?? null) ? $parts['path'] : '';
+
+        return ($scheme !== '' ? $scheme.'://' : '').$host.$port.$path;
     }
 
     /**

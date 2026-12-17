@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
@@ -221,6 +223,24 @@ describe('Media downloader', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         Http::assertNothingSent();
+    });
+
+    it('redacts query strings from download failure logs', function (): void {
+        Http::fake(['example.com/*' => Http::response('nope', 404)]);
+
+        $logged = [];
+        Event::listen(function (MessageLogged $event) use (&$logged): void {
+            $logged[] = $event;
+        });
+
+        $owner = loginAsUser();
+
+        expect(fn (): mixed => $owner->addMediaFromUrl('https://example.com/file.jpg?token=abc')->toMediaCollection('default'))
+            ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+        $warning = collect($logged)->first(fn (MessageLogged $event): bool => $event->message === 'Media download failed.');
+
+        expect($warning?->context['url'] ?? null)->toBe('https://example.com/file.jpg');
     });
 
     it('uses a custom downloader from config', function (): void {
