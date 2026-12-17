@@ -18,6 +18,8 @@ use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 covers(GenerateResponsiveImagesAction::class);
 
@@ -191,6 +193,41 @@ describe('Media responsive images', function (): void {
         expect($failed?->processing_status->value)->toBe('failed')
             ->and($failed?->processing_error)->toBe('The source media file is missing.')
             ->and($failed?->processed_at)->toBeNull();
+    });
+
+    it('keeps entries written by a parallel responsive job', function (): void {
+        $media = MediaFactory::new()->public()->createOne([
+            'mime_type' => 'image/jpeg',
+            'generated_conversions' => ['thumb' => true],
+        ]);
+
+        Storage::disk($media->disk)->put(
+            $media->getPath() ?? '',
+            (string) UploadedFile::fake()->image('source.jpg', 400, 200)->getContent(),
+        );
+
+        $conversion = new Conversion('thumb');
+        $conversion->format('png');
+
+        $conversionDisk = $media->conversions_disk ?? $media->disk;
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        Storage::disk($conversionDisk)->put(
+            $media->getConversionsDirectory().'/'.$stem.'.png',
+            (string) UploadedFile::fake()->image('conversion.png', 200, 100)->getContent(),
+        );
+
+        // Two workers load the same row before either writes, like two
+        // queued jobs (original and one conversion) running in parallel.
+        $firstWorker = Media::query()->findOrFail($media->id);
+        $secondWorker = Media::query()->findOrFail($media->id);
+
+        resolve(GenerateResponsiveImagesAction::class)->handle($firstWorker);
+        resolve(GenerateResponsiveImagesAction::class)->handle($secondWorker, $conversion);
+
+        $fresh = Media::query()->findOrFail($media->id);
+
+        expect($fresh->responsive_images)->toHaveKey('original')
+            ->and($fresh->responsive_images)->toHaveKey('thumb');
     });
 
     it('ignores responsive results from a replaced media version', function (): void {

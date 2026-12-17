@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Actions;
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -90,9 +91,25 @@ final readonly class GenerateResponsiveImagesAction
 
         if ($results !== []) {
             $key = $conversion instanceof Conversion ? $conversion->name : 'original';
-            $fresh = Media::query()->find($media->getKey());
+            // Lock the row around the read-merge-write: parallel responsive
+            // jobs for the same media would otherwise overwrite each other's
+            // entries between the read and the save.
+            $fresh = DB::transaction(function () use ($media, $key, $results, $version): ?Media {
+                $locked = Media::query()->whereKey($media->getKey())->lockForUpdate()->first();
 
-            if (! $fresh instanceof Media || $fresh->file_name !== $version) {
+                if (! $locked instanceof Media || $locked->file_name !== $version) {
+                    return null;
+                }
+
+                $all = is_array($locked->responsive_images) ? $locked->responsive_images : [];
+                $all[$key] = $results;
+                $locked->responsive_images = $all;
+                $locked->save();
+
+                return $locked;
+            });
+
+            if (! $fresh instanceof Media) {
                 // Files are named after the old file_name, so they cannot
                 // belong to the replacement; remove them instead of leaving
                 // orphans behind.
@@ -104,11 +121,6 @@ final readonly class GenerateResponsiveImagesAction
 
                 return $results;
             }
-
-            $all = is_array($fresh->responsive_images) ? $fresh->responsive_images : [];
-            $all[$key] = $results;
-            $fresh->responsive_images = $all;
-            $fresh->save();
 
             event(new ResponsiveImagesGenerated($fresh));
         }
