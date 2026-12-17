@@ -21,10 +21,10 @@ class MediaUpdateRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'name' => ['sometimes', 'string', 'max:255'],
             'custom_properties' => ['sometimes', 'nullable', 'array'],
             'custom_properties.*' => ['sometimes'],
-            'order_column' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'order_column' => ['sometimes', 'integer', 'min:0'],
         ];
     }
 

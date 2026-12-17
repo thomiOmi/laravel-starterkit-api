@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Config;
 use Intervention\Image\Drivers\Gd\Driver as GdDriver;
 use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\ImageManager;
@@ -35,6 +34,7 @@ use Modules\Media\Support\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Support\Conversions\Manipulations;
 use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\Image\MediaImageConfig;
 use Modules\Media\Support\StorageOptions;
 use Modules\Media\Support\TemporaryFiles;
 use RuntimeException;
@@ -634,7 +634,7 @@ final readonly class ConversionService
     private function imageManager(bool $decodeAnimation = false): ImageManager
     {
         $driver = config()->string('images.default', 'gd');
-        $config = new Config(decodeAnimation: $decodeAnimation);
+        $config = MediaImageConfig::make($decodeAnimation);
 
         return new ImageManager(
             match ($driver) {

@@ -146,7 +146,7 @@ final class MediaCleanupCommand extends Command
                 $disks,
                 array_values(array_unique([...$known['derived'], $derivedPrefix])),
                 $derivedMaxAgeDays,
-                $destructive || (bool) $this->option('force-prune-derived'),
+                ($destructive || (bool) $this->option('force-prune-derived')) && ! (bool) $this->option('dry-run'),
             );
         }
 

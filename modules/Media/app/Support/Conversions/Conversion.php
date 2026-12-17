@@ -331,7 +331,8 @@ final class Conversion
     /**
      * Parse on-the-fly modifiers string into a conversion instance.
      *
-     * Supports IPX style w_320,f_webp,q_80 and slash style s/320/f/webp.
+     * Supports the IPX style w_320,f_webp,q_80. Slash-style modifiers
+     * (s/320/f/webp) are rejected.
      */
     public static function fromModifiers(string $modifiers, string $name = 'modifier'): self
     {

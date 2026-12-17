@@ -6,6 +6,7 @@ namespace Modules\Media\MediaCollections;
 
 use Closure;
 use InvalidArgumentException;
+use Modules\Media\Enums\MediaVisibilityEnum;
 
 /**
  * Builder for a single media collection definition.
@@ -73,7 +74,15 @@ final class MediaCollection
     /** Set the access visibility (public or private) for this collection. */
     public function visibility(string $visibility): self
     {
-        $this->visibility = $visibility;
+        $normalized = strtolower(trim($visibility));
+
+        throw_unless(
+            MediaVisibilityEnum::tryFrom($normalized) instanceof MediaVisibilityEnum,
+            InvalidArgumentException::class,
+            'Visibility must be one of: '.implode(', ', array_column(MediaVisibilityEnum::cases(), 'value')).'.'
+        );
+
+        $this->visibility = $normalized;
 
         return $this;
     }

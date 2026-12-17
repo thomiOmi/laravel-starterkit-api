@@ -125,7 +125,10 @@ trait InteractsWithMedia
             ->markDiskSource($diskName, $key);
     }
 
-    public function addMediaFromBase64(string $data, string ...$allowedMimeTypes): FileAdder
+    /**
+     * @param  string|array<int, string>  ...$allowedMimeTypes
+     */
+    public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder
     {
         $payload = $data;
 
@@ -137,7 +140,17 @@ trait InteractsWithMedia
 
         throw_unless(is_string($decoded), InvalidArgumentException::class, 'Invalid base64 data.');
 
-        return $this->addMediaFromTempSource($decoded, null, array_values($allowedMimeTypes));
+        $allowed = [];
+
+        foreach ($allowedMimeTypes as $allowedMimeType) {
+            foreach (is_array($allowedMimeType) ? $allowedMimeType : [$allowedMimeType] as $mimeType) {
+                if ($mimeType !== '') {
+                    $allowed[] = $mimeType;
+                }
+            }
+        }
+
+        return $this->addMediaFromTempSource($decoded, null, array_values(array_unique($allowed)));
     }
 
     public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder

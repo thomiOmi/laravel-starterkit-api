@@ -139,6 +139,21 @@ describe('media:cleanup', function (): void {
         Storage::disk('public')->assertExists($media->getPath() ?? '');
     });
 
+    it('keeps derived files on a dry run even with force-prune-derived', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+
+        $expiredPath = 'conversions/derived/'.$media->id.'/w32-expired0.webp';
+        Storage::disk('public')->put($expiredPath, 'expired');
+        touch(Storage::disk('public')->path($expiredPath), now()->subDays(40)->getTimestamp());
+
+        artisanCommand($this, 'media:cleanup', ['--dry-run' => true, '--prune-derived' => true, '--force-prune-derived' => true])
+            ->expectsOutputToContain('Dry run: no derived files deleted.')
+            ->assertSuccessful();
+
+        Storage::disk('public')->assertExists($expiredPath);
+    });
+
     it('keeps derived files younger than the configured max age', function (): void {
         $media = MediaFactory::new()->public()->createOne();
         Storage::disk('public')->put($media->getPath() ?? '', 'original');

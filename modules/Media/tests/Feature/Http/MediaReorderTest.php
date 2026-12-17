@@ -72,6 +72,31 @@ describe('reorderMedia', function (): void {
             ->and($theirs->fresh()?->order_column)->toBe(2);
     });
 
+    it('renumbers the media that were not sent after a partial reorder', function (): void {
+        $user = loginAsUser();
+
+        $first = MediaFactory::new()->forModel($user, 'avatars')->createOne(['order_column' => 1]);
+        $second = MediaFactory::new()->forModel($user, 'avatars')->createOne(['order_column' => 2]);
+        $third = MediaFactory::new()->forModel($user, 'avatars')->createOne(['order_column' => 3]);
+        $fourth = MediaFactory::new()->forModel($user, 'avatars')->createOne(['order_column' => 4]);
+
+        $user->reorderMedia('avatars', [$fourth->id, $second->id]);
+
+        expect($fourth->fresh()?->order_column)->toBe(1)
+            ->and($second->fresh()?->order_column)->toBe(2)
+            ->and($first->fresh()?->order_column)->toBe(3)
+            ->and($third->fresh()?->order_column)->toBe(4);
+    });
+
+    it('rejects a duplicated id', function (): void {
+        $user = loginAsUser();
+        $media = MediaFactory::new()->forModel($user, 'avatars')->createOne(['order_column' => 1]);
+
+        expect(fn () => $user->reorderMedia('avatars', [$media->id, $media->id]))
+            ->toThrow(InvalidArgumentException::class)
+            ->and($media->fresh()?->order_column)->toBe(1);
+    });
+
     it('leaves every order_column untouched when one id in the list is rejected', function (): void {
         $user = loginAsUser();
         $stranger = loginAsUser();

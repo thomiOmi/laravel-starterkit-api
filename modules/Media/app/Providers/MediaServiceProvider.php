@@ -7,13 +7,10 @@ namespace Modules\Media\Providers;
 use Illuminate\Console\Command;
 use Illuminate\Image\ImageManager;
 use Illuminate\Support\Facades\Log;
-use Intervention\Image\Drivers\Imagick\Modifiers\StripMetaModifier;
-use Intervention\Image\Interfaces\ImageInterface;
 use InvalidArgumentException;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Console\Commands\MediaReprocessCommand;
-use Modules\Media\Support\Conversions\StripMetadata;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
 use Modules\Media\Support\Downloaders\DnsHostResolver;
 use Modules\Media\Support\Downloaders\HostResolver;
@@ -22,6 +19,7 @@ use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
 use Modules\Media\Support\FileRemover\MediaFileRemover;
+use Modules\Media\Support\Image\MediaImagickDriver;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\Prefix\DefaultMediaPrefix;
@@ -74,14 +72,16 @@ class MediaServiceProvider extends ModuleServiceProvider
     {
         parent::boot();
 
-        /** @var ImageManager $manager */
-        $manager = $this->app->make('image');
+        // Register the imagick driver lazily: resolving the image manager here
+        // would defeat its deferred provider on every request. extend() also
+        // decorates an already-resolved manager, so boot order cannot leave an
+        // unextended instance in the container for the rest of the request.
+        // GD needs no override: it drops metadata while encoding by itself.
+        $this->app->extend('image', static function (ImageManager $manager): ImageManager {
+            $manager->extend('imagick', fn (): MediaImagickDriver => new MediaImagickDriver);
 
-        $manager->transformUsing(
-            'imagick',
-            StripMetadata::class,
-            static fn (ImageInterface $image): ImageInterface => $image->modify(new StripMetaModifier),
-        );
+            return $manager;
+        });
     }
 
     /**
