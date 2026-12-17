@@ -120,7 +120,12 @@ describe('POST /api/v1/media', function (): void {
             ->and(getimagesizefromstring($storedBytes))->toMatchArray(['mime' => 'image/jpeg', 0 => 100, 1 => 80]);
     });
 
-    it('strips EXIF metadata from stored still images', function (): void {
+    it('strips EXIF metadata from stored still images', function (string $driver): void {
+        if ($driver === 'imagick' && ! extension_loaded('imagick')) {
+            $this->markTestSkipped('Imagick is not installed.');
+        }
+
+        config(['images.default' => $driver]);
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
@@ -140,7 +145,7 @@ describe('POST /api/v1/media', function (): void {
         expect($storedBytes)->not->toContain('Exif')
             ->and($storedBytes)->not->toContain('FAKEGPSDATA')
             ->and(getimagesizefromstring($storedBytes))->toMatchArray(['mime' => 'image/jpeg', 0 => 100, 1 => 80]);
-    });
+    })->with(['gd', 'imagick']);
 
     it('rate limits uploads with the media-upload limiter', function (): void {
         config(['rate-limiting.media_upload.limit' => 1]);

@@ -22,6 +22,7 @@ use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Manipulations;
+use Modules\Media\Support\Conversions\StripMetadata;
 use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\Detection\FileHash;
 use Modules\Media\Support\Detection\ImageDimensions;
@@ -148,9 +149,22 @@ final readonly class UploadMediaAction
         // Sanitize-only re-encodes in the original format (orientation
         // applied, embedded metadata dropped) without optimize(), which
         // would silently convert the upload to WebP.
-        $image = $sanitizeOnly
-            ? Image::fromUpload($payload->file)->orient()
-            : Manipulations::apply(Image::fromUpload($payload->file)->orient()->optimize(), $payload->manipulations);
+        $image = Image::fromUpload($payload->file)->orient();
+
+        if (! $sanitizeOnly) {
+            $image = $image->optimize();
+        }
+
+        // Imagick keeps EXIF and other profiles through re-encoding; the
+        // registered StripMetadata handler removes them. GD drops them by
+        // itself, so the transformation is only added for Imagick.
+        if (config()->string('images.default', 'gd') === 'imagick') {
+            $image = $image->transform(new StripMetadata);
+        }
+
+        if (! $sanitizeOnly) {
+            $image = Manipulations::apply($image, $payload->manipulations);
+        }
 
         $storedPath = $image->store(dirname($this->originalUploadPath($model, $payload->collectionName, $payload->file->hashName())), $disk, StorageOptions::forVisibility($visibility->value, $payload->customHeaders));
 
