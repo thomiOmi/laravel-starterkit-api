@@ -130,13 +130,13 @@ final readonly class GenerateResponsiveImagesAction
 
     private function widthCalculator(): WidthCalculator
     {
-        $configured = config()->string('media.responsive.width_calculator', FixedWidthCalculator::class);
+        $configured = config()->string('media.responsive.generator', FixedWidthCalculator::class);
 
-        throw_unless(is_a($configured, WidthCalculator::class, true), InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.width_calculator].");
+        throw_unless(is_a($configured, WidthCalculator::class, true), InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.generator].");
 
         $calculator = resolve($configured);
 
-        throw_unless($calculator instanceof WidthCalculator, InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.width_calculator].");
+        throw_unless($calculator instanceof WidthCalculator, InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.generator].");
 
         return $calculator;
     }

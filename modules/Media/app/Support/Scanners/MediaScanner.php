@@ -11,7 +11,7 @@ use InvalidArgumentException;
  *
  * Implementations inspect the real file bytes and throw
  * InvalidArgumentException when malware is detected. The default
- * NullScanner is a no-op; swap via the media.scanner config to wire
+ * NullScanner is a no-op; swap via the media.scanner.driver config to wire
  * ClamAV or another engine without touching upload code.
  */
 interface MediaScanner

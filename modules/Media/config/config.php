@@ -134,7 +134,7 @@ return [
     */
     'urls' => [
         'generator' => DefaultUrlGenerator::class,
-        'versioned' => false,
+        'versioned' => env('MEDIA_URLS_VERSIONED', false),
         'temporary_lifetime' => env('MEDIA_TEMPORARY_URL_LIFETIME', 10),
     ],
 
@@ -143,7 +143,7 @@ return [
     | Media downloader
     |--------------------------------------------------------------------------
     |
-    | Fetches remote files for addMediaFromUrl. "class" can be swapped for a
+    | Fetches remote files for addMediaFromUrl. "driver" can be swapped for a
     | custom MediaDownloader implementation, e.g. when the URL sits behind a
     | firewall. SSL verification is on by default; disable it only locally.
     | "timeout" is in SECONDS. Only https is fetched unless "allow_http" is
@@ -153,10 +153,10 @@ return [
     |
     */
     'downloader' => [
-        'class' => DefaultDownloader::class,
-        'ssl' => true,
-        'timeout' => 10,
-        'allow_http' => false,
+        'driver' => DefaultDownloader::class,
+        'ssl' => env('MEDIA_DOWNLOADER_SSL', true),
+        'timeout' => min(60, max(1, (int) env('MEDIA_DOWNLOADER_TIMEOUT', 10))),
+        'allow_http' => env('MEDIA_DOWNLOADER_ALLOW_HTTP', false),
     ],
 
     /*
@@ -196,18 +196,24 @@ return [
     | Malware scanner
     |--------------------------------------------------------------------------
     |
-    | Hook inspected on every upload before anything is stored. The default
-    | is a no-op; implement MediaScanner to wire ClamAV or another engine.
-    | No env override on purpose: swapping scanners is a code decision.
+    | Hook inspected on every upload before anything is stored. "driver" is any
+    | MediaScanner implementation; "enabled" false skips scanning entirely.
+    | The default is a no-op; implement MediaScanner to wire ClamAV or another
+    | engine. The driver has no env override on purpose: swapping scanners is
+    | a code decision. "enabled" reads MEDIA_SCANNER_ENABLED.
     |
-    | In production a no-op scanner fails the upload unless
-    | "scanner_allow_null_in_production" is explicitly set to true.
+    | In production, disabling scanning logs a warning, while enabling it with
+    | a no-op scanner fails the upload: "enabled" expresses intent and the
+    | configured driver must honor it. Enabled by default so production must
+    | either configure a scanner or explicitly opt out.
     |
     | Supported: any MediaScanner implementation.
     |
     */
-    'scanner' => NullScanner::class,
-    'scanner_allow_null_in_production' => false,
+    'scanner' => [
+        'driver' => NullScanner::class,
+        'enabled' => env('MEDIA_SCANNER_ENABLED', true),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -219,12 +225,12 @@ return [
     | the source are skipped: images are never upscaled. The width
     | calculator decides the ladder.
     |
-    | Supported: "width_calculator" any WidthCalculator implementation.
+    | Supported: "generator" any WidthCalculator implementation.
     |
     */
     'responsive' => [
         'widths' => [320, 640, 1024, 1600],
-        'width_calculator' => FixedWidthCalculator::class,
+        'generator' => FixedWidthCalculator::class,
     ],
 
     /*

@@ -9,7 +9,7 @@ use InvalidArgumentException;
 /**
  * Contract for fetching a remote file into a local temporary file.
  *
- * Implementations are swapped through media.downloader.class.
+ * Implementations are swapped through media.downloader.driver.
  */
 interface MediaDownloader
 {

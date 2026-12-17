@@ -81,7 +81,7 @@ describe('Media generators config', function (): void {
     });
 
     it('throws for invalid strategy classes in config', function (string $configKey, string $contract): void {
-        config([$configKey => stdClass::class]);
+        config([$configKey => stdClass::class, 'media.scanner.enabled' => true]);
         $this->app->forgetInstance($contract);
 
         expect(fn (): mixed => resolve($contract))
@@ -89,9 +89,9 @@ describe('Media generators config', function (): void {
     })->with([
         'url generator' => ['media.urls.generator', MediaUrlGenerator::class],
         'file namer' => ['media.storage.file_namer', MediaFileNamer::class],
-        'downloader' => ['media.downloader.class', MediaDownloader::class],
+        'downloader' => ['media.downloader.driver', MediaDownloader::class],
         'file remover' => ['media.storage.file_remover', MediaFileRemover::class],
-        'scanner' => ['media.scanner', MediaScanner::class],
+        'scanner' => ['media.scanner.driver', MediaScanner::class],
     ]);
 
     it('throws for invalid per-model path generator config classes', function (): void {
@@ -127,7 +127,7 @@ describe('Media generators config', function (): void {
     });
 
     it('throws for an invalid configured width calculator class', function (): void {
-        config(['media.queue.conversions_by_default' => false, 'media.responsive.width_calculator' => stdClass::class]);
+        config(['media.queue.conversions_by_default' => false, 'media.responsive.generator' => stdClass::class]);
 
         $owner = loginAsUser();
         $file = UploadedFile::fake()->image('photo.jpg', 200, 100);
@@ -150,7 +150,8 @@ describe('Media generators config', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Invalid media placeholder generator class');
     });
 
-    it('fails when the no-op scanner is bound in production', function (): void {
+    it('fails when the no-op scanner is enabled in production', function (): void {
+        config(['media.scanner.enabled' => true]);
         $this->app->instance('env', 'production');
         $this->app->forgetInstance(MediaScanner::class);
 
@@ -158,8 +159,8 @@ describe('Media generators config', function (): void {
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
     });
 
-    it('allows the no-op scanner in production when explicitly opted out', function (): void {
-        config(['media.scanner_allow_null_in_production' => true]);
+    it('warns when scanning is disabled in production', function (): void {
+        config(['media.scanner.enabled' => false]);
         Event::fake([MessageLogged::class]);
         $this->app->instance('env', 'production');
         $this->app->forgetInstance(MediaScanner::class);

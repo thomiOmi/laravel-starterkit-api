@@ -287,7 +287,7 @@ Processing:
 - `fileinfo`/libmagic is used to detect upload MIME types; uploads are rejected when it cannot identify the content.
 - Dimension limits (`media.limits.image.max_width`, `max_height`, `max_pixels`) reject decompression bombs before decoding. Memory is still the limiting factor: a decoded image can take about width x height x 4 bytes before resize copies. Treat `memory_limit=512M` for workers as a starting point and raise it if large images fail.
 - Animated GIF/APNG/WebP detection scans at most `media.limits.image.animated_scan_bytes` (10 MiB by default, matching the image upload limit). Keep it at least as large as the image upload limit; if you lower it, a large animated GIF can be treated as static and lose its animation.
-- Malware scanning is disabled by default (`media.scanner` is `NullScanner`). Configure a real `MediaScanner` implementation, or explicitly accept that uploads are not scanned.
+- Malware scanning is disabled by default (`media.scanner.driver` is `NullScanner` with `media.scanner.enabled` false). Configure a real `MediaScanner` implementation and enable it; disabling scanning in production is allowed but logged as a warning, while enabling it with a no-op scanner fails uploads.
 
 For media operations (structured logs, retries, cleanup, failure paths), see the [Media operations runbook](../modules/Media/docs/operations.md).
 

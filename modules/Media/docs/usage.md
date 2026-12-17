@@ -183,7 +183,7 @@ The signature is the credential: it grants access until it expires, regardless o
 // config/media.php
 'responsive' => [
     'widths' => [320, 640, 1024, 1600],
-    'width_calculator' => FixedWidthCalculator::class, // or FileSizeOptimizedWidthCalculator
+    'generator' => FixedWidthCalculator::class, // or FileSizeOptimizedWidthCalculator
 ],
 'placeholder' => [
     'enabled' => true,

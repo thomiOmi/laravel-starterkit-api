@@ -118,8 +118,8 @@ class MediaServiceProvider extends ModuleServiceProvider
         });
         $this->app->singleton(HostResolver::class, DnsHostResolver::class);
         $this->app->singleton(function (): MediaDownloader {
-            $strategy = $this->resolveStrategy('media.downloader.class', DefaultDownloader::class, MediaDownloader::class);
-            throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.class].');
+            $strategy = $this->resolveStrategy('media.downloader.driver', DefaultDownloader::class, MediaDownloader::class);
+            throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.driver].');
 
             return $strategy;
         });
@@ -130,21 +130,24 @@ class MediaServiceProvider extends ModuleServiceProvider
             return $strategy;
         });
         $this->app->singleton(function (): MediaScanner {
-            $scanner = $this->resolveStrategy('media.scanner', NullScanner::class, MediaScanner::class);
-            throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner].');
+            $enabled = config()->boolean('media.scanner.enabled', true);
 
-            // The default scanner intentionally does nothing. In production
-            // that must be a hard failure unless the operator explicitly opts
-            // out, so a missing scanner cannot pass as silent protection;
-            // local and testing stay quiet.
-            if ($scanner instanceof NullScanner && $this->app->environment('production')) {
-                throw_if(
-                    ! config()->boolean('media.scanner_allow_null_in_production', false),
-                    RuntimeException::class,
-                    'Media malware scanning is disabled: NullScanner is bound. Configure media.scanner with a real MediaScanner implementation or explicitly set media.scanner_allow_null_in_production to true.'
-                );
+            $scanner = $enabled
+                ? $this->resolveStrategy('media.scanner.driver', NullScanner::class, MediaScanner::class)
+                : new NullScanner;
 
-                Log::warning('Media malware scanning is disabled: NullScanner is bound. Configure media.scanner with a real MediaScanner implementation before accepting uploads in production.');
+            throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner.driver].');
+
+            // The default scanner intentionally does nothing. In production,
+            // "enabled" expresses intent: disabling scanning is an explicit
+            // operator choice that is only warned about, while enabling it
+            // with a no-op scanner is a contradiction and fails hard.
+            if ($this->app->environment('production')) {
+                if (! $enabled) {
+                    Log::warning('Media malware scanning is disabled: media.scanner.enabled is false.');
+                } elseif ($scanner instanceof NullScanner) {
+                    throw new RuntimeException('Media malware scanning is disabled: NullScanner is bound while media.scanner.enabled is true. Configure media.scanner.driver with a real MediaScanner implementation or set media.scanner.enabled to false.');
+                }
             }
 
             return $scanner;
