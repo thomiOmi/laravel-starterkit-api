@@ -112,7 +112,7 @@ foreach ($urls as $url) {
 }
 ```
 
-Middle methods on the adder: `usingName(string)`, `setName(string)`, `usingFileName(string)`, `setFileName(string)`, `preservingOriginal(bool = true)`, `sanitizingFileName(callable)`, `withCustomProperties(array)`, `withManipulations(array)`, `withProperties(array)`, `withAttributes(array)`, `withDisk(string)`, `storingConversionsOnDisk(string)`, `withResponsiveImages(bool)`, `withResponsiveImagesIf(bool|callable)`, `addCustomHeaders(array)`, `setOrder(?int)`, `onQueue(?string)`.
+Middle methods on the adder: `usingName(string)`, `usingFileName(string)`, `preservingOriginal(bool = true)`, `sanitizingFileName(callable)`, `withCustomProperties(array)`, `withManipulations(array)`, `withProperties(array)`, `withDisk(string)`, `storingConversionsOnDisk(string)`, `withResponsiveImages(bool)`, `withResponsiveImagesIf(bool|callable)`, `addCustomHeaders(array)`, `setOrder(?int)`, `onQueue(?string)`.
 
 Finishing method: `toMediaCollection(string $collection = 'default', ?string $disk = null)`.
 
