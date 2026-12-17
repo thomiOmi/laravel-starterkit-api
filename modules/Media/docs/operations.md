@@ -9,7 +9,9 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | Level | Message | Context keys | Source |
 |-------|---------|--------------|--------|
 | info | `Media conversion skipped: media not found.` | `media_id`, `conversion` | `GenerateConversionJob` |
+| info | `Media conversion skipped: media was replaced.` | `media_id`, `conversion` | `GenerateConversionJob` (superseded version; its result is ignored) |
 | info | `Responsive image generation skipped: media not found.` | `media_id` | `GenerateResponsiveImagesJob` |
+| info | `Responsive images skipped: media was replaced.` | `media_id` | `GenerateResponsiveImagesAction` (superseded version; generated files are removed) |
 | error | `Media conversion job failed.` | `media_id`, `conversion`, `error` | `GenerateConversionJob` (unexpected exception; the job is re-thrown for retry) |
 | error | `Responsive image generation job failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesJob` (unexpected exception; the job is re-thrown for retry) |
 | warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `ConversionService` (deterministic per-conversion failure; flag recorded, no retry) |
@@ -26,6 +28,8 @@ Useful filters:
 
 - Failed processing: message `Media conversion failed.` (deterministic, flag recorded) or level `error` job failures with `media_id`.
 - Single media investigation: context `media_id` across all levels.
+
+After a single-file replacement, a superseded job can leave derivative files behind. They are not referenced by the media row and `media:cleanup` reports them as orphans, so no manual tracking is needed.
 
 ## Processing state machine
 
