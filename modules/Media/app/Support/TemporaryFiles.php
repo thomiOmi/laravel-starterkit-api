@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\Media\Support;
 
+use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 /**
  * Creates and removes per-operation temporary files on the local disk.
@@ -19,16 +21,43 @@ final class TemporaryFiles
 {
     private const string DIRECTORY = 'media-temp';
 
+    /** Temporary files older than this are leftovers from a crashed process. */
+    private const int MAX_AGE_SECONDS = 86400;
+
     /**
      * Create a unique temp file path on the local disk.
      *
      * The file itself is not created; callers write to the returned path.
+     * Stale leftovers are pruned first so a crashed process cannot grow the
+     * temp directory without bound.
      */
     public static function create(string $prefix): string
     {
-        Storage::disk('local')->makeDirectory(self::DIRECTORY);
+        $disk = Storage::disk('local');
+        $disk->makeDirectory(self::DIRECTORY);
+        self::pruneStaleFiles($disk);
 
-        return Storage::disk('local')->path(self::DIRECTORY.'/'.$prefix.'-'.Str::ulid());
+        return $disk->path(self::DIRECTORY.'/'.$prefix.'-'.Str::ulid());
+    }
+
+    /**
+     * Remove temporary files older than the retention window.
+     *
+     * Best effort: pruning is maintenance and must never fail an upload.
+     */
+    private static function pruneStaleFiles(Filesystem $disk): void
+    {
+        $cutoff = time() - self::MAX_AGE_SECONDS;
+
+        try {
+            foreach ($disk->files(self::DIRECTORY) as $file) {
+                if ($disk->lastModified($file) <= $cutoff) {
+                    $disk->delete($file);
+                }
+            }
+        } catch (Throwable) {
+            // A failed prune only delays cleanup to the next run.
+        }
     }
 
     /**
