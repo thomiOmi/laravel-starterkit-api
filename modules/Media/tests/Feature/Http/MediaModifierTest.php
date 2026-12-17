@@ -53,6 +53,15 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         assertProblemResponse($second, 429, 'rate-limit-exceeded');
     });
 
+    it('does not persist an on-demand modifier as a generated conversion', function (): void {
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+
+        $this->getJson("/api/v1/media/{$media->id}/s/32")->assertOk();
+
+        expect($media->fresh()?->generated_conversions)->not->toHaveKey('modifier');
+    });
+
     it('returns 503 when the derived conversion lock is busy', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);

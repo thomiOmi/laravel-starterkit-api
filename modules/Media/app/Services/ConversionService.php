@@ -209,7 +209,7 @@ final readonly class ConversionService
             $stored = Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
             throw_if($stored === false, RuntimeException::class, __('validation.media_store_failed'));
 
-            if ($this->setFlag($media, $conversion->name, true, $expectedFileName)) {
+            if ($this->setFlag($media, $conversion, true, $expectedFileName)) {
                 event(new ConversionHasBeenCompleted($media, $conversion, true));
 
                 return true;
@@ -228,7 +228,7 @@ final readonly class ConversionService
                 'error' => $throwable->getMessage(),
             ]);
 
-            if ($this->setFlag($media, $conversion->name, false, $expectedFileName)) {
+            if ($this->setFlag($media, $conversion, false, $expectedFileName)) {
                 event(new ConversionHasBeenCompleted($media, $conversion, false));
             }
 
@@ -699,15 +699,19 @@ final readonly class ConversionService
         }
     }
 
-    private function setFlag(Media $media, string $name, bool $generated, ?string $expectedFileName = null): bool
+    private function setFlag(Media $media, Conversion $conversion, bool $generated, ?string $expectedFileName = null): bool
     {
+        if ($conversion->cacheOnly) {
+            return true;
+        }
+
         $query = DB::table($media->getTable())->where('id', $media->getKey());
 
         if ($expectedFileName !== null) {
             $query->where('file_name', $expectedFileName);
         }
 
-        $query->update(['generated_conversions->'.$name => $generated]);
+        $query->update(['generated_conversions->'.$conversion->name => $generated]);
 
         // MySQL reports 0 affected rows when the value did not change, so the
         // row is re-read instead of trusting the update count.

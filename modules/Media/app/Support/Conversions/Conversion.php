@@ -47,6 +47,12 @@ final class Conversion
 
     public bool $generateResponsiveImages = false;
 
+    /**
+     * Whether this conversion is regenerable cache (on-demand modifiers) and
+     * must not be recorded on the media row.
+     */
+    public bool $cacheOnly = false;
+
     public ?string $background = null;
 
     public string $position = 'center';
@@ -344,6 +350,9 @@ final class Conversion
     public static function fromParsed(array $parsed, string $name = 'modifier'): self
     {
         $instance = new self($name);
+        // Parsed modifiers describe the on-demand derived cache, never an
+        // eager conversion, so the media row must not record their outcome.
+        $instance->cacheOnly = true;
 
         if (isset($parsed['w'])) {
             $instance->width((int) $parsed['w']);
