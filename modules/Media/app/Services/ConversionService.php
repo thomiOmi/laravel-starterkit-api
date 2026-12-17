@@ -65,7 +65,7 @@ final readonly class ConversionService
             return [];
         }
 
-        if (! $this->resolveGenerator($media->mime_type) instanceof ImageGenerator) {
+        if (! $this->supportsType($media->mime_type)) {
             return [];
         }
 
@@ -88,6 +88,17 @@ final readonly class ConversionService
         }
 
         return $result;
+    }
+
+    /**
+     * Whether a configured image generator can decode the given mime type.
+     *
+     * Used by the upload guards: a type the driver can decode will reach the
+     * image pipeline, so its dimensions must be verifiable first.
+     */
+    public function supportsType(string $mimeType): bool
+    {
+        return $this->resolveGenerator($mimeType) instanceof ImageGenerator;
     }
 
     /**

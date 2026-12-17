@@ -377,8 +377,21 @@ final readonly class UploadMediaAction
         $maxWidth = config()->integer('media.limits.image.max_width', 8000);
         $maxHeight = config()->integer('media.limits.image.max_height', 8000);
         $maxPixels = config()->integer('media.limits.image.max_pixels', 25000000);
+        $dimensions = ImageDimensions::measure($realPath);
 
-        if (ImageDimensions::exceedsLimits($realPath, $maxWidth, $maxHeight, $maxPixels)) {
+        if ($dimensions === null) {
+            // Unverifiable dimensions are only safe when the type will never
+            // be decoded. A decodable source could be a decompression bomb.
+            throw_if(
+                resolve(ConversionService::class)->supportsType($detected),
+                InvalidArgumentException::class,
+                __('validation.media_dimensions_exceeded')
+            );
+
+            return;
+        }
+
+        if (ImageDimensions::exceedsLimits($dimensions, $maxWidth, $maxHeight, $maxPixels)) {
             throw new InvalidArgumentException(__('validation.media_dimensions_exceeded'));
         }
     }

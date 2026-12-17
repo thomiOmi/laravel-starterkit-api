@@ -10,6 +10,7 @@ use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
 use Modules\Media\Tests\Feature\Support\ConstantFileNamer;
+use Modules\Media\Tests\Feature\Support\SupportingImageGeneratorFake;
 
 covers(MediaUploadController::class);
 
@@ -309,6 +310,33 @@ describe('POST /api/v1/media', function (): void {
         $response->assertJsonValidationErrors(['file']);
     });
 
+    it('rejects unmeasurable images when a generator can decode them', function (): void {
+        config(['media.image_generators' => [SupportingImageGeneratorFake::class]]);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('photo.heic', heicUploadBytes()),
+        ]);
+
+        assertProblemResponse($response, 400, 'invalid-request-payload');
+        expect($response->json('detail'))->toBe(__('validation.media_dimensions_exceeded'))
+            ->and(Media::query()->count())->toBe(0);
+    });
+
+    it('stores unmeasurable images raw when no generator can decode them', function (): void {
+        config(['images.default' => 'gd']);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('photo.heic', heicUploadBytes()),
+        ]);
+
+        assertSuccessResponse($response, 201);
+        expect(Media::query()->sole()->mime_type)->toBe('image/heic');
+    });
+
     it('rejects unauthenticated requests', function (): void {
         $this->postJson('/api/v1/media')->assertUnauthorized();
     });
@@ -427,4 +455,12 @@ function audioUploadBytes(int $padding = 200): string
 function videoUploadBytes(int $padding = 200): string
 {
     return pack('N', 24).'ftypisom'.pack('N', 512).'isomiso2'.str_repeat("\x00", $padding);
+}
+
+/**
+ * Minimal HEIC container: one ftyp box that content sniffing recognizes.
+ */
+function heicUploadBytes(): string
+{
+    return "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic";
 }

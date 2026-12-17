@@ -47,14 +47,13 @@ final class ImageDimensions
         return ['width' => $width, 'height' => $height];
     }
 
-    public static function exceedsLimits(string $realPath, int $maxWidth, int $maxHeight, int $maxPixels): bool
+    /**
+     * Whether measured dimensions exceed any configured cap.
+     *
+     * @param  array{width: int, height: int}  $dimensions
+     */
+    public static function exceedsLimits(array $dimensions, int $maxWidth, int $maxHeight, int $maxPixels): bool
     {
-        $dimensions = self::measure($realPath);
-
-        if ($dimensions === null) {
-            return false;
-        }
-
         if ($dimensions['width'] > $maxWidth || $dimensions['height'] > $maxHeight) {
             return true;
         }
