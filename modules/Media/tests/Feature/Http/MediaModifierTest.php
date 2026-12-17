@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Controllers\V1\MediaModifierController;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
 
 covers(MediaModifierController::class);
 
@@ -39,11 +41,51 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         return $media;
     }
 
+    it('rate limits modifier requests with the media-modifier limiter', function (): void {
+        config(['rate-limiting.media_modifier.limit' => 1]);
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+
+        $first = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
+        $second = $this->getJson("/api/v1/media/{$media->id}/s/w_48");
+
+        $first->assertOk();
+        assertProblemResponse($second, 429, 'rate-limit-exceeded');
+    });
+
+    it('does not persist an on-demand modifier as a generated conversion', function (): void {
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+
+        $this->getJson("/api/v1/media/{$media->id}/s/w_32")->assertOk();
+
+        expect($media->fresh()?->generated_conversions)->not->toHaveKey('modifier');
+    });
+
+    it('returns 503 when the derived conversion lock is busy', function (): void {
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+
+        $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
+        $cacheKey = Conversion::toCacheKey(Conversion::parse('w_32'), $version);
+        $lock = Cache::lock('media:derived:'.$media->id.':'.$cacheKey, 60);
+
+        expect($lock->get())->toBeTrue();
+
+        try {
+            $response = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
+
+            assertProblemResponse($response, 503);
+        } finally {
+            $lock->release();
+        }
+    });
+
     it('serves a resized webp conversion with long-lived cache headers', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/32");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
 
         $response->assertOk();
         expect($response->headers->get('Content-Type'))->toContain('image/webp')
@@ -62,7 +104,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user, public: true);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/32");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
 
         $response->assertOk();
 
@@ -77,7 +119,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
     it('serves a disk cached conversion of public media with a long public cache lifetime', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user, public: true);
-        $url = "/api/v1/media/{$media->id}/s/32";
+        $url = "/api/v1/media/{$media->id}/s/w_32";
 
         $this->getJson($url)->assertOk();
 
@@ -96,7 +138,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
     it('serves private media with a private non cacheable lifetime when disk cached', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);
-        $url = "/api/v1/media/{$media->id}/s/32";
+        $url = "/api/v1/media/{$media->id}/s/w_32";
 
         $this->getJson($url)->assertOk();
 
@@ -117,7 +159,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $media = seedImageMedia($user);
         $media->forceFill(['conversions_disk' => 'attachments'])->save();
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/32");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
 
         $response->assertOk();
         expect(Storage::disk('attachments')->allFiles('conversions/derived/'.$media->id))->toHaveCount(1)
@@ -128,7 +170,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/64/f/jpg");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_64,f_jpg");
 
         $response->assertOk();
 
@@ -139,7 +181,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user, width: 100, height: 100);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/320x200");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_320,h_200");
 
         $response->assertOk();
 
@@ -158,7 +200,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         // 320x80, which is what Image::scale() (Intervention scaleDown) does.
         $media = seedImageMedia($user, width: 400, height: 100);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/320x200");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_320,h_200");
 
         $response->assertOk();
 
@@ -173,10 +215,10 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);
 
-        $first = $this->getJson("/api/v1/media/{$media->id}/s/48");
+        $first = $this->getJson("/api/v1/media/{$media->id}/s/w_48");
         $etag = (string) $first->headers->get('ETag');
 
-        $second = $this->getJson("/api/v1/media/{$media->id}/s/48", ['If-None-Match' => $etag]);
+        $second = $this->getJson("/api/v1/media/{$media->id}/s/w_48", ['If-None-Match' => $etag]);
 
         $second->assertNotModified();
         expect($second->headers->get('ETag'))->toBe($etag)
@@ -188,7 +230,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $media = seedImageMedia($user);
         $media->forceFill(['sha256' => str_repeat('a', 64)])->save();
 
-        $first = $this->getJson("/api/v1/media/{$media->id}/s/48");
+        $first = $this->getJson("/api/v1/media/{$media->id}/s/w_48");
         $first->assertOk();
 
         $firstFiles = Storage::disk('public')->allFiles('conversions/derived/'.$media->id);
@@ -196,7 +238,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         $media->forceFill(['sha256' => str_repeat('b', 64)])->save();
 
-        $second = $this->getJson("/api/v1/media/{$media->id}/s/48");
+        $second = $this->getJson("/api/v1/media/{$media->id}/s/w_48");
 
         $second->assertOk();
 
@@ -209,7 +251,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user, width: 50, height: 40);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/2000");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_2000");
 
         $response->assertOk();
 
@@ -224,7 +266,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);
 
-        $first = $this->getJson("/api/v1/media/{$media->id}/s/32");
+        $first = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
         $first->assertOk();
 
         expect(Storage::disk('public')->allFiles('conversions/derived/'.$media->id))->toHaveCount(1);
@@ -232,7 +274,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         // Remove the original to prove the next response comes from the cache.
         Storage::disk('public')->delete($media->getPath() ?? '');
 
-        $second = $this->getJson("/api/v1/media/{$media->id}/s/32");
+        $second = $this->getJson("/api/v1/media/{$media->id}/s/w_32");
         $second->assertOk();
         expect($second->headers->get('ETag'))->toBe($first->headers->get('ETag'))
             ->and(Storage::disk('public')->exists($media->getPath() ?? ''))->toBeFalse()
@@ -259,7 +301,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user, width: 200, height: 100);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/64x64/fit/cover");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_64,h_64,fit_cover");
 
         $response->assertOk();
 
@@ -276,7 +318,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $media = MediaFactory::new()->forModel($user)->createOne(['mime_type' => 'application/pdf']);
         Storage::disk('public')->put($media->getPath() ?? '', "%PDF-1.4\n");
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/64");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_64");
 
         assertProblemResponse($response, 422, 'validation');
     });
@@ -287,7 +329,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         loginAsUser();
 
         $media = Media::query()->where('model_id', $owner->id)->sole();
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/64");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_64");
 
         assertProblemResponse($response, 403);
     });
@@ -298,26 +340,26 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $staff = loginAsUser();
         $staff->givePermissionTo(PermissionEnum::MediaView->value);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/40");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_40");
 
         $response->assertOk();
     });
 
     it('rejects unauthenticated requests', function (): void {
-        $this->getJson('/api/v1/media/01AAAAAAAAAAAAAAAAAAAAAAAA/s/64')->assertUnauthorized();
+        $this->getJson('/api/v1/media/01AAAAAAAAAAAAAAAAAAAAAAAA/s/w_64')->assertUnauthorized();
     });
 
     it('returns 404 for unknown media', function (): void {
         loginAsUser();
 
-        $this->getJson('/api/v1/media/01AAAAAAAAAAAAAAAAAAAAAAAA/s/64')->assertNotFound();
+        $this->getJson('/api/v1/media/01AAAAAAAAAAAAAAAAAAAAAAAA/s/w_64')->assertNotFound();
     });
 
     it('returns a problem response when the underlying file is missing', function (): void {
         $user = loginAsUser();
         $media = MediaFactory::new()->forModel($user)->createOne(['mime_type' => 'image/jpeg']);
 
-        $response = $this->getJson("/api/v1/media/{$media->id}/s/64");
+        $response = $this->getJson("/api/v1/media/{$media->id}/s/w_64");
 
         assertProblemResponse($response, 404, 'resource-not-found');
     });

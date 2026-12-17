@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
 use InvalidArgumentException;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
@@ -34,6 +35,7 @@ use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
+use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
@@ -324,8 +326,11 @@ class Media extends Model
     /**
      * Get the public URL for the media, or null for private media.
      * When a conversion name is provided, returns the conversion URL if it exists, otherwise null.
+     *
+     * This is the canonical URL accessor; getFullUrl() guarantees an
+     * absolute URL. The name follows Spatie's media library.
      */
-    public function url(?string $conversion = null): ?string
+    public function getUrl(?string $conversion = null): ?string
     {
         if (! $this->isPublic()) {
             return null;
@@ -338,12 +343,6 @@ class Media extends Model
         }
 
         return $this->versionedUrl($url);
-    }
-
-    /** Get the public URL (null for private media or missing conversions). */
-    public function getUrl(?string $conversion = null): ?string
-    {
-        return $this->url($conversion);
     }
 
     /**
@@ -380,10 +379,18 @@ class Media extends Model
         return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration, $conversion);
     }
 
-    /** Alias of url(). */
+    /**
+     * Get an absolute URL, including the application domain.
+     *
+     * getUrl() returns whatever the disk returns, which may already be
+     * absolute; this method runs it through the URL generator so a relative
+     * disk URL gains the application domain.
+     */
     public function getFullUrl(?string $conversion = null): ?string
     {
-        return $this->url($conversion);
+        $url = $this->getUrl($conversion);
+
+        return $url === null ? null : url($url);
     }
 
     /** Get the stored path of the original or of a named conversion. */
@@ -394,6 +401,34 @@ class Media extends Model
         }
 
         return $this->conversionPath($conversion);
+    }
+
+    /**
+     * Absolute filesystem path of the original or a named conversion.
+     *
+     * Only local disks expose a filesystem path. Spatie's getPath() returns
+     * this value; getPath() here is the storage-relative path
+     * (Spatie's getPathRelativeToRoot()).
+     *
+     * @throws RuntimeException When the media path or the local disk is missing.
+     */
+    public function getAbsolutePath(?string $conversion = null): string
+    {
+        $path = $this->getPath($conversion);
+
+        throw_if($path === null || $path === '', RuntimeException::class, 'Media path is missing.');
+
+        $disk = Storage::disk($conversion === null || $conversion === ''
+            ? $this->disk
+            : ($this->conversions_disk ?? $this->disk));
+
+        throw_unless(
+            $disk->getAdapter() instanceof LocalFilesystemAdapter,
+            RuntimeException::class,
+            'The media disk has no local filesystem path.',
+        );
+
+        return $disk->path($path);
     }
 
     /**
@@ -468,12 +503,6 @@ class Media extends Model
         return $url.$separator.'v='.$version;
     }
 
-    /** Get the URL, or the given fallback when it is unavailable. */
-    public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
-    {
-        return $this->url($conversion) ?? $fallback;
-    }
-
     /**
      * Human-readable size of the stored file (e.g. "1.5 MB").
      *
@@ -495,14 +524,14 @@ class Media extends Model
     public function getAvailableUrl(array $conversions = []): ?string
     {
         foreach ($conversions as $conversion) {
-            $url = $this->url($conversion);
+            $url = $this->getUrl($conversion);
 
             if ($url !== null) {
                 return $url;
             }
         }
 
-        return $this->url();
+        return $this->getUrl();
     }
 
     /**
@@ -646,19 +675,7 @@ class Media extends Model
      */
     public function getSrcset(?string $conversion = null): ?string
     {
-        $urls = $this->getResponsiveImageUrls($conversion);
-
-        if ($urls === []) {
-            return null;
-        }
-
-        $entries = [];
-
-        foreach ($urls as $width => $url) {
-            $entries[] = $url.' '.$width.'w';
-        }
-
-        return implode(', ', $entries);
+        return resolve(MediaPresentationService::class)->srcset($this, $conversion);
     }
 
     /**
@@ -669,18 +686,7 @@ class Media extends Model
      */
     public function getResponsiveImageUrls(?string $conversion = null): array
     {
-        if (! $this->isPublic()) {
-            return [];
-        }
-
-        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
-        $urls = [];
-
-        foreach ($this->responsiveEntries($conversion) as $width => $info) {
-            $urls[$width] = $disk->url($info['path']);
-        }
-
-        return $urls;
+        return resolve(MediaPresentationService::class)->responsiveUrls($this, $conversion);
     }
 
     /**
@@ -688,11 +694,7 @@ class Media extends Model
      */
     public function getPlaceholder(?string $conversion = null): ?string
     {
-        $entries = $this->responsiveEntries($conversion);
-        $first = $entries === [] ? null : reset($entries);
-        $placeholder = is_array($first) ? ($first['placeholder'] ?? null) : null;
-
-        return is_string($placeholder) ? $placeholder : null;
+        return resolve(MediaPresentationService::class)->placeholder($this, $conversion);
     }
 
     /**
@@ -700,38 +702,7 @@ class Media extends Model
      */
     public function getPlaceholderColor(?string $conversion = null): ?string
     {
-        $entries = $this->responsiveEntries($conversion);
-        $first = $entries === [] ? null : reset($entries);
-        $color = is_array($first) ? ($first['color'] ?? null) : null;
-
-        return is_string($color) ? $color : null;
-    }
-
-    /**
-     * Responsive entries for one conversion key ('original' by default).
-     *
-     * @return array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>
-     */
-    private function responsiveEntries(?string $conversion = null): array
-    {
-        $all = is_array($this->responsive_images) ? $this->responsive_images : [];
-        $entries = $all[$conversion ?? 'original'] ?? null;
-
-        if (! is_array($entries)) {
-            return [];
-        }
-
-        $result = [];
-
-        foreach ($entries as $width => $info) {
-            if ($info['path'] !== '') {
-                $result[(int) $width] = $info;
-            }
-        }
-
-        ksort($result);
-
-        return $result;
+        return resolve(MediaPresentationService::class)->placeholderColor($this, $conversion);
     }
 
     /** Read a custom property with a default. */

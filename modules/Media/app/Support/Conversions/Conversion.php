@@ -47,6 +47,12 @@ final class Conversion
 
     public bool $generateResponsiveImages = false;
 
+    /**
+     * Whether this conversion is regenerable cache (on-demand modifiers) and
+     * must not be recorded on the media row.
+     */
+    public bool $cacheOnly = false;
+
     public ?string $background = null;
 
     public string $position = 'center';
@@ -344,6 +350,9 @@ final class Conversion
     public static function fromParsed(array $parsed, string $name = 'modifier'): self
     {
         $instance = new self($name);
+        // Parsed modifiers describe the on-demand derived cache, never an
+        // eager conversion, so the media row must not record their outcome.
+        $instance->cacheOnly = true;
 
         if (isset($parsed['w'])) {
             $instance->width((int) $parsed['w']);
@@ -674,82 +683,7 @@ final class Conversion
                 }
             }
         } else {
-            $parts = explode('/', $modifiers);
-            $first = $parts[0];
-
-            if (preg_match('/^\d+$/', $first) === 1) {
-                $result['w'] = (int) $first;
-                array_shift($parts);
-            } elseif (preg_match('/^\d+x\d+$/', $first) === 1) {
-                [$w, $h] = explode('x', $first, 2);
-                $result['w'] = (int) $w;
-                $result['h'] = (int) $h;
-                array_shift($parts);
-            } elseif ($first === 's' && isset($parts[1]) && preg_match('/^\d+$/', $parts[1]) === 1) {
-                $result['s'] = $parts[1];
-                $result['w'] = (int) $parts[1];
-                array_shift($parts);
-                array_shift($parts);
-            } elseif ($first === 's' && isset($parts[1]) && preg_match('/^\d+x\d+$/', $parts[1]) === 1) {
-                $result['s'] = $parts[1];
-                [$w, $h] = explode('x', $parts[1], 2);
-                $result['w'] = (int) $w;
-                $result['h'] = (int) $h;
-                array_shift($parts);
-                array_shift($parts);
-            }
-
-            $counter = count($parts);
-
-            for ($i = 0; $i < $counter; $i += 2) {
-                $key = $parts[$i];
-                $value = $parts[$i + 1] ?? null;
-
-                if ($value === null) {
-                    continue;
-                }
-
-                $key = strtolower($key);
-                $value = strtolower($value);
-
-                switch ($key) {
-                    case 'w':
-                        $result['w'] = (int) $value;
-                        break;
-                    case 'h':
-                        $result['h'] = (int) $value;
-                        break;
-                    case 's':
-                        $result['s'] = $value;
-                        if (str_contains($value, 'x')) {
-                            [$w, $h] = explode('x', $value, 2);
-                            $result['w'] = (int) $w;
-                            $result['h'] = (int) $h;
-                        } else {
-                            $result['w'] = (int) $value;
-                        }
-
-                        break;
-                    case 'f':
-                    case 'format':
-                        $result['f'] = $value;
-                        $result['format'] = $value;
-                        break;
-                    case 'q':
-                    case 'quality':
-                        $result['q'] = (int) $value;
-                        break;
-                    case 'fit':
-                        $result['fit'] = match ($value) {
-                            'inside' => 'contain',
-                            'outside' => 'cover',
-                            default => $value,
-                        };
-                        break;
-                    default:
-                        throw new InvalidArgumentException("Unsupported modifier [{$key}].");
-                }
-            }
+            throw new InvalidArgumentException('Modifiers must use the IPX style, for example w_320,f_webp.');
         }
 
         if (array_key_exists('format', $result) && ! array_key_exists('f', $result)) {

@@ -98,6 +98,10 @@ Use the `skill` tool to load a skill when the task matches its description. List
 | Social Auth | Laravel Socialite |
 | Feature Flags | Laravel Pennant |
 
+## Project Status
+
+This starterkit is pre-1.0 (alpha): breaking changes to public APIs, schema, config, and documented behavior are allowed without a deprecation period. Prefer the simplest correct contract over backward compatibility, but record every breaking change in the PR description.
+
 ## Project Philosophy
 
 | Principle | Meaning |

@@ -32,8 +32,8 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
     /** Capture storage targets before the row is removed. */
     public function deleting(Media $media): void
     {
-        // Conversion rows cascade with the row, so capture paths before the
-        // DELETE runs. `deleting` itself is never deferred by the dispatcher.
+        // The row's derivative bookkeeping is the source for these paths, so
+        // it must be read before the DELETE runs.
         self::$snapshots[$media] = MediaFilesSnapshot::capture($media);
     }
 

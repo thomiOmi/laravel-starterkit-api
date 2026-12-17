@@ -1,6 +1,6 @@
 {
     "name": "thomiomi/media",
-    "description": "Owner-scoped media storage with collections, visibility control, and avatar URL resolution.",
+    "description": "Polymorphic media library with collections, conversions, responsive images, and signed streaming.",
     "authors": [
         {
             "name": "Thomi Syauqi",

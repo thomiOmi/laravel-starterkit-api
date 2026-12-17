@@ -9,7 +9,9 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | Level | Message | Context keys | Source |
 |-------|---------|--------------|--------|
 | info | `Media conversion skipped: media not found.` | `media_id`, `conversion` | `GenerateConversionJob` |
+| info | `Media conversion skipped: media was replaced.` | `media_id`, `conversion` | `GenerateConversionJob` (superseded version; its result is ignored) |
 | info | `Responsive image generation skipped: media not found.` | `media_id` | `GenerateResponsiveImagesJob` |
+| info | `Responsive images skipped: media was replaced.` | `media_id` | `GenerateResponsiveImagesAction` (superseded version; generated files are removed) |
 | error | `Media conversion job failed.` | `media_id`, `conversion`, `error` | `GenerateConversionJob` (unexpected exception; the job is re-thrown for retry) |
 | error | `Responsive image generation job failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesJob` (unexpected exception; the job is re-thrown for retry) |
 | warning | `Media conversion failed.` | `media_id`, `conversion`, `error` | `ConversionService` (deterministic per-conversion failure; flag recorded, no retry) |
@@ -18,12 +20,16 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | warning | `Media expired derived files detected.` | `count`, `destructive`, `files`, `disks` | `media:cleanup --prune-derived` |
 | warning | `Media malware scanning is disabled: NullScanner is bound...` | _(none)_ | `MediaScanner` binding in production (once per process) |
 | warning | `Media records with missing files.` | `count`, `media_ids` | `media:cleanup` |
+| warning | `Media replacement cleanup incomplete.` | `media_id`, `old_disk`, `paths` | `UploadMediaAction` (single-file replacement; leftover files are orphans for `media:cleanup`) |
+| warning | `Media replacement cleanup failed.` | `media_id`, `old_disk`, `error` | `UploadMediaAction` (single-file replacement; the new file and row are kept) |
 | warning | `Media download failed.` | `url`, `error` or `status` | `DefaultDownloader` |
 
 Useful filters:
 
 - Failed processing: message `Media conversion failed.` (deterministic, flag recorded) or level `error` job failures with `media_id`.
 - Single media investigation: context `media_id` across all levels.
+
+After a single-file replacement, a superseded job can leave derivative files behind. They are not referenced by the media row and `media:cleanup` reports them as orphans, so no manual tracking is needed.
 
 ## Processing state machine
 
@@ -93,7 +99,7 @@ php artisan queue:retry all   # or a specific UUID
 media:cleanup  daily at 03:00  (withoutOverlapping)
 ```
 
-Default behavior is report-only: orphan files under known media paths are listed, nothing is deleted. `conversions/derived/` is excluded from orphan detection because derived variants are regenerable cache; prune that cache explicitly with `--prune-derived` (older than 30 days by default, configurable with `--derived-max-age-days`), which follows the same dry-run/`--force` contract. Derived files older than the cutoff are reported as `Media expired derived files detected.` and deleted only with `--force --prune-derived`. Schedule the prune (for example weekly) so on-demand modifier variants cannot fill the disk unbounded.
+Default behavior is report-only: orphan files under known media paths are listed, nothing is deleted. `conversions/derived/` is excluded from orphan detection because derived variants are regenerable cache; prune that cache explicitly with `--prune-derived` (older than 30 days by default, configurable with `--derived-max-age-days`). Derived files older than the cutoff are reported as `Media expired derived files detected.` and deleted only with `--force --prune-derived`, or with `--force-prune-derived`, which deletes expired derived files while orphans stay report-only. The shipped schedule (`routes/console.php`) already runs the daily cleanup with `--prune-derived --force-prune-derived`, so on-demand modifier variants cannot fill the disk unbounded unless an adopter removes that flag.
 
 Manual runs:
 

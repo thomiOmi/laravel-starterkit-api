@@ -22,12 +22,11 @@ describe('ImageDimensions support', function (): void {
     });
 
     it('flags dimensions beyond the configured limits', function (): void {
-        $file = UploadedFile::fake()->image('photo.jpg', 64, 48);
-        $path = $file->getPathname();
+        $dimensions = ['width' => 64, 'height' => 48];
 
-        expect(ImageDimensions::exceedsLimits($path, 10, 8000, 25000000))->toBeTrue()
-            ->and(ImageDimensions::exceedsLimits($path, 8000, 10, 25000000))->toBeTrue()
-            ->and(ImageDimensions::exceedsLimits($path, 8000, 8000, 100))->toBeTrue()
-            ->and(ImageDimensions::exceedsLimits($path, 8000, 8000, 25000000))->toBeFalse();
+        expect(ImageDimensions::exceedsLimits($dimensions, 10, 8000, 25000000))->toBeTrue()
+            ->and(ImageDimensions::exceedsLimits($dimensions, 8000, 10, 25000000))->toBeTrue()
+            ->and(ImageDimensions::exceedsLimits($dimensions, 8000, 8000, 100))->toBeTrue()
+            ->and(ImageDimensions::exceedsLimits($dimensions, 8000, 8000, 25000000))->toBeFalse();
     });
 });

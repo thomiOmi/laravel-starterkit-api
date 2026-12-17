@@ -112,7 +112,7 @@ foreach ($urls as $url) {
 }
 ```
 
-Middle methods on the adder: `usingName(string)`, `setName(string)`, `usingFileName(string)`, `setFileName(string)`, `preservingOriginal(bool = true)`, `sanitizingFileName(callable)`, `withCustomProperties(array)`, `withManipulations(array)`, `withProperties(array)`, `withAttributes(array)`, `withDisk(string)`, `storingConversionsOnDisk(string)`, `withResponsiveImages(bool)`, `withResponsiveImagesIf(bool|callable)`, `addCustomHeaders(array)`, `setOrder(?int)`, `onQueue(?string)`.
+Middle methods on the adder: `usingName(string)`, `usingFileName(string)`, `preservingOriginal(bool = true)`, `sanitizingFileName(callable)`, `withCustomProperties(array)`, `withManipulations(array)`, `withProperties(array)`, `withDisk(string)`, `storingConversionsOnDisk(string)`, `withResponsiveImages(bool)`, `withResponsiveImagesIf(bool|callable)`, `addCustomHeaders(array)`, `setOrder(?int)`, `onQueue(?string)`.
 
 Finishing method: `toMediaCollection(string $collection = 'default', ?string $disk = null)`.
 
@@ -137,8 +137,9 @@ $model->loadMedia('gallery');                  // eager-load the relation
 On a media item:
 
 ```php
-$media->url();                 // null for private media
-$media->url('thumb');          // null when the conversion is not generated
+$media->getUrl();              // null for private media
+$media->getUrl('thumb');       // null when the conversion is not generated
+$media->getFullUrl('thumb');   // absolute URL, including the application domain
 $media->getAvailableUrl(['thumb', 'medium']); // first available, then original
 $media->getPath();             // original path
 $media->getPath('thumb');      // conversion path (null when not generated)
@@ -170,7 +171,7 @@ The signature is the credential: it grants access until it expires, regardless o
 
 `GET /api/v1/media/{media}/s/{modifiers}` (authenticated, `Gate::view`) generates and caches an anonymous conversion.
 
-- Size: `w_320`, `h_200`, `s_320x200` (IPX style) or `320x200/fit/cover` (slash style).
+- Size: `w_320`, `h_200`, `s_320x200`, combined with other keys as in `w_320,h_200,fit_cover,f_webp`. Only the IPX style is accepted; slash-style modifiers are rejected.
 - `fit_contain|cover|fill` (aliases `inside`, `outside`), `pos_center|top|bottom|left|right|top-left|...`.
 - `f_webp|jpg|jpeg|png|avif|gif`, `q_1..100`.
 - Pipeline: `rotate_45`, `flip`, `flop`, `grayscale`, `blur_5`, `sharpen_10`, `gamma_2.2`, `tint_ff8800`, `negate`, `brightness_10`, `contrast_10`, `trim_5`, `extract_left_top_width_height`, `b_ffffff`.

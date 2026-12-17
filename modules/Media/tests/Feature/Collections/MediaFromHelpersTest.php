@@ -11,11 +11,14 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Concerns\InteractsWithMedia;
+use Modules\Media\Support\Downloaders\HostResolver;
+use Modules\Media\Tests\Feature\Support\FakeHostResolver;
 
 describe('Media from helpers', function (): void {
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
+        app()->instance(HostResolver::class, new FakeHostResolver(['example.com' => ['93.184.216.34']]));
     });
 
     it('adds media from string', function (): void {

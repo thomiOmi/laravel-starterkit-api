@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FilesystemAdapter;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 describe('Media conversions', function (): void {
     beforeEach(function (): void {
@@ -38,15 +40,45 @@ describe('Media conversions', function (): void {
         $conversionPath = $media->conversionPath('thumbnail');
         expect($conversionPath)->toBeString()
             ->and(Storage::disk('public')->exists($conversionPath ?? ''))->toBeTrue()
-            ->and($media->url('thumbnail'))->toBe(Storage::disk('public')->url($conversionPath ?? ''));
+            ->and($media->getUrl('thumbnail'))->toBe(Storage::disk('public')->url($conversionPath ?? ''));
     });
 
     it('returns null url for missing conversion', function (): void {
         $user = loginAsUser();
         $media = MediaFactory::new()->forModel($user)->createOne();
 
-        expect($media->url('missing'))->toBeNull()
+        expect($media->getUrl('missing'))->toBeNull()
             ->and($media->hasGeneratedConversion('missing'))->toBeFalse();
+    });
+
+    it('returns the first available conversion and falls back to the original', function (): void {
+        $user = loginAsUser();
+        $media = MediaFactory::new()->forModel($user)->public()->createOne([
+            'generated_conversions' => ['thumbnail' => true, 'medium' => false],
+        ]);
+
+        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, new Conversion('thumbnail')), PATHINFO_FILENAME);
+        Storage::disk($media->disk)->put($media->getConversionsDirectory().'/'.$stem.'.webp', 'conversion');
+
+        expect($media->getAvailableUrl(['medium', 'thumbnail']))->toBe($media->getUrl('thumbnail'))
+            ->and($media->getAvailableUrl(['missing']))->toBe($media->getUrl());
+    });
+
+    it('resolves the absolute path on a local disk', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'body');
+
+        expect($media->getAbsolutePath())->toBe(Storage::disk('public')->path((string) $media->getPath()));
+    });
+
+    it('rejects an absolute path for a remote disk', function (): void {
+        $disk = Mockery::mock(Storage::disk('public'));
+        $disk->shouldReceive('getAdapter')->andReturn(Mockery::mock(FilesystemAdapter::class));
+        Storage::set('remote', $disk);
+
+        $media = MediaFactory::new()->public()->createOne(['disk' => 'remote']);
+
+        expect(fn (): string => $media->getAbsolutePath())->toThrow(RuntimeException::class, 'no local filesystem path');
     });
 
     it('marks the named conversion generated after regeneration', function (): void {

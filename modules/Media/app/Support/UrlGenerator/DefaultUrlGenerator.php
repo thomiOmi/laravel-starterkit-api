@@ -68,10 +68,4 @@ final readonly class DefaultUrlGenerator implements MediaUrlGenerator
             ['media' => $media->getKey()],
         );
     }
-
-    #[Override]
-    public function getTemporaryUrlForMinutes(Media $media, int $ttlMinutes, string $conversion = ''): string
-    {
-        return $this->getTemporaryUrl($media, now()->addMinutes($ttlMinutes), $conversion);
-    }
 }

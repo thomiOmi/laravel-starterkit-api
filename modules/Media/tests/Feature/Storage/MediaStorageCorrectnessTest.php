@@ -77,6 +77,34 @@ describe('Media storage correctness', function (): void {
         Storage::disk($second->disk)->assertMissing(is_string($oldOriginal) ? $oldOriginal : '');
     });
 
+    it('keeps the replacement file when old-file cleanup fails', function (): void {
+        Storage::fake('legacy');
+        $owner = correctnessOwner();
+
+        $first = $owner->addMedia(UploadedFile::fake()->image('first.jpg', 100, 100))
+            ->withDisk('legacy')
+            ->toMediaCollection('gallery');
+
+        config()->offsetUnset('filesystems.disks.legacy');
+        Storage::forgetDisk('legacy');
+
+        $second = $owner->addMedia(UploadedFile::fake()->image('second.jpg', 100, 100))
+            ->toMediaCollection('gallery');
+
+        $storedPath = $second->getPath();
+
+        expect($second->getKey())->toBe($first->getKey())
+            ->and($second->disk)->toBe('local')
+            ->and($storedPath)->toBeString()
+            ->and(Storage::disk($second->disk)->exists(is_string($storedPath) ? $storedPath : ''))->toBeTrue();
+
+        $persisted = Media::query()->findOrFail($second->id);
+
+        expect($persisted->file_name)->toBe($second->file_name)
+            ->and($persisted->disk)->toBe('local')
+            ->and(Media::query()->where('model_id', $owner->getKey())->where('collection_name', 'gallery')->count())->toBe(1);
+    });
+
     it('returns the synthesized conversion path from getPath', function (): void {
         $owner = correctnessOwner();
 

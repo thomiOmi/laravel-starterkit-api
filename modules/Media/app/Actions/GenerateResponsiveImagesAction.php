@@ -18,6 +18,7 @@ use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\Placeholders\BlurredPlaceholder;
 use Modules\Media\Support\Placeholders\TinyPlaceholderGenerator;
 use Modules\Media\Support\StorageOptions;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -36,6 +37,8 @@ final readonly class GenerateResponsiveImagesAction
      */
     public function handle(Media $media, ?Conversion $conversion = null): array
     {
+        $version = (string) $media->file_name;
+
         if (! str_starts_with($media->mime_type, 'image/')) {
             return [];
         }
@@ -87,12 +90,27 @@ final readonly class GenerateResponsiveImagesAction
 
         if ($results !== []) {
             $key = $conversion instanceof Conversion ? $conversion->name : 'original';
-            $all = is_array($media->responsive_images) ? $media->responsive_images : [];
-            $all[$key] = $results;
-            $media->responsive_images = $all;
-            $media->save();
+            $fresh = Media::query()->find($media->getKey());
 
-            event(new ResponsiveImagesGenerated($media));
+            if (! $fresh instanceof Media || $fresh->file_name !== $version) {
+                // Files are named after the old file_name, so they cannot
+                // belong to the replacement; remove them instead of leaving
+                // orphans behind.
+                foreach ($results as $entry) {
+                    Storage::disk($conversionDisk)->delete($entry['path']);
+                }
+
+                Log::info('Responsive images skipped: media was replaced.', ['media_id' => $media->id]);
+
+                return $results;
+            }
+
+            $all = is_array($fresh->responsive_images) ? $fresh->responsive_images : [];
+            $all[$key] = $results;
+            $fresh->responsive_images = $all;
+            $fresh->save();
+
+            event(new ResponsiveImagesGenerated($fresh));
         }
 
         return $results;
@@ -153,9 +171,8 @@ final readonly class GenerateResponsiveImagesAction
             ? $media->getResponsiveImagesDirectory().'/'.$conversion->name
             : $media->getResponsiveImagesDirectory();
 
-        $image->storeAs($directory, $fileName, $conversionDisk, StorageOptions::forVisibility($media->visibility->value));
-
-        $responsivePath = $directory.'/'.$fileName;
+        $responsivePath = $image->storeAs($directory, $fileName, $conversionDisk, StorageOptions::forVisibility($media->visibility->value));
+        throw_if($responsivePath === false, RuntimeException::class, __('validation.media_store_failed'));
 
         try {
             $size = (int) Storage::disk($conversionDisk)->size($responsivePath);

@@ -1,7 +1,7 @@
 {
     "name": "Media",
     "alias": "media",
-    "description": "User-uploaded media storage with avatar resolution.",
+    "description": "Polymorphic media library with collections, conversions, responsive images, and signed streaming.",
     "keywords": [],
     "priority": 0,
     "requires": [],

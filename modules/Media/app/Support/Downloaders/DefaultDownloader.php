@@ -21,6 +21,10 @@ use Throwable;
  */
 final readonly class DefaultDownloader implements MediaDownloader
 {
+    public function __construct(
+        private HostResolver $hostResolver,
+    ) {}
+
     #[Override]
     public function download(string $url, array $headers = []): array
     {
@@ -42,13 +46,13 @@ final readonly class DefaultDownloader implements MediaDownloader
                     ->timeout(config()->integer('media.downloader.timeout', 10))
                     ->get($url);
             } catch (Throwable $throwable) {
-                Log::warning('Media download failed.', ['url' => $url, 'error' => $throwable->getMessage()]);
+                Log::warning('Media download failed.', ['url' => $this->safeUrlForLog($url), 'error' => $throwable->getMessage()]);
 
                 throw new InvalidArgumentException('Failed to fetch remote file.', $throwable->getCode(), $throwable);
             }
 
             if (! $response->successful()) {
-                Log::warning('Media download failed.', ['url' => $url, 'status' => $response->status()]);
+                Log::warning('Media download failed.', ['url' => $this->safeUrlForLog($url), 'status' => $response->status()]);
 
                 throw new InvalidArgumentException('Failed to fetch remote file.');
             }
@@ -110,6 +114,33 @@ final readonly class DefaultDownloader implements MediaDownloader
     }
 
     /**
+     * Strip credentials, query, and fragment before a URL reaches the logs.
+     *
+     * Signed URLs and URLs with userinfo can carry secrets; only the origin
+     * and path are useful for diagnosis.
+     */
+    private function safeUrlForLog(string $url): string
+    {
+        $parts = parse_url($url);
+
+        if (! is_array($parts)) {
+            return '';
+        }
+
+        $host = (string) ($parts['host'] ?? '');
+
+        if ($host === '') {
+            return '';
+        }
+
+        $scheme = (string) ($parts['scheme'] ?? '');
+        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
+        $path = is_string($parts['path'] ?? null) ? $parts['path'] : '';
+
+        return ($scheme !== '' ? $scheme.'://' : '').$host.$port.$path;
+    }
+
+    /**
      * Reject non-public targets before any request is made. DNS
      * resolution is point-in-time: a rebinding host between check
      * and request is a documented residual risk.
@@ -138,26 +169,41 @@ final readonly class DefaultDownloader implements MediaDownloader
             return true;
         }
 
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        // parse_url keeps the brackets around IPv6 literals, which
+        // FILTER_VALIDATE_IP does not accept.
+        $literal = trim($host, '[]');
+
+        if (filter_var($literal, FILTER_VALIDATE_IP) !== false) {
+            return $this->isNonPublicIp($literal);
         }
 
-        $records = dns_get_record($host, DNS_A | DNS_AAAA);
+        $addresses = $this->hostResolver->resolve($host);
 
-        // Unresolvable hosts fail open: the request itself will fail
-        // naturally. Only positively-identified private targets block.
-        if (! is_array($records)) {
-            return false;
+        // Fail closed: an unresolvable host cannot be checked, and the
+        // platform resolver may still reach it through the hosts file or a
+        // numeric shorthand such as 2130706433.
+        if ($addresses === []) {
+            return true;
         }
 
-        foreach ($records as $record) {
-            $ip = $record['ip'] ?? $record['ipv6'] ?? null;
+        return array_any($addresses, fn (string $address): bool => $this->isNonPublicIp($address));
+    }
 
-            if (! is_string($ip) || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return true;
+    /**
+     * Whether the address is loopback, private, link-local, or reserved.
+     */
+    private function isNonPublicIp(string $ip): bool
+    {
+        // FILTER_FLAG_NO_PRIV_RANGE does not cover IPv4-mapped IPv6, so unwrap
+        // ::ffff:127.0.0.1 before applying the IPv4 range flags.
+        if (str_starts_with(strtolower($ip), '::ffff:')) {
+            $mapped = substr($ip, 7);
+
+            if (filter_var($mapped, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+                $ip = $mapped;
             }
         }
 
-        return false;
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 }

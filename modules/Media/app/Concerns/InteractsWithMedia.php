@@ -276,18 +276,12 @@ trait InteractsWithMedia
      */
     public function getMedia(string $collection = 'default'): Collection
     {
-        return $this->mediaQuery($collection)
-            ->orderBy('order_column')
-            ->oldest()
-            ->get();
+        return $this->mediaQuery($collection)->ordered()->get();
     }
 
     public function getFirstMedia(string $collection = 'default'): ?Media
     {
-        return $this->mediaQuery($collection)
-            ->orderBy('order_column')
-            ->oldest()
-            ->first();
+        return $this->mediaQuery($collection)->ordered()->first();
     }
 
     public function getLastMedia(string $collection = 'default'): ?Media
@@ -307,10 +301,10 @@ trait InteractsWithMedia
         }
 
         if ($conversion !== '') {
-            return $media->url($conversion);
+            return $media->getUrl($conversion);
         }
 
-        return $media->url();
+        return $media->getUrl();
     }
 
     public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string
@@ -322,10 +316,10 @@ trait InteractsWithMedia
         }
 
         if ($conversion !== '') {
-            return $media->url($conversion);
+            return $media->getUrl($conversion);
         }
 
-        return $media->url();
+        return $media->getUrl();
     }
 
     public function loadMedia(string $collection = 'default'): static
@@ -336,7 +330,7 @@ trait InteractsWithMedia
                     $query->where('collection_name', $collection);
                 }
 
-                $query->orderBy('order_column')->oldest();
+                $query->ordered();
             },
         ]);
 
@@ -541,7 +535,7 @@ trait InteractsWithMedia
         $media = $this->getFirstMedia($collection);
 
         if ($media !== null) {
-            return $conversion !== '' ? $media->url($conversion) : $media->url();
+            return $conversion !== '' ? $media->getUrl($conversion) : $media->getUrl();
         }
 
         if (! $this instanceof Model) {

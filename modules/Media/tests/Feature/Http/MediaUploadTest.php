@@ -10,6 +10,7 @@ use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Models\Media;
 use Modules\Media\Tests\Feature\Support\ConstantFileNamer;
+use Modules\Media\Tests\Feature\Support\SupportingImageGeneratorFake;
 
 covers(MediaUploadController::class);
 
@@ -101,12 +102,11 @@ describe('POST /api/v1/media', function (): void {
             ->not->toHaveKey('fallback_path');
     });
 
-    it('preserves the source format and bytes of decodable images', function (): void {
+    it('preserves the source format of decodable still images', function (): void {
         $user = loginAsUser();
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $file = UploadedFile::fake()->image('shot.jpg', 100, 80);
-        $bytes = (string) $file->getContent();
 
         $response = $this->post('/api/v1/media', [
             'file' => $file,
@@ -114,9 +114,53 @@ describe('POST /api/v1/media', function (): void {
 
         assertSuccessResponse($response, 201);
         $media = Media::query()->sole();
+        $storedBytes = (string) Storage::disk($media->disk)->get($media->getPath() ?? '');
         expect($media->mime_type)->toBe('image/jpeg')
             ->and($media->getPath() ?? '')->toEndWith('.jpg')
-            ->and(Storage::disk($media->disk)->get($media->getPath() ?? ''))->toBe($bytes);
+            ->and(getimagesizefromstring($storedBytes))->toMatchArray(['mime' => 'image/jpeg', 0 => 100, 1 => 80]);
+    });
+
+    it('strips EXIF metadata from stored still images', function (string $driver): void {
+        if ($driver === 'imagick' && ! extension_loaded('imagick')) {
+            $this->markTestSkipped('Imagick is not installed.');
+        }
+
+        config(['images.default' => $driver]);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $jpeg = (string) UploadedFile::fake()->image('shot.jpg', 100, 80)->getContent();
+        $exifPayload = "Exif\x00\x00FAKEGPSDATA";
+        $exifSegment = "\xFF\xE1".pack('n', strlen($exifPayload) + 2).$exifPayload;
+        $withExif = substr_replace($jpeg, $exifSegment, 2, 0);
+        $file = UploadedFile::fake()->createWithContent('shot.jpg', $withExif);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => $file,
+        ]);
+
+        assertSuccessResponse($response, 201);
+        $media = Media::query()->sole();
+        $storedBytes = (string) Storage::disk($media->disk)->get($media->getPath() ?? '');
+        expect($storedBytes)->not->toContain('Exif')
+            ->and($storedBytes)->not->toContain('FAKEGPSDATA')
+            ->and(getimagesizefromstring($storedBytes))->toMatchArray(['mime' => 'image/jpeg', 0 => 100, 1 => 80]);
+    })->with(['gd', 'imagick']);
+
+    it('rate limits uploads with the media-upload limiter', function (): void {
+        config(['rate-limiting.media_upload.limit' => 1]);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $first = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('one.jpg', 10, 10),
+        ]);
+        $second = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->image('two.jpg', 10, 10),
+        ]);
+
+        assertSuccessResponse($first, 201);
+        assertProblemResponse($second, 429, 'rate-limit-exceeded');
     });
 
     it('stores non-image files untouched when their extension is allowed', function (): void {
@@ -151,7 +195,7 @@ describe('POST /api/v1/media', function (): void {
         $media = Media::query()->sole();
 
         expect($media->disk)->toBe('local')
-            ->and($media->url())->toBeNull();
+            ->and($media->getUrl())->toBeNull();
 
         Storage::disk('local')->assertExists($media->getPath() ?? '');
         Storage::disk('public')->assertMissing($media->getPath() ?? '');
@@ -269,6 +313,33 @@ describe('POST /api/v1/media', function (): void {
 
         assertProblemResponse($response, 422, 'validation');
         $response->assertJsonValidationErrors(['file']);
+    });
+
+    it('rejects unmeasurable images when a generator can decode them', function (): void {
+        config(['media.image_generators' => [SupportingImageGeneratorFake::class]]);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('photo.heic', heicUploadBytes()),
+        ]);
+
+        assertProblemResponse($response, 400, 'invalid-request-payload');
+        expect($response->json('detail'))->toBe(__('validation.media_dimensions_exceeded'))
+            ->and(Media::query()->count())->toBe(0);
+    });
+
+    it('stores unmeasurable images raw when no generator can decode them', function (): void {
+        config(['images.default' => 'gd']);
+        $user = loginAsUser();
+        $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+        $response = $this->post('/api/v1/media', [
+            'file' => UploadedFile::fake()->createWithContent('photo.heic', heicUploadBytes()),
+        ]);
+
+        assertSuccessResponse($response, 201);
+        expect(Media::query()->sole()->mime_type)->toBe('image/heic');
     });
 
     it('rejects unauthenticated requests', function (): void {
@@ -389,4 +460,12 @@ function audioUploadBytes(int $padding = 200): string
 function videoUploadBytes(int $padding = 200): string
 {
     return pack('N', 24).'ftypisom'.pack('N', 512).'isomiso2'.str_repeat("\x00", $padding);
+}
+
+/**
+ * Minimal HEIC container: one ftyp box that content sniffing recognizes.
+ */
+function heicUploadBytes(): string
+{
+    return "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic";
 }

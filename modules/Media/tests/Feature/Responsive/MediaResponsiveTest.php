@@ -192,4 +192,20 @@ describe('Media responsive images', function (): void {
             ->and($failed?->processing_error)->toBe('The source media file is missing.')
             ->and($failed?->processed_at)->toBeNull();
     });
+
+    it('ignores responsive results from a replaced media version', function (): void {
+        $owner = responsiveOwner();
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))->toMediaCollection('gallery');
+
+        $stale = Media::query()->findOrFail($media->id);
+
+        $media->forceFill([
+            'file_name' => 'replacement.jpg',
+            'responsive_images' => (object) [],
+        ])->save();
+
+        resolve(GenerateResponsiveImagesAction::class)->handle($stale);
+
+        expect($media->fresh()?->responsive_images)->toBe([]);
+    });
 });

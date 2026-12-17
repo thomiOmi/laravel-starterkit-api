@@ -21,6 +21,10 @@ final class RateLimit
 
     public const int AUTHENTICATED = 120;
 
+    public const int MEDIA_UPLOAD = 10;
+
+    public const int MEDIA_MODIFIER = 30;
+
     /**
      * Parse a configured limit into a positive integer.
      *

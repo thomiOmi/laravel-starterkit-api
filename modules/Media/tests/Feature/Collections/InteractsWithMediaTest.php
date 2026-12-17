@@ -39,6 +39,7 @@ describe('InteractsWithMedia', function (): void {
         MediaFactory::new()->forModel($owner, 'documents')->createOne();
 
         expect($owner->getMedia('avatars'))->toHaveCount(2)
+            ->and($owner->getMedia('avatars')->pluck('order_column')->all())->toBe([1, 2])
             ->and($owner->getFirstMedia('avatars')?->id)->toBe($media->id)
             ->and($owner->getMedia('documents'))->toHaveCount(1)
             ->and($owner->getMedia('missing'))->toBeEmpty()

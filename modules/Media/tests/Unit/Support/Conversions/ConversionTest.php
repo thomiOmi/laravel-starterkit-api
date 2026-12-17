@@ -74,34 +74,25 @@ describe('Conversion modifiers', function (): void {
         ]);
     });
 
-    it('parses slash style modifiers with fit', function (): void {
-        $parsed = Conversion::parse('320x200/fit/cover/f/jpg');
-
-        expect($parsed)->toMatchArray([
-            'w' => 320,
-            'h' => 200,
-            'fit' => 'cover',
-            'f' => 'jpg',
-        ]);
-    });
+    it('rejects the legacy slash style', function (string $modifiers): void {
+        expect(fn (): array => Conversion::parse($modifiers))
+            ->toThrow(InvalidArgumentException::class, 'Modifiers must use the IPX style, for example w_320,f_webp.');
+    })->with([
+        'size and fit' => ['320x200/fit/cover/f/jpg'],
+        's shorthand' => ['s/320'],
+        's shorthand with height' => ['s/320x200'],
+        's shorthand with fit' => ['s/320x200/fit/cover'],
+    ]);
 
     it('rejects invalid fit in modifiers', function (): void {
-        expect(fn (): array => Conversion::parse('320/fit/stretch'))
+        expect(fn (): array => Conversion::parse('w_320,fit_stretch'))
             ->toThrow(InvalidArgumentException::class, 'Fit must be one of: contain, cover, fill.');
     });
 
     it('rejects invalid format in modifiers', function (): void {
-        expect(fn (): array => Conversion::parse('320/f/tiff'))
+        expect(fn (): array => Conversion::parse('w_320,f_tiff'))
             ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg, png, avif, gif.');
     });
-
-    it('parses the slash s/ shorthand with and without a height', function (string $modifiers, array $expected): void {
-        expect(Conversion::parse($modifiers))->toMatchArray($expected);
-    })->with([
-        's/320' => ['s/320', ['s' => '320', 'w' => 320]],
-        's/320x200' => ['s/320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
-        's/320x200/fit/cover' => ['s/320x200/fit/cover', ['s' => '320x200', 'w' => 320, 'h' => 200, 'fit' => 'cover']],
-    ]);
 
     it('parses the ipx s and resize shorthands with and without a height', function (string $modifiers, array $expected): void {
         expect(Conversion::parse($modifiers))->toMatchArray($expected);

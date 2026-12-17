@@ -115,24 +115,12 @@ final class FileAdder
         return $this;
     }
 
-    /** Alias of usingName(). */
-    public function setName(string $name): self
-    {
-        return $this->usingName($name);
-    }
-
     /** Set the stored file name. */
     public function usingFileName(string $fileName): self
     {
         $this->fileName = $fileName;
 
         return $this;
-    }
-
-    /** Alias of usingFileName(). */
-    public function setFileName(string $fileName): self
-    {
-        return $this->usingFileName($fileName);
     }
 
     /**
@@ -145,16 +133,6 @@ final class FileAdder
         $this->attributes = array_merge($this->attributes, $properties);
 
         return $this;
-    }
-
-    /**
-     * Alias of withProperties().
-     *
-     * @param  array<string, mixed>  $properties
-     */
-    public function withAttributes(array $properties): self
-    {
-        return $this->withProperties($properties);
     }
 
     /**

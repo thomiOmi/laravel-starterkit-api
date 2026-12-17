@@ -15,5 +15,6 @@ Artisan::command('inspire', function (): void {
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('queue:prune-failed --hours=168')->dailyAt('04:00');
 Schedule::command('auth:clear-resets')->everyFifteenMinutes();
-// Dry-run by default: reports orphan media files without deleting. Add --force only after reviewing the report.
-Schedule::command('media:cleanup')->dailyAt('03:00')->withoutOverlapping();
+// Dry-run for orphans by default: reports orphan media files without deleting. Add --force only after reviewing the report.
+// Derived on-demand conversions are regenerable cache, so expired ones are pruned automatically.
+Schedule::command('media:cleanup --prune-derived --force-prune-derived')->dailyAt('03:00')->withoutOverlapping();

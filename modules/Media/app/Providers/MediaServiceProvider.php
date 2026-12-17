@@ -5,12 +5,18 @@ declare(strict_types=1);
 namespace Modules\Media\Providers;
 
 use Illuminate\Console\Command;
+use Illuminate\Image\ImageManager;
 use Illuminate\Support\Facades\Log;
+use Intervention\Image\Drivers\Imagick\Modifiers\StripMetaModifier;
+use Intervention\Image\Interfaces\ImageInterface;
 use InvalidArgumentException;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Console\Commands\MediaReprocessCommand;
+use Modules\Media\Support\Conversions\StripMetadata;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
+use Modules\Media\Support\Downloaders\DnsHostResolver;
+use Modules\Media\Support\Downloaders\HostResolver;
 use Modules\Media\Support\Downloaders\MediaDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
@@ -61,6 +67,24 @@ class MediaServiceProvider extends ModuleServiceProvider
     ];
 
     /**
+     * Register the driver-specific metadata stripping used by uploads.
+     */
+    #[Override]
+    public function boot(): void
+    {
+        parent::boot();
+
+        /** @var ImageManager $manager */
+        $manager = $this->app->make('image');
+
+        $manager->transformUsing(
+            'imagick',
+            StripMetadata::class,
+            static fn (ImageInterface $image): ImageInterface => $image->modify(new StripMetaModifier),
+        );
+    }
+
+    /**
      * Register any application services.
      */
     #[Override]
@@ -91,6 +115,7 @@ class MediaServiceProvider extends ModuleServiceProvider
 
             return $strategy;
         });
+        $this->app->singleton(HostResolver::class, DnsHostResolver::class);
         $this->app->singleton(function (): MediaDownloader {
             $strategy = $this->resolveStrategy('media.downloader.class', DefaultDownloader::class, MediaDownloader::class);
             throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.class].');

@@ -21,7 +21,4 @@ interface MediaUrlGenerator
 
     /** Temporary URL expiring at the given moment. */
     public function getTemporaryUrl(Media $media, DateTimeInterface $expiration, string $conversion = ''): string;
-
-    /** Temporary URL valid for the given number of minutes. */
-    public function getTemporaryUrlForMinutes(Media $media, int $ttlMinutes, string $conversion = ''): string;
 }

@@ -48,7 +48,7 @@ final readonly class UpdateProfileAction
             // replacement removes the previous avatar file.
             $media = $user->addMedia($payload->avatarFile)->toMediaCollection('avatars');
 
-            $user->avatar = $media->url() ?? throw new InvalidArgumentException(__('validation.avatar_unavailable'));
+            $user->avatar = $media->getUrl() ?? throw new InvalidArgumentException(__('validation.avatar_unavailable'));
 
             $user->save();
         }

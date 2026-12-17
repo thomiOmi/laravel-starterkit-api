@@ -69,3 +69,18 @@ These are capability limits, not contract defects, and are documented as such be
 - The database schema, module routes, permissions, event names, and public seams are unchanged by this ADR.
 - Follow-up work: PR-1 adds the enum, mapping, and resource field; PR-2 adds per-type limits and format tests; PR-3 handles the delete ordering and signature cleanup and extends `media:cleanup` orphan scanning to `media.private_disk`, because D4 relies on orphan detection on both disks; P7 documents the D5 limitations and the deployment constraints from D2 (PHP `upload_max_filesize`, `post_max_size`, web server body limits, worker memory).
 - Review this decision when a real need for database filtering by type appears, when a signed conversion URL gains a consumer, when Laravel introduces first-party Range-aware file responses, or when external media binaries become an accepted deployment dependency.
+
+## Follow-up (2026-12-16)
+
+Part of D5 is now delivered and two contracts moved before 1.0.0:
+
+- Range requests: the signed file route answers a single byte range with 206 (and 416 for unsatisfiable ranges) on local disks, so audio and video can seek. Remote disks still stream the whole body and leave seeking to the CDN.
+- Uploads: decodable still images are re-encoded in their original format with EXIF orientation applied, dropping embedded metadata such as GPS. Animated images, GIF, non-images, undecodable bytes, and explicit `preservingOriginal()` uploads are still stored byte-for-byte. This intentionally supersedes the "originals are stored as-is" statement above.
+- D3 (remove the `$conversion` argument from `getTemporaryUrl()`) no longer applies: `MediaUrlGenerator::getTemporaryUrl()` now resolves a conversion URL correctly, so the argument is kept.
+- The scheduled `media:cleanup` now runs with `--prune-derived --force-prune-derived`, honoring the bounded derived-cache promise without making orphan deletion automatic.
+
+## Follow-up (2026-12-17)
+
+- D4's cleanup ordering is delivered: the `media` row is removed first and the captured files are deleted after commit (`MediaObserver`, `MediaFilesSnapshot`).
+- The `media_conversions` table no longer exists, so the cascade reference in D4 is historical; derivative paths come from the `generated_conversions` and `responsive_images` JSON columns.
+- `media:cleanup` now scans both `media.storage.disk` and `media.storage.private_disk` for orphans, closing the limitation recorded in Consequences.
