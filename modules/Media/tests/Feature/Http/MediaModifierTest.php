@@ -262,6 +262,28 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
             ->and(imagesy($image))->toBe(40);
     });
 
+    it('keeps the derived cache bounded per media', function (): void {
+        config(['media.derived.max_files_per_media' => 2]);
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+        $directory = 'conversions/derived/'.$media->id;
+        $paths = [];
+
+        foreach (['w_32', 'w_48', 'w_64'] as $index => $modifiers) {
+            $this->getJson("/api/v1/media/{$media->id}/s/{$modifiers}")->assertOk();
+
+            $new = array_values(array_diff(Storage::disk('public')->files($directory), $paths));
+            throw_unless(count($new) === 1, RuntimeException::class, 'Expected one new derived file.');
+            $paths[] = $new[0];
+            // Distinct ages so the eviction order is deterministic.
+            touch(Storage::disk('public')->path($new[0]), now()->subMinutes(10 - $index)->getTimestamp());
+        }
+
+        expect(Storage::disk('public')->exists($paths[0]))->toBeFalse()
+            ->and(Storage::disk('public')->exists($paths[1]))->toBeTrue()
+            ->and(Storage::disk('public')->exists($paths[2]))->toBeTrue();
+    });
+
     it('caches the generated derived conversion on disk and serves later requests from it', function (): void {
         $user = loginAsUser();
         $media = seedImageMedia($user);

@@ -258,6 +258,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Derived conversions
+    |--------------------------------------------------------------------------
+    |
+    | On-demand modifier conversions are regenerable cache. Each media keeps at
+    | most "max_files_per_media" derived files; the oldest are removed when a
+    | new one is written. Expired files (30 days by default) are pruned by the
+    | scheduled media:cleanup --prune-derived run.
+    |
+    */
+    'derived' => [
+        'max_files_per_media' => 20,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Remote storage headers
     |--------------------------------------------------------------------------
     |
