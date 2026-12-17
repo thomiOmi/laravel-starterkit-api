@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
 use InvalidArgumentException;
+use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
@@ -400,6 +401,34 @@ class Media extends Model
         }
 
         return $this->conversionPath($conversion);
+    }
+
+    /**
+     * Absolute filesystem path of the original or a named conversion.
+     *
+     * Only local disks expose a filesystem path. Spatie's getPath() returns
+     * this value; getPath() here is the storage-relative path
+     * (Spatie's getPathRelativeToRoot()).
+     *
+     * @throws RuntimeException When the media path or the local disk is missing.
+     */
+    public function getAbsolutePath(?string $conversion = null): string
+    {
+        $path = $this->getPath($conversion);
+
+        throw_if($path === null || $path === '', RuntimeException::class, 'Media path is missing.');
+
+        $disk = Storage::disk($conversion === null || $conversion === ''
+            ? $this->disk
+            : ($this->conversions_disk ?? $this->disk));
+
+        throw_unless(
+            $disk->getAdapter() instanceof LocalFilesystemAdapter,
+            RuntimeException::class,
+            'The media disk has no local filesystem path.',
+        );
+
+        return $disk->path($path);
     }
 
     /**

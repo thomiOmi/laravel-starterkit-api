@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\FilesystemAdapter;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
@@ -61,6 +62,23 @@ describe('Media conversions', function (): void {
 
         expect($media->getAvailableUrl(['medium', 'thumbnail']))->toBe($media->getUrl('thumbnail'))
             ->and($media->getAvailableUrl(['missing']))->toBe($media->getUrl());
+    });
+
+    it('resolves the absolute path on a local disk', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'body');
+
+        expect($media->getAbsolutePath())->toBe(Storage::disk('public')->path((string) $media->getPath()));
+    });
+
+    it('rejects an absolute path for a remote disk', function (): void {
+        $disk = Mockery::mock(Storage::disk('public'));
+        $disk->shouldReceive('getAdapter')->andReturn(Mockery::mock(FilesystemAdapter::class));
+        Storage::set('remote', $disk);
+
+        $media = MediaFactory::new()->public()->createOne(['disk' => 'remote']);
+
+        expect(fn (): string => $media->getAbsolutePath())->toThrow(RuntimeException::class, 'no local filesystem path');
     });
 
     it('marks the named conversion generated after regeneration', function (): void {
