@@ -209,6 +209,10 @@ final readonly class ConversionService
             $stored = Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
             throw_if($stored === false, RuntimeException::class, __('validation.media_store_failed'));
 
+            if ($conversion->cacheOnly) {
+                $this->pruneDerivedCache($media, $disk, $targetPath);
+            }
+
             if ($this->setFlag($media, $conversion, true, $expectedFileName)) {
                 event(new ConversionHasBeenCompleted($media, $conversion, true));
 
@@ -682,6 +686,42 @@ final readonly class ConversionService
         }
 
         return $conversion->format;
+    }
+
+    /**
+     * Keep the on-demand derived cache bounded per media.
+     *
+     * On-demand conversions are regenerable, so the oldest files beyond the
+     * configured limit are removed after a new one is written. The file just
+     * written is never evicted. Expired entries are pruned separately by the
+     * scheduled media:cleanup --prune-derived run.
+     */
+    private function pruneDerivedCache(Media $media, string $disk, string $keepPath): void
+    {
+        $maxFiles = max(1, config()->integer('media.derived.max_files_per_media', 20));
+        $storage = Storage::disk($disk);
+        $files = $storage->files($media->getDerivedConversionsDirectory());
+        $excess = count($files) - $maxFiles;
+
+        if ($excess < 1) {
+            return;
+        }
+
+        $entries = [];
+
+        foreach ($files as $file) {
+            if ($file === $keepPath) {
+                continue;
+            }
+
+            $entries[] = ['path' => $file, 'modified' => $storage->lastModified($file)];
+        }
+
+        usort($entries, static fn (array $left, array $right): int => [$left['modified'], $left['path']] <=> [$right['modified'], $right['path']]);
+
+        foreach (array_slice($entries, 0, $excess) as $entry) {
+            $storage->delete($entry['path']);
+        }
     }
 
     private function copySourceToTemp(Media $media): string
