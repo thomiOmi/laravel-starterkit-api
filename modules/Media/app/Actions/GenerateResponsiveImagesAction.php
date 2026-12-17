@@ -12,7 +12,6 @@ use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\Conversions\StripMetadata;
 use Modules\Media\Support\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Support\Conversions\WidthCalculator\WidthCalculator;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
@@ -165,7 +164,7 @@ final readonly class GenerateResponsiveImagesAction
         $quality = $conversion instanceof Conversion ? $conversion->quality : 80;
         $quality = min(100, max(1, $quality));
 
-        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->transform(new StripMetadata)->toFormat($format)->quality($quality);
+        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality($quality);
 
         $fileName = pathinfo(resolve(MediaFileNamer::class)->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format;
         $directory = $conversion instanceof Conversion

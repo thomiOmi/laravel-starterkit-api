@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Modules\Media\Support\Placeholders;
 
 use Illuminate\Support\Facades\Image;
-use Modules\Media\Support\Conversions\StripMetadata;
 use Override;
 use Throwable;
 
@@ -32,7 +31,6 @@ final readonly class BlurredPlaceholder implements TinyPlaceholderGenerator
             $placeholder = $image
                 ->scale(width: $targetWidth)
                 ->blur(5)
-                ->transform(new StripMetadata)
                 ->toFormat($format)
                 ->quality($quality)
                 ->toDataUri();

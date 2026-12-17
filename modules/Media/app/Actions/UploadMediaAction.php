@@ -22,7 +22,6 @@ use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Manipulations;
-use Modules\Media\Support\Conversions\StripMetadata;
 use Modules\Media\Support\Detection\AnimatedImage;
 use Modules\Media\Support\Detection\FileHash;
 use Modules\Media\Support\Detection\ImageDimensions;
@@ -152,18 +151,7 @@ final readonly class UploadMediaAction
         $image = Image::fromUpload($payload->file)->orient();
 
         if (! $sanitizeOnly) {
-            $image = $image->optimize();
-        }
-
-        // Imagick keeps EXIF and other profiles through re-encoding; the
-        // registered StripMetadata handler removes them. GD drops them by
-        // itself, so the transformation is only added for Imagick.
-        if (config()->string('images.default', 'gd') === 'imagick') {
-            $image = $image->transform(new StripMetadata);
-        }
-
-        if (! $sanitizeOnly) {
-            $image = Manipulations::apply($image, $payload->manipulations);
+            $image = Manipulations::apply($image->optimize(), $payload->manipulations);
         }
 
         $storedPath = $image->store(dirname($this->originalUploadPath($model, $payload->collectionName, $payload->file->hashName())), $disk, StorageOptions::forVisibility($visibility->value, $payload->customHeaders));
