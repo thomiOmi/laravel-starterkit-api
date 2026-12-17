@@ -62,7 +62,7 @@ Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDi
 
 Remote downloads are capped at `limits.max_file_size` for every media type (the type is only known after sniffing the downloaded bytes), enforced while streaming.
 
-Remote downloads reject loopback, private, link-local, and reserved addresses, including obfuscated IPv4 forms and bracketed IPv6 literals, and fail closed when a host cannot be resolved. Redirects are not followed, so every destination passes the same check. Resolution is point-in-time: a rebinding host between the check and the request remains a residual risk. A custom `HostResolver` can be bound in the container when an application needs its own resolution strategy.
+Remote downloads reject loopback, private, link-local, and reserved addresses, including obfuscated IPv4 forms and bracketed IPv6 literals, and fail closed when a host cannot be resolved. Redirects are not followed, so every destination passes the same check. Every resolved address is validated and then pinned to the connection through `CURLOPT_RESOLVE`, so a rebinding host cannot connect to a different address than the one that was checked; proxies are explicitly disabled for these downloads. A custom `HostResolver` can be bound in the container when an application needs its own resolution strategy.
 
 ### Engine
 
