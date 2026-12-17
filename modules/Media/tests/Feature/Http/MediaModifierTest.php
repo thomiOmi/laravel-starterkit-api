@@ -5,10 +5,12 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Controllers\V1\MediaModifierController;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\Conversions\Conversion;
 
 covers(MediaModifierController::class);
 
@@ -49,6 +51,25 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         $first->assertOk();
         assertProblemResponse($second, 429, 'rate-limit-exceeded');
+    });
+
+    it('returns 503 when the derived conversion lock is busy', function (): void {
+        $user = loginAsUser();
+        $media = seedImageMedia($user);
+
+        $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
+        $cacheKey = Conversion::toCacheKey(Conversion::parse('32'), $version);
+        $lock = Cache::lock('media:derived:'.$media->id.':'.$cacheKey, 60);
+
+        expect($lock->get())->toBeTrue();
+
+        try {
+            $response = $this->getJson("/api/v1/media/{$media->id}/s/32");
+
+            assertProblemResponse($response, 503);
+        } finally {
+            $lock->release();
+        }
     });
 
     it('serves a resized webp conversion with long-lived cache headers', function (): void {

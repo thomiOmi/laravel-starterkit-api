@@ -7,6 +7,7 @@ namespace Modules\Media\Http\Controllers\V1;
 use App\Contracts\Identity;
 use App\Http\Controllers\Controller;
 use Illuminate\Container\Attributes\CurrentUser;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -76,7 +77,12 @@ final readonly class MediaModifierController extends Controller
         }
 
         $lock = Cache::lock('media:derived:'.$media->id.':'.$cacheKey, 60);
-        $lock->block(10);
+
+        try {
+            $lock->block(10);
+        } catch (LockTimeoutException) {
+            abort(Response::HTTP_SERVICE_UNAVAILABLE, __('validation.media_unavailable'));
+        }
 
         try {
             if (! $this->conversionExists($media, $conversionPath)) {
