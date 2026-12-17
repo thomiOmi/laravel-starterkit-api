@@ -634,7 +634,7 @@ final readonly class ConversionService
     private function imageManager(bool $decodeAnimation = false): ImageManager
     {
         $driver = config()->string('images.default', 'gd');
-        $config = new Config(decodeAnimation: $decodeAnimation);
+        $config = new Config(decodeAnimation: $decodeAnimation, strip: true);
 
         return new ImageManager(
             match ($driver) {

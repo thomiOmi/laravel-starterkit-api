@@ -82,6 +82,14 @@ class MediaServiceProvider extends ModuleServiceProvider
             StripMetadata::class,
             static fn (ImageInterface $image): ImageInterface => $image->modify(new StripMetaModifier),
         );
+
+        // GD drops metadata while encoding, so the transformation is a no-op
+        // there; registering it keeps every encode pipeline identical.
+        $manager->transformUsing(
+            'gd',
+            StripMetadata::class,
+            static fn (ImageInterface $image): ImageInterface => $image,
+        );
     }
 
     /**
