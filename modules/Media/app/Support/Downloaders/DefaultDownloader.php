@@ -28,7 +28,7 @@ final readonly class DefaultDownloader implements MediaDownloader
     #[Override]
     public function download(string $url, array $headers = []): array
     {
-        $this->guardUrl($url);
+        $pinnedHost = $this->resolvePinnedHost($url);
 
         $maxBytes = config()->integer('media.limits.max_file_size');
         $tempPath = TemporaryFiles::create('media-download');
@@ -36,13 +36,22 @@ final readonly class DefaultDownloader implements MediaDownloader
 
         try {
             try {
+                $options = [
+                    'verify' => config()->boolean('media.downloader.ssl', true),
+                    // Redirects are disabled so every destination remains subject to SSRF validation.
+                    'allow_redirects' => false,
+                    'stream' => true,
+                    // An explicit null proxy keeps the pinned address below
+                    // effective; a proxy would resolve the host itself.
+                    'proxy' => ['http' => null, 'https' => null],
+                ];
+
+                if ($pinnedHost instanceof PinnedHost) {
+                    $options['curl'] = [CURLOPT_RESOLVE => $pinnedHost->curlResolveEntries()];
+                }
+
                 $response = Http::withHeaders($headers)
-                    ->withOptions([
-                        'verify' => config()->boolean('media.downloader.ssl', true),
-                        // Redirects are disabled so every destination remains subject to SSRF validation.
-                        'allow_redirects' => false,
-                        'stream' => true,
-                    ])
+                    ->withOptions($options)
                     ->timeout(config()->integer('media.downloader.timeout', 10))
                     ->get($url);
             } catch (Throwable $throwable) {
@@ -141,11 +150,14 @@ final readonly class DefaultDownloader implements MediaDownloader
     }
 
     /**
-     * Reject non-public targets before any request is made. DNS
-     * resolution is point-in-time: a rebinding host between check
-     * and request is a documented residual risk.
+     * Validate the URL target and pin host names to the resolved addresses.
+     *
+     * Returns null for IP literals, which curl connects to directly. Every
+     * answer is checked, and the very same list is pinned through
+     * CURLOPT_RESOLVE so the connection cannot be re-resolved to another
+     * address (DNS rebinding).
      */
-    private function guardUrl(string $url): void
+    private function resolvePinnedHost(string $url): ?PinnedHost
     {
         $parts = parse_url($url);
 
@@ -157,36 +169,40 @@ final readonly class DefaultDownloader implements MediaDownloader
         throw_if($scheme !== 'https' && (! $allowHttp || $scheme !== 'http'), InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         $host = (string) ($parts['host'] ?? '');
-
-        throw_if($host === '' || $this->isBlockedHost($host), InvalidArgumentException::class, 'Failed to fetch remote file.');
-    }
-
-    private function isBlockedHost(string $host): bool
-    {
         $lower = strtolower($host);
 
-        if ($lower === 'localhost' || str_ends_with($lower, '.localhost') || str_ends_with($lower, '.local')) {
-            return true;
-        }
+        throw_if($host === '' || $lower === 'localhost' || str_ends_with($lower, '.localhost') || str_ends_with($lower, '.local'), InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         // parse_url keeps the brackets around IPv6 literals, which
         // FILTER_VALIDATE_IP does not accept.
         $literal = trim($host, '[]');
 
         if (filter_var($literal, FILTER_VALIDATE_IP) !== false) {
-            return $this->isNonPublicIp($literal);
+            throw_if($this->isNonPublicIp($literal), InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            return null;
         }
+
+        // Pinning matches the host string curl uses; curl would IDN-encode a
+        // non-ASCII host and silently escape the pin.
+        throw_if(preg_match('/[^\x20-\x7E]/', $host) === 1, InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+        throw_unless(defined('CURLOPT_RESOLVE'), InvalidArgumentException::class, 'Failed to fetch remote file.');
 
         $addresses = $this->hostResolver->resolve($host);
 
         // Fail closed: an unresolvable host cannot be checked, and the
         // platform resolver may still reach it through the hosts file or a
         // numeric shorthand such as 2130706433.
-        if ($addresses === []) {
-            return true;
-        }
+        throw_if($addresses === [], InvalidArgumentException::class, 'Failed to fetch remote file.');
 
-        return array_any($addresses, fn (string $address): bool => $this->isNonPublicIp($address));
+        throw_if(array_any($addresses, fn (string $address): bool => $this->isNonPublicIp($address)), InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+        return new PinnedHost(
+            host: $lower,
+            port: isset($parts['port']) ? (int) $parts['port'] : ($scheme === 'https' ? 443 : 80),
+            addresses: $addresses,
+        );
     }
 
     /**
