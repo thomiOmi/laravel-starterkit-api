@@ -5,8 +5,6 @@ declare(strict_types=1);
 use App\Enums\PermissionEnum;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Log\Events\MessageLogged;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
@@ -159,16 +157,13 @@ describe('Media generators config', function (): void {
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
     });
 
-    it('warns when scanning is disabled in production', function (): void {
+    it('fails when scanning is disabled in production', function (): void {
         config(['media.scanner.enabled' => false]);
-        Event::fake([MessageLogged::class]);
         $this->app->instance('env', 'production');
         $this->app->forgetInstance(MediaScanner::class);
 
-        resolve(MediaScanner::class);
-
-        Event::assertDispatched(fn (MessageLogged $event): bool => $event->level === 'warning'
-            && str_contains((string) $event->message, 'Media malware scanning is disabled'));
+        expect(fn (): MediaScanner => resolve(MediaScanner::class))
+            ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
     });
 
     it('resolves derivative directories through the per-model path generator', function (): void {

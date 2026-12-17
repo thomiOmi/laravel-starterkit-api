@@ -145,18 +145,20 @@ return [
     |
     | Fetches remote files for addMediaFromUrl. "driver" can be swapped for a
     | custom MediaDownloader implementation, e.g. when the URL sits behind a
-    | firewall. SSL verification is on by default; disable it only locally.
-    | "timeout" is in SECONDS. Only https is fetched unless "allow_http" is
-    | enabled.
+    | firewall. "timeout" is in SECONDS and is clamped to 1..60.
+    |
+    | TLS verification and https-only are fixed on purpose: an env toggle
+    | here could silently disable transport security in production. Tests
+    | that need plain HTTP override the config at runtime.
     |
     | Supported: any MediaDownloader implementation.
     |
     */
     'downloader' => [
         'driver' => DefaultDownloader::class,
-        'ssl' => env('MEDIA_DOWNLOADER_SSL', true),
+        'ssl' => true,
         'timeout' => min(60, max(1, (int) env('MEDIA_DOWNLOADER_TIMEOUT', 10))),
-        'allow_http' => env('MEDIA_DOWNLOADER_ALLOW_HTTP', false),
+        'allow_http' => false,
     ],
 
     /*
@@ -198,21 +200,19 @@ return [
     |
     | Hook inspected on every upload before anything is stored. "driver" is any
     | MediaScanner implementation; "enabled" false skips scanning entirely.
-    | The default is a no-op; implement MediaScanner to wire ClamAV or another
-    | engine. The driver has no env override on purpose: swapping scanners is
-    | a code decision. "enabled" reads MEDIA_SCANNER_ENABLED.
+    | Both are code decisions with no env override. The default is a no-op;
+    | implement MediaScanner to wire ClamAV or another engine.
     |
-    | In production, disabling scanning logs a warning, while enabling it with
-    | a no-op scanner fails the upload: "enabled" expresses intent and the
-    | configured driver must honor it. Enabled by default so production must
-    | either configure a scanner or explicitly opt out.
+    | In production a no-op or disabled scanner always fails the upload:
+    | running production without malware scanning is not supported. Use
+    | "enabled" only for local and testing.
     |
     | Supported: any MediaScanner implementation.
     |
     */
     'scanner' => [
         'driver' => NullScanner::class,
-        'enabled' => env('MEDIA_SCANNER_ENABLED', true),
+        'enabled' => true,
     ],
 
     /*

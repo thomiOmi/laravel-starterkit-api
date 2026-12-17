@@ -6,7 +6,6 @@ namespace Modules\Media\Providers;
 
 use Illuminate\Console\Command;
 use Illuminate\Image\ImageManager;
-use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
@@ -138,17 +137,10 @@ class MediaServiceProvider extends ModuleServiceProvider
 
             throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner.driver].');
 
-            // The default scanner intentionally does nothing. In production,
-            // "enabled" expresses intent: disabling scanning is an explicit
-            // operator choice that is only warned about, while enabling it
-            // with a no-op scanner is a contradiction and fails hard.
-            if ($this->app->environment('production')) {
-                if (! $enabled) {
-                    Log::warning('Media malware scanning is disabled: media.scanner.enabled is false.');
-                } elseif ($scanner instanceof NullScanner) {
-                    throw new RuntimeException('Media malware scanning is disabled: NullScanner is bound while media.scanner.enabled is true. Configure media.scanner.driver with a real MediaScanner implementation or set media.scanner.enabled to false.');
-                }
-            }
+            // The default scanner intentionally does nothing. Production
+            // never runs without malware scanning: a disabled or no-op
+            // scanner fails the upload instead of passing as protection.
+            throw_if($this->app->environment('production') && $scanner instanceof NullScanner, RuntimeException::class, 'Media malware scanning is disabled: NullScanner is bound. Configure media.scanner.driver with a real MediaScanner implementation; running production without malware scanning is not supported.');
 
             return $scanner;
         });

@@ -56,9 +56,9 @@ Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDi
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `downloader.driver` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
-| `downloader.ssl` | `true` (env `MEDIA_DOWNLOADER_SSL`) | Verify TLS certificates when downloading |
+| `downloader.ssl` | `true` | Verify TLS certificates when downloading (fixed, no env) |
 | `downloader.timeout` | `10` (env `MEDIA_DOWNLOADER_TIMEOUT`, clamped 1..60) | Download timeout in seconds |
-| `downloader.allow_http` | `false` (env `MEDIA_DOWNLOADER_ALLOW_HTTP`) | Allow plain HTTP downloads |
+| `downloader.allow_http` | `false` | Allow plain HTTP downloads (fixed, no env; override at runtime in tests) |
 
 Remote downloads are capped at `limits.max_file_size` for every media type (the type is only known after sniffing the downloaded bytes), enforced while streaming.
 
@@ -70,7 +70,7 @@ Remote downloads reject loopback, private, link-local, and reserved addresses, i
 | --- | --- | --- |
 | `image_generators` | raster generator | Ordered generators that turn a stored file into a decodable image |
 | `scanner.driver` | `NullScanner` | Malware scanner hook run before storing; `scanner.enabled` false skips scanning (warned in production), and enabled with a no-op scanner fails uploads in production |
-| `scanner.enabled` | `true` (env `MEDIA_SCANNER_ENABLED`) | Run the scanner; disabling is an explicit production opt-out |
+| `scanner.enabled` | `true` | Run the scanner; no env override. Production without a real scanner fails uploads |
 | `jobs.generate_conversion` | `GenerateConversionJob` | Queued job for one named conversion |
 | `jobs.generate_responsive_images` | `GenerateResponsiveImagesJob` | Queued job for responsive siblings |
 
