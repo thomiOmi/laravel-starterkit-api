@@ -65,7 +65,7 @@ describe('media phase 5 responsive images', function (): void {
     }
 
     it('uses the file-size optimized width calculator when configured', function (): void {
-        config(['media.responsive.width_calculator' => FileSizeOptimizedWidthCalculator::class]);
+        config(['media.responsive.generator' => FileSizeOptimizedWidthCalculator::class]);
         $owner = phase5Owner();
 
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 1000, 500))->toMediaCollection('gallery');

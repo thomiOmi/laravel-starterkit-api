@@ -244,7 +244,7 @@ describe('Media downloader', function (): void {
     });
 
     it('uses a custom downloader from config', function (): void {
-        config(['media.downloader.class' => FixedContentDownloaderFake::class]);
+        config(['media.downloader.driver' => FixedContentDownloaderFake::class]);
 
         $owner = loginAsUser();
 

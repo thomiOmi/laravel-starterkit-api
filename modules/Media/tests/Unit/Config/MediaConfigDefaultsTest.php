@@ -9,10 +9,11 @@ it('ships the documented media defaults', function (): void {
         ->and(config('media.limits.max_file_size'))->toBe(1024 * 1024 * 10)
         ->and(config('media.queue.conversions_by_default'))->toBeTrue()
         ->and(config('media.queue.after_commit'))->toBeTrue()
-        ->and(config('media.downloader'))->toHaveKeys(['class', 'ssl', 'timeout', 'allow_http'])
+        ->and(config('media.downloader'))->toHaveKeys(['driver', 'ssl', 'timeout', 'allow_http'])
         ->and(config('media.downloader.ssl', true))->toBeTrue()
         ->and(config('media.downloader.timeout', 10))->toBe(10)
         ->and(config('media.downloader.allow_http', false))->toBeFalse()
+        ->and(config('media.scanner.enabled'))->toBeTrue()
         ->and(config('media.limits.image.animated_scan_bytes', 0))
         ->toBeGreaterThanOrEqual(config('media.limits.max_file_size', 1024 * 1024 * 10));
 });

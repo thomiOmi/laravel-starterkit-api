@@ -6,7 +6,6 @@ namespace Modules\Media\Providers;
 
 use Illuminate\Console\Command;
 use Illuminate\Image\ImageManager;
-use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
@@ -30,6 +29,7 @@ use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 use Override;
+use RuntimeException;
 
 class MediaServiceProvider extends ModuleServiceProvider
 {
@@ -117,8 +117,8 @@ class MediaServiceProvider extends ModuleServiceProvider
         });
         $this->app->singleton(HostResolver::class, DnsHostResolver::class);
         $this->app->singleton(function (): MediaDownloader {
-            $strategy = $this->resolveStrategy('media.downloader.class', DefaultDownloader::class, MediaDownloader::class);
-            throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.class].');
+            $strategy = $this->resolveStrategy('media.downloader.driver', DefaultDownloader::class, MediaDownloader::class);
+            throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.driver].');
 
             return $strategy;
         });
@@ -129,15 +129,18 @@ class MediaServiceProvider extends ModuleServiceProvider
             return $strategy;
         });
         $this->app->singleton(function (): MediaScanner {
-            $scanner = $this->resolveStrategy('media.scanner', NullScanner::class, MediaScanner::class);
-            throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner].');
+            $enabled = config()->boolean('media.scanner.enabled', true);
 
-            // The default scanner intentionally does nothing. Warn once per
-            // process in production so a missing scanner cannot pass as
-            // silent protection; local and testing stay quiet.
-            if ($scanner instanceof NullScanner && $this->app->environment('production')) {
-                Log::warning('Media malware scanning is disabled: NullScanner is bound. Configure media.scanner with a real MediaScanner implementation before accepting uploads in production.');
-            }
+            $scanner = $enabled
+                ? $this->resolveStrategy('media.scanner.driver', NullScanner::class, MediaScanner::class)
+                : new NullScanner;
+
+            throw_unless($scanner instanceof MediaScanner, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.scanner.driver].');
+
+            // The default scanner intentionally does nothing. Production
+            // never runs without malware scanning: a disabled or no-op
+            // scanner fails the upload instead of passing as protection.
+            throw_if($this->app->environment('production') && $scanner instanceof NullScanner, RuntimeException::class, 'Media malware scanning is disabled: NullScanner is bound. Configure media.scanner.driver with a real MediaScanner implementation; running production without malware scanning is not supported.');
 
             return $scanner;
         });

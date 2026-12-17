@@ -48,17 +48,17 @@ Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDi
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `urls.generator` | `DefaultUrlGenerator` | Builds public, temporary, and conversion URLs |
-| `urls.versioned` | `false` | Append `?v={updated_at}` for cache busting |
+| `urls.versioned` | `false` (env `MEDIA_URLS_VERSIONED`) | Append `?v={updated_at}` for cache busting |
 | `urls.temporary_lifetime` | `10` (env `MEDIA_TEMPORARY_URL_LIFETIME`) | Default signed URL lifetime in minutes |
 
 ### Downloader
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `downloader.class` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
-| `downloader.ssl` | `true` | Verify TLS certificates when downloading |
-| `downloader.timeout` | `10` | Download timeout in seconds |
-| `downloader.allow_http` | `false` | Allow plain HTTP downloads |
+| `downloader.driver` | `DefaultDownloader` | Fetches remote files (SSRF-guarded) |
+| `downloader.ssl` | `true` | Verify TLS certificates when downloading (fixed, no env) |
+| `downloader.timeout` | `10` (env `MEDIA_DOWNLOADER_TIMEOUT`, clamped 1..60) | Download timeout in seconds |
+| `downloader.allow_http` | `false` | Allow plain HTTP downloads (fixed, no env; override at runtime in tests) |
 
 Remote downloads are capped at `limits.max_file_size` for every media type (the type is only known after sniffing the downloaded bytes), enforced while streaming.
 
@@ -69,7 +69,8 @@ Remote downloads reject loopback, private, link-local, and reserved addresses, i
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `image_generators` | raster generator | Ordered generators that turn a stored file into a decodable image |
-| `scanner` | `NullScanner` | Malware scanner hook run before storing; the default is a no-op and logs a warning in production |
+| `scanner.driver` | `NullScanner` | Malware scanner hook run before storing; `scanner.enabled` false skips scanning (warned in production), and enabled with a no-op scanner fails uploads in production |
+| `scanner.enabled` | `true` | Run the scanner; no env override. Production without a real scanner fails uploads |
 | `jobs.generate_conversion` | `GenerateConversionJob` | Queued job for one named conversion |
 | `jobs.generate_responsive_images` | `GenerateResponsiveImagesJob` | Queued job for responsive siblings |
 
@@ -78,7 +79,7 @@ Remote downloads reject loopback, private, link-local, and reserved addresses, i
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `responsive.widths` | `[320, 640, 1024, 1600]` | Widths used by `FixedWidthCalculator` (pixels) |
-| `responsive.width_calculator` | `FixedWidthCalculator` | Width ladder strategy |
+| `responsive.generator` | `FixedWidthCalculator` | Width ladder strategy |
 | `placeholder.enabled` | `false` (`MEDIA_PLACEHOLDER_ENABLED`) | Generate tiny placeholders |
 | `placeholder.generator` | `BlurredPlaceholder` | `TinyPlaceholderGenerator` implementation |
 | `placeholder.width` / `quality` / `format` | 20 / 60 / `webp` | Blurred placeholder output options |
@@ -148,9 +149,9 @@ $this->app->singleton(\Modules\Media\Support\Prefix\MediaPrefix::class, \App\Sup
 | File naming | `Support\FileNamer\MediaFileNamer` | `storage.file_namer` |
 | URLs | `Support\UrlGenerator\MediaUrlGenerator` | `urls.generator` |
 | File removal | `Support\FileRemover\MediaFileRemover` | `storage.file_remover` |
-| Downloading | `Support\Downloaders\MediaDownloader` | `downloader.class` |
-| Malware scanning | `Support\Scanners\MediaScanner` | `scanner` |
-| Width ladder | `Support\Conversions\WidthCalculator\WidthCalculator` | `responsive.width_calculator` |
+| Downloading | `Support\Downloaders\MediaDownloader` | `downloader.driver` |
+| Malware scanning | `Support\Scanners\MediaScanner` | `scanner.driver` |
+| Width ladder | `Support\Conversions\WidthCalculator\WidthCalculator` | `responsive.generator` |
 | Placeholder | `Support\Placeholders\TinyPlaceholderGenerator` | `placeholder.generator` |
 | Image extraction | `Support\Conversions\ImageGenerators\ImageGenerator` | `image_generators` (ordered list) |
 | Jobs | `Contracts\GeneratesConversion`, `Contracts\GeneratesResponsiveImages` | `jobs.*` |
