@@ -6,6 +6,8 @@ Opinionated Laravel 13 starter kit for building scalable APIs. Modular architect
 [![PHP](https://img.shields.io/badge/PHP-8.4-8892BF?style=flat-square)](composer.json)
 [![license](https://img.shields.io/github/license/thomiOmi/laravel-starterkit-api?style=flat-square)](LICENSE)
 
+> **Project status: pre-1.0 (alpha).** Public APIs, database schema, configuration, and documented behavior may change without a deprecation period. Pin a commit or tag if you depend on stability. This note is removed when 1.0 is released.
+
 ## Features
 
 - Modular architecture: self-contained modules under `modules/{Module}/` with their own routes, controllers, actions, payloads, models, and tests
