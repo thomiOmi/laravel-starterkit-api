@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
+use Modules\Media\Support\Downloaders\HostResolver;
+use Modules\Media\Tests\Feature\Support\FakeHostResolver;
 use Modules\Media\Tests\Feature\Support\FixedContentDownloaderFake;
 
 covers(DefaultDownloader::class);
@@ -17,6 +19,7 @@ describe('Media downloader', function (): void {
     beforeEach(function (): void {
         Storage::fake('public');
         Storage::fake('local');
+        app()->instance(HostResolver::class, new FakeHostResolver(['example.com' => ['93.184.216.34']]));
     });
 
     it('downloads a remote file and attaches it with the url basename', function (): void {
@@ -174,6 +177,50 @@ describe('Media downloader', function (): void {
 
         expect(fn (): mixed => $owner->addMediaFromUrl('https://localhost/image.jpg')->toMediaCollection('default'))
             ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+    });
+
+    it('rejects obfuscated private hosts without network access', function (string $url): void {
+        Http::fake();
+
+        $owner = loginAsUser();
+
+        expect(fn (): mixed => $owner->addMediaFromUrl($url)->toMediaCollection('default'))
+            ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+        Http::assertNothingSent();
+    })->with([
+        'ipv6 loopback' => ['https://[::1]/image.jpg'],
+        'ipv4 mapped ipv6' => ['https://[::ffff:127.0.0.1]/image.jpg'],
+        'integer ipv4' => ['https://2130706433/image.jpg'],
+        'hex ipv4' => ['https://0x7f000001/image.jpg'],
+        'short ipv4' => ['https://127.1/image.jpg'],
+    ]);
+
+    it('rejects hostnames that resolve to private addresses', function (string $addresses): void {
+        $resolved = explode(',', $addresses);
+        app()->instance(HostResolver::class, new FakeHostResolver(['internal.example' => $resolved]));
+        Http::fake();
+
+        $owner = loginAsUser();
+
+        expect(fn (): mixed => $owner->addMediaFromUrl('https://internal.example/image.jpg')->toMediaCollection('default'))
+            ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+        Http::assertNothingSent();
+    })->with([
+        'private only' => ['10.0.0.5'],
+        'mixed public and private' => ['93.184.216.34,10.0.0.5'],
+    ]);
+
+    it('rejects hostnames that cannot be resolved', function (): void {
+        Http::fake();
+
+        $owner = loginAsUser();
+
+        expect(fn (): mixed => $owner->addMediaFromUrl('https://does-not-exist.invalid/image.jpg')->toMediaCollection('default'))
+            ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+        Http::assertNothingSent();
     });
 
     it('uses a custom downloader from config', function (): void {

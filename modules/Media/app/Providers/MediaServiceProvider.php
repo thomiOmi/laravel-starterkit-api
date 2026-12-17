@@ -11,6 +11,8 @@ use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Console\Commands\MediaReprocessCommand;
 use Modules\Media\Support\Downloaders\DefaultDownloader;
+use Modules\Media\Support\Downloaders\DnsHostResolver;
+use Modules\Media\Support\Downloaders\HostResolver;
 use Modules\Media\Support\Downloaders\MediaDownloader;
 use Modules\Media\Support\FileNamer\DefaultFileNamer;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
@@ -91,6 +93,7 @@ class MediaServiceProvider extends ModuleServiceProvider
 
             return $strategy;
         });
+        $this->app->singleton(HostResolver::class, DnsHostResolver::class);
         $this->app->singleton(function (): MediaDownloader {
             $strategy = $this->resolveStrategy('media.downloader.class', DefaultDownloader::class, MediaDownloader::class);
             throw_unless($strategy instanceof MediaDownloader, InvalidArgumentException::class, 'Invalid media strategy instance configured for [media.downloader.class].');

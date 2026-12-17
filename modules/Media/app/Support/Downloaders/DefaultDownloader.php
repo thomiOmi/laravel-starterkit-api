@@ -21,6 +21,10 @@ use Throwable;
  */
 final readonly class DefaultDownloader implements MediaDownloader
 {
+    public function __construct(
+        private HostResolver $hostResolver,
+    ) {}
+
     #[Override]
     public function download(string $url, array $headers = []): array
     {
@@ -138,26 +142,41 @@ final readonly class DefaultDownloader implements MediaDownloader
             return true;
         }
 
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        // parse_url keeps the brackets around IPv6 literals, which
+        // FILTER_VALIDATE_IP does not accept.
+        $literal = trim($host, '[]');
+
+        if (filter_var($literal, FILTER_VALIDATE_IP) !== false) {
+            return $this->isNonPublicIp($literal);
         }
 
-        $records = dns_get_record($host, DNS_A | DNS_AAAA);
+        $addresses = $this->hostResolver->resolve($host);
 
-        // Unresolvable hosts fail open: the request itself will fail
-        // naturally. Only positively-identified private targets block.
-        if (! is_array($records)) {
-            return false;
+        // Fail closed: an unresolvable host cannot be checked, and the
+        // platform resolver may still reach it through the hosts file or a
+        // numeric shorthand such as 2130706433.
+        if ($addresses === []) {
+            return true;
         }
 
-        foreach ($records as $record) {
-            $ip = $record['ip'] ?? $record['ipv6'] ?? null;
+        return array_any($addresses, fn (string $address): bool => $this->isNonPublicIp($address));
+    }
 
-            if (! is_string($ip) || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                return true;
+    /**
+     * Whether the address is loopback, private, link-local, or reserved.
+     */
+    private function isNonPublicIp(string $ip): bool
+    {
+        // FILTER_FLAG_NO_PRIV_RANGE does not cover IPv4-mapped IPv6, so unwrap
+        // ::ffff:127.0.0.1 before applying the IPv4 range flags.
+        if (str_starts_with(strtolower($ip), '::ffff:')) {
+            $mapped = substr($ip, 7);
+
+            if (filter_var($mapped, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+                $ip = $mapped;
             }
         }
 
-        return false;
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
     }
 }
