@@ -100,7 +100,19 @@ describe('AVIF and HEIC conversion pipeline (observed behavior)', function (): v
             ->and($responsive)->toHaveKey(32);
     });
 
-    it('currently skips HEIC conversions and logs the failure', function (): void {
+    it('records the HEIC pipeline outcome for the active driver', function (): void {
+        $owner = mediaFormatOwner();
+        $file = UploadedFile::fake()->createWithContent('still.heic', mediaFormatBytes('heic'));
+
+        if (resolve(ConversionService::class)->supportsType('image/heic')) {
+            // The driver can decode HEIC but getimagesize cannot verify its
+            // dimensions, so the upload guard rejects it before decoding.
+            expect(fn (): mixed => $owner->addMedia($file)->toMediaCollection('gallery'))
+                ->toThrow(InvalidArgumentException::class, __('validation.media_dimensions_exceeded'));
+
+            return;
+        }
+
         $warnings = [];
 
         Log::shouldReceive('warning')->andReturnUsing(
@@ -109,10 +121,7 @@ describe('AVIF and HEIC conversion pipeline (observed behavior)', function (): v
             },
         );
 
-        $owner = mediaFormatOwner();
-
-        $media = $owner->addMedia(UploadedFile::fake()->createWithContent('still.heic', mediaFormatBytes('heic')))
-            ->toMediaCollection('gallery');
+        $media = $owner->addMedia($file)->toMediaCollection('gallery');
 
         $conversions = resolve(ConversionService::class)->generate($media);
         $responsive = resolve(GenerateResponsiveImagesAction::class)->handle($media);
