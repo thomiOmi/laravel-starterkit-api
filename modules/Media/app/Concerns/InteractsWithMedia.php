@@ -301,10 +301,10 @@ trait InteractsWithMedia
         }
 
         if ($conversion !== '') {
-            return $media->url($conversion);
+            return $media->getUrl($conversion);
         }
 
-        return $media->url();
+        return $media->getUrl();
     }
 
     public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string
@@ -316,10 +316,10 @@ trait InteractsWithMedia
         }
 
         if ($conversion !== '') {
-            return $media->url($conversion);
+            return $media->getUrl($conversion);
         }
 
-        return $media->url();
+        return $media->getUrl();
     }
 
     public function loadMedia(string $collection = 'default'): static
@@ -535,7 +535,7 @@ trait InteractsWithMedia
         $media = $this->getFirstMedia($collection);
 
         if ($media !== null) {
-            return $conversion !== '' ? $media->url($conversion) : $media->url();
+            return $conversion !== '' ? $media->getUrl($conversion) : $media->getUrl();
         }
 
         if (! $this instanceof Model) {

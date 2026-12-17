@@ -19,9 +19,4 @@ final class FixedUrlGeneratorFake implements MediaUrlGenerator
     {
         return 'https://cdn.example.test/'.$media->file_name.'?expires='.$expiration->getTimestamp().($conversion !== '' ? '&conversion='.$conversion : '');
     }
-
-    public function getTemporaryUrlForMinutes(Media $media, int $ttlMinutes, string $conversion = ''): string
-    {
-        return $this->getTemporaryUrl($media, now()->addMinutes($ttlMinutes), $conversion);
-    }
 }

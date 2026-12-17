@@ -137,11 +137,9 @@ $model->loadMedia('gallery');                  // eager-load the relation
 On a media item:
 
 ```php
-$media->url();                 // null for private media
-$media->url('thumb');          // null when the conversion is not generated
-$media->getUrl();              // alias of url()
-$media->getFullUrl('thumb');   // alias of url('thumb')
-$media->getFullUrlOrFallback(null, '/images/placeholder.webp'); // url() or the fallback
+$media->getUrl();              // null for private media
+$media->getUrl('thumb');       // null when the conversion is not generated
+$media->getFullUrl('thumb');   // absolute URL, including the application domain
 $media->getAvailableUrl(['thumb', 'medium']); // first available, then original
 $media->getPath();             // original path
 $media->getPath('thumb');      // conversion path (null when not generated)

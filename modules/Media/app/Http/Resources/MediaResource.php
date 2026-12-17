@@ -62,7 +62,7 @@ class MediaResource extends JsonResource
         $generatedConversions = is_array($media->generated_conversions) ? $media->generated_conversions : [];
 
         foreach ($generatedConversions as $name => $generated) {
-            $conversions[(string) $name] = (bool) $generated ? $media->url((string) $name) : null;
+            $conversions[(string) $name] = (bool) $generated ? $media->getUrl((string) $name) : null;
         }
 
         // Prefer the eager-loaded morph owner to avoid N+1; resolvedOwner()
@@ -147,7 +147,7 @@ class MediaResource extends JsonResource
              *
              * @example https://cdn.example.com/media/gallery/01j9z6v8m3k4q2w7x1y0a5b6cd.webp
              */
-            'url' => $this->resolvedUrl ?? $media->url() ?? $fallbackUrl,
+            'url' => $this->resolvedUrl ?? $media->getUrl() ?? $fallbackUrl,
             /**
              * Fallback URL declared by the owning collection, if any.
              *

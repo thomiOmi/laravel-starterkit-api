@@ -195,7 +195,7 @@ describe('POST /api/v1/media', function (): void {
         $media = Media::query()->sole();
 
         expect($media->disk)->toBe('local')
-            ->and($media->url())->toBeNull();
+            ->and($media->getUrl())->toBeNull();
 
         Storage::disk('local')->assertExists($media->getPath() ?? '');
         Storage::disk('public')->assertMissing($media->getPath() ?? '');

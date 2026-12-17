@@ -203,7 +203,7 @@ describe('media phase 3 sources and trait behavior', function (): void {
         expect($owner->getMedia('*'))->toHaveCount(2)
             ->and($owner->hasMedia('*'))->toBeTrue()
             ->and($owner->getLastMedia('gallery')?->id)->toBe($second->id)
-            ->and($owner->getLastMediaUrl('gallery'))->toBe($second->url());
+            ->and($owner->getLastMediaUrl('gallery'))->toBe($second->getUrl());
 
         $owner->loadMedia('gallery');
         expect($owner->relationLoaded('media'))->toBeTrue()

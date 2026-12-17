@@ -271,9 +271,22 @@ describe('Media generators config', function (): void {
         $media = MediaFactory::new()->public()->createOne();
         $expiration = now()->addMinutes(15);
 
-        expect($media->url())->toBe('https://cdn.example.test/'.$media->file_name)
+        expect($media->getUrl())->toBe('https://cdn.example.test/'.$media->file_name)
             ->and($media->getTemporaryUrl($expiration))->toBe('https://cdn.example.test/'.$media->file_name.'?expires='.$expiration->timestamp)
             ->and(resolve(MediaUrlGenerator::class)->getUrl($media))->toBe('https://cdn.example.test/'.$media->file_name);
+    });
+
+    it('resolves the full url against the application url', function (): void {
+        config(['filesystems.disks.relative' => [
+            'driver' => 'local',
+            'root' => storage_path('app/relative'),
+            'url' => '/relative',
+        ]]);
+
+        $media = MediaFactory::new()->public()->createOne(['disk' => 'relative']);
+
+        expect($media->getUrl())->toBe('/relative/'.$media->getPath())
+            ->and($media->getFullUrl())->toBe(url('/relative/'.$media->getPath()));
     });
 
     it('appends a version query string when version_urls is enabled', function (): void {
@@ -281,13 +294,13 @@ describe('Media generators config', function (): void {
 
         $media = MediaFactory::new()->public()->createOne();
 
-        expect($media->url() ?? '')->toMatch('/\?v=\d+$/');
+        expect($media->getUrl() ?? '')->toMatch('/\?v=\d+$/');
     });
 
     it('omits the version query string by default', function (): void {
         $media = MediaFactory::new()->public()->createOne();
 
-        expect($media->url() ?? '')->not->toContain('?v=');
+        expect($media->getUrl() ?? '')->not->toContain('?v=');
     });
 
     it('uses the configured default lifetime for signed urls', function (): void {

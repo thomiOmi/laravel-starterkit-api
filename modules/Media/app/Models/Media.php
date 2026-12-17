@@ -326,10 +326,10 @@ class Media extends Model
      * Get the public URL for the media, or null for private media.
      * When a conversion name is provided, returns the conversion URL if it exists, otherwise null.
      *
-     * This is the canonical URL accessor; getUrl() and getFullUrl() are
-     * aliases and getFullUrlOrFallback() adds a fallback.
+     * This is the canonical URL accessor; getFullUrl() guarantees an
+     * absolute URL. The name follows Spatie's media library.
      */
-    public function url(?string $conversion = null): ?string
+    public function getUrl(?string $conversion = null): ?string
     {
         if (! $this->isPublic()) {
             return null;
@@ -342,12 +342,6 @@ class Media extends Model
         }
 
         return $this->versionedUrl($url);
-    }
-
-    /** Alias of url() (null for private media or missing conversions). */
-    public function getUrl(?string $conversion = null): ?string
-    {
-        return $this->url($conversion);
     }
 
     /**
@@ -384,10 +378,18 @@ class Media extends Model
         return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration, $conversion);
     }
 
-    /** Alias of url(). */
+    /**
+     * Get an absolute URL, including the application domain.
+     *
+     * getUrl() returns whatever the disk returns, which may already be
+     * absolute; this method runs it through the URL generator so a relative
+     * disk URL gains the application domain.
+     */
     public function getFullUrl(?string $conversion = null): ?string
     {
-        return $this->url($conversion);
+        $url = $this->getUrl($conversion);
+
+        return $url === null ? null : url($url);
     }
 
     /** Get the stored path of the original or of a named conversion. */
@@ -473,17 +475,6 @@ class Media extends Model
     }
 
     /**
-     * Get the URL, or the given fallback when it is unavailable.
-     *
-     * The fallback covers both private media (url() is always null) and a
-     * conversion that has not been generated.
-     */
-    public function getFullUrlOrFallback(?string $conversion = null, ?string $fallback = null): ?string
-    {
-        return $this->url($conversion) ?? $fallback;
-    }
-
-    /**
      * Human-readable size of the stored file (e.g. "1.5 MB").
      *
      * @return Attribute<string, never>
@@ -504,14 +495,14 @@ class Media extends Model
     public function getAvailableUrl(array $conversions = []): ?string
     {
         foreach ($conversions as $conversion) {
-            $url = $this->url($conversion);
+            $url = $this->getUrl($conversion);
 
             if ($url !== null) {
                 return $url;
             }
         }
 
-        return $this->url();
+        return $this->getUrl();
     }
 
     /**

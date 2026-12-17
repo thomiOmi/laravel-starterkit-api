@@ -196,7 +196,7 @@ final readonly class UploadMediaAction
             metadata: $metadata,
         );
 
-        return ['media' => $media, 'url' => $media->url()];
+        return ['media' => $media, 'url' => $media->getUrl()];
     }
 
     /**
@@ -259,7 +259,7 @@ final readonly class UploadMediaAction
             metadata: $dimensions ?? [],
         );
 
-        return ['media' => $media, 'url' => $media->url()];
+        return ['media' => $media, 'url' => $media->getUrl()];
     }
 
     /**
