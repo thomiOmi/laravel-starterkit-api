@@ -49,13 +49,27 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
             return;
         }
 
+        $version = (string) $media->file_name;
+
         try {
             $media->markProcessing();
-            $generator->generateNamed($media, $this->conversionName);
+            $generator->generateNamed($media, $this->conversionName, $version);
+
+            $fresh = $media->fresh();
+
+            if (! $fresh instanceof Media || $fresh->file_name !== $version) {
+                Log::info('Media conversion skipped: media was replaced.', [
+                    'media_id' => $this->mediaId,
+                    'conversion' => $this->conversionName,
+                ]);
+
+                return;
+            }
+
             $generator->refreshStatus(
-                $media,
-                $generator->configuredNames($media),
-                awaitResponsive: $generator->responsiveTargetNames($media) !== [],
+                $fresh,
+                $generator->configuredNames($fresh),
+                awaitResponsive: $generator->responsiveTargetNames($fresh) !== [],
                 responsiveCompleted: false,
                 started: true,
             );

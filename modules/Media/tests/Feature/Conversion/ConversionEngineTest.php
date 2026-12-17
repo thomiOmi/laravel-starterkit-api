@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -15,9 +16,11 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
+use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
 
 covers(ConversionService::class);
@@ -275,5 +278,29 @@ describe('media phase 4 conversion engine', function (): void {
         $decoded = $manager->decodeBinary((string) $response->getContent());
 
         expect($decoded->count())->toBe(1);
+    });
+
+    it('ignores a conversion result from a replaced media version', function (): void {
+        $owner = phase4Owner();
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.png', 100, 80))->toMediaCollection('gallery');
+
+        $stale = Media::query()->findOrFail($media->id);
+        $staleVersion = (string) $stale->file_name;
+
+        $media->forceFill([
+            'file_name' => 'replacement.png',
+            'generated_conversions' => (object) [],
+        ])->save();
+
+        Event::fake([ConversionHasBeenCompleted::class]);
+
+        $service = resolve(ConversionService::class);
+        $definition = $service->definitionsFor($stale)['thumb'] ?? null;
+        throw_unless($definition instanceof Conversion, RuntimeException::class, 'Thumb conversion was not defined.');
+
+        expect($service->generateOne($stale, $definition, $staleVersion))->toBeFalse()
+            ->and($media->fresh()?->hasGeneratedConversion('thumb'))->toBeFalse();
+
+        Event::assertNotDispatched(ConversionHasBeenCompleted::class);
     });
 });

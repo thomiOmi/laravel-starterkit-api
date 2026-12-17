@@ -136,7 +136,7 @@ final readonly class ConversionService
      * Returns null when the conversion is not defined or not eligible for
      * this media, and false when generation was attempted but failed.
      */
-    public function generateNamed(Media $media, string $name): ?bool
+    public function generateNamed(Media $media, string $name, ?string $expectedFileName = null): ?bool
     {
         $definitions = $this->definitionsFor($media);
 
@@ -144,19 +144,19 @@ final readonly class ConversionService
             return null;
         }
 
-        return $this->generateOne($media, $definitions[$name]);
+        return $this->generateOne($media, $definitions[$name], $expectedFileName);
     }
 
     /**
      * Generate one conversion definition into its conventional storage path.
      */
-    public function generateOne(Media $media, Conversion $conversion): bool
+    public function generateOne(Media $media, Conversion $conversion, ?string $expectedFileName = null): bool
     {
         $disk = $media->conversions_disk ?? $media->disk;
         $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         $targetPath = $media->getConversionsDirectory().'/'.$stem.'.'.$this->outputExtension($media, $conversion);
 
-        return $this->generateToPath($media, $conversion, $targetPath, $disk);
+        return $this->generateToPath($media, $conversion, $targetPath, $disk, $expectedFileName);
     }
 
     /**
@@ -165,7 +165,7 @@ final readonly class ConversionService
      * Used by the on-demand modifier endpoint, which writes into the derived
      * cache directory instead of the named conversions directory.
      */
-    public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk): bool
+    public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk, ?string $expectedFileName = null): bool
     {
         $this->initializeFlags($media);
         $tempPath = null;
@@ -209,10 +209,13 @@ final readonly class ConversionService
             $stored = Storage::disk($disk)->put($targetPath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
             throw_if($stored === false, RuntimeException::class, __('validation.media_store_failed'));
 
-            $this->setFlag($media, $conversion->name, true);
-            event(new ConversionHasBeenCompleted($media, $conversion, true));
+            if ($this->setFlag($media, $conversion->name, true, $expectedFileName)) {
+                event(new ConversionHasBeenCompleted($media, $conversion, true));
 
-            return true;
+                return true;
+            }
+
+            return false;
         } catch (Throwable $throwable) {
             // Failures before ConversionWillStart (unreadable/missing source)
             // are infrastructure failures: let the caller (queue job) retry
@@ -225,8 +228,9 @@ final readonly class ConversionService
                 'error' => $throwable->getMessage(),
             ]);
 
-            $this->setFlag($media, $conversion->name, false);
-            event(new ConversionHasBeenCompleted($media, $conversion, false));
+            if ($this->setFlag($media, $conversion->name, false, $expectedFileName)) {
+                event(new ConversionHasBeenCompleted($media, $conversion, false));
+            }
 
             return false;
         } finally {
@@ -695,9 +699,30 @@ final readonly class ConversionService
         }
     }
 
-    private function setFlag(Media $media, string $name, bool $generated): void
+    private function setFlag(Media $media, string $name, bool $generated, ?string $expectedFileName = null): bool
     {
-        DB::table($media->getTable())->where('id', $media->getKey())->update(['generated_conversions->'.$name => $generated]);
+        $query = DB::table($media->getTable())->where('id', $media->getKey());
+
+        if ($expectedFileName !== null) {
+            $query->where('file_name', $expectedFileName);
+        }
+
+        $query->update(['generated_conversions->'.$name => $generated]);
+
+        // MySQL reports 0 affected rows when the value did not change, so the
+        // row is re-read instead of trusting the update count.
+        $fresh = Media::query()->find($media->getKey());
+
+        if (! $fresh instanceof Media) {
+            return false;
+        }
+
+        if ($expectedFileName !== null && $fresh->file_name !== $expectedFileName) {
+            return false;
+        }
+
         $media->refresh();
+
+        return true;
     }
 }
