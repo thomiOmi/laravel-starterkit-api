@@ -125,6 +125,9 @@ trait InteractsWithMedia
             ->markDiskSource($diskName, $key);
     }
 
+    /**
+     * @param  string|array<int, string>  ...$allowedMimeTypes
+     */
     public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder
     {
         $payload = $data;
@@ -141,7 +144,7 @@ trait InteractsWithMedia
 
         foreach ($allowedMimeTypes as $allowedMimeType) {
             foreach (is_array($allowedMimeType) ? $allowedMimeType : [$allowedMimeType] as $mimeType) {
-                if (is_string($mimeType) && $mimeType !== '') {
+                if ($mimeType !== '') {
                     $allowed[] = $mimeType;
                 }
             }
