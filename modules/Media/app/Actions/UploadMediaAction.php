@@ -180,7 +180,7 @@ final readonly class UploadMediaAction
             conversionsDisk: $conversionsDisk,
             fullPath: $fullPath,
             mimeType: $image->mimeType(),
-            size: (int) Storage::disk($disk)->size($fullPath),
+            size: $this->storedSize($disk, $fullPath),
             metadata: $metadata,
         );
 
@@ -276,6 +276,29 @@ final readonly class UploadMediaAction
         }
 
         return $target;
+    }
+
+    /**
+     * Read the size of a just-stored file, removing it again on failure.
+     *
+     * The size is read after the bytes were written but before the row is
+     * persisted, so a storage failure here would otherwise leave an orphan
+     * that is not referenced anywhere.
+     */
+    private function storedSize(string $disk, string $path): int
+    {
+        try {
+            return (int) Storage::disk($disk)->size($path);
+        } catch (Throwable $throwable) {
+            try {
+                Storage::disk($disk)->delete($path);
+            } catch (Throwable) {
+                // Keep the original failure: an orphaned file is recoverable
+                // through media:cleanup, a masked exception is not.
+            }
+
+            throw $throwable;
+        }
     }
 
     /**

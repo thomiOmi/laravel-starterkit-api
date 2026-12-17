@@ -296,7 +296,7 @@ final readonly class ConversionService
             $modes[$name] = $this->resolveMode($definition, $forceQueued, $queueName);
         }
 
-        $responsiveMode = $this->resolveResponsiveMode($queueName, $forceQueued);
+        $responsiveMode = $this->resolveMode(null, $forceQueued, $queueName);
         $hasAsync = in_array('queued', $modes, true) || in_array('deferred', $modes, true)
             || ($responsivePlanned && $responsiveMode === 'queued');
         $hasInline = in_array('nonQueued', $modes, true)
@@ -347,9 +347,12 @@ final readonly class ConversionService
     }
 
     /**
+     * Queue mode for a conversion, or for responsive generation when no
+     * definition is given.
+     *
      * @return 'queued'|'nonQueued'|'deferred'
      */
-    private function resolveMode(Conversion $definition, ?bool $forceQueued, ?string $queueName = null): string
+    private function resolveMode(?Conversion $definition, ?bool $forceQueued, ?string $queueName = null): string
     {
         if ($forceQueued === true) {
             return 'queued';
@@ -359,7 +362,7 @@ final readonly class ConversionService
             return 'nonQueued';
         }
 
-        if ($definition->queueMode !== 'default') {
+        if ($definition instanceof Conversion && $definition->queueMode !== 'default') {
             return $definition->queueMode;
         }
 
@@ -373,48 +376,13 @@ final readonly class ConversionService
         return config()->boolean('media.queue.conversions_by_default', true) ? 'queued' : 'nonQueued';
     }
 
-    /**
-     * @return 'queued'|'nonQueued'
-     */
-    private function resolveResponsiveMode(?string $queueName, ?bool $forceQueued): string
-    {
-        if ($forceQueued === true) {
-            return 'queued';
-        }
-
-        if ($forceQueued === false) {
-            return 'nonQueued';
-        }
-
-        if (is_string($queueName) && $queueName !== '') {
-            return 'queued';
-        }
-
-        return config()->boolean('media.queue.conversions_by_default', true) ? 'queued' : 'nonQueued';
-    }
-
     private function dispatchConversionJob(Media $media, string $name, ?string $queueName): void
     {
         $class = $this->jobClass('generate_conversion', GenerateConversionJob::class, GeneratesConversion::class);
         $job = app()->makeWith($class, ['mediaId' => $media->id, 'conversionName' => $name]);
         throw_unless($job instanceof GeneratesConversion, RuntimeException::class, 'The configured conversion job must implement GeneratesConversion.');
 
-        $pending = dispatch($job);
-        $connection = config()->string('media.queue.connection', '');
-
-        if ($connection !== '') {
-            $pending->onConnection($connection);
-        }
-
-        $effectiveQueue = $queueName ?? config()->string('media.queue.name', '');
-
-        if ($effectiveQueue !== '') {
-            $pending->onQueue($effectiveQueue);
-        }
-
-        if (config()->boolean('media.queue.after_commit', true)) {
-            $pending->afterCommit();
-        }
+        $this->dispatchJob($job, $queueName);
     }
 
     private function dispatchResponsiveJob(Media $media, ?string $queueName, ?string $conversionName = null): void
@@ -423,6 +391,15 @@ final readonly class ConversionService
         $job = app()->makeWith($class, ['mediaId' => $media->id, 'conversionName' => $conversionName]);
         throw_unless($job instanceof GeneratesResponsiveImages, RuntimeException::class, 'The configured responsive job must implement GeneratesResponsiveImages.');
 
+        $this->dispatchJob($job, $queueName);
+    }
+
+    /**
+     * Dispatch a media job on the configured connection, queue, and commit
+     * timing.
+     */
+    private function dispatchJob(object $job, ?string $queueName): void
+    {
         $pending = dispatch($job);
         $connection = config()->string('media.queue.connection', '');
 

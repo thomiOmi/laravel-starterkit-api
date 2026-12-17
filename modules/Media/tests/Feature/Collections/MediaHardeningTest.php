@@ -211,6 +211,19 @@ describe('Media hardening', function (): void {
                 ->and(Storage::disk('public')->allFiles('avatars'))->toBe(['avatars/taken.webp']);
         });
 
+        it('removes the processed file when the stored size cannot be read', function (): void {
+            $disk = Mockery::mock(Storage::disk('local'))->makePartial();
+            $disk->shouldReceive('size')->andThrow(new RuntimeException('disk unavailable'));
+            Storage::set('local', $disk);
+
+            $user = loginAsUser();
+
+            expect(fn (): mixed => $user->addMedia(UploadedFile::fake()->image('photo.jpg', 20, 20))->toMediaCollection('default'))
+                ->toThrow(RuntimeException::class, 'disk unavailable')
+                ->and(Media::query()->count())->toBe(0)
+                ->and(Storage::disk('local')->allFiles())->toBeEmpty();
+        });
+
         it('removes the raw file when the database write fails validation after storing', function (): void {
             config(['media.storage.file_namer' => EvilPhpFileNamerFake::class]);
             config(['media.limits.allowed_extensions' => ['txt']]);
