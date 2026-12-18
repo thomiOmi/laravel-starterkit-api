@@ -24,7 +24,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
-use InvalidArgumentException;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
@@ -37,10 +36,9 @@ use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
 use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\TemporaryFiles;
-use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use RuntimeException;
 
 /**
@@ -272,7 +270,7 @@ class Media extends Model
 
         $directory = $this->getConversionsDirectory();
         $disk = Storage::disk($this->conversions_disk ?? $this->disk);
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
 
         // One directory listing per media instance: the resource resolves a
         // URL for every generated conversion, which would otherwise list the
@@ -336,7 +334,7 @@ class Media extends Model
             return null;
         }
 
-        $url = resolve(MediaUrlGenerator::class)->getUrl($this, $conversion ?? '');
+        $url = resolve(MediaManager::class)->urlGenerator()->getUrl($this, $conversion ?? '');
 
         if ($url === null) {
             return null;
@@ -372,11 +370,11 @@ class Media extends Model
     /**
      * Get a temporary URL for the media file or a named conversion.
      *
-     * The configured MediaUrlGenerator builds the URL, which expires at the given moment.
+     * The configured URL generator builds the URL, which expires at the given moment.
      */
     public function getTemporaryUrl(DateTimeInterface $expiration, string $conversion = ''): string
     {
-        return resolve(MediaUrlGenerator::class)->getTemporaryUrl($this, $expiration, $conversion);
+        return resolve(MediaManager::class)->urlGenerator()->getTemporaryUrl($this, $expiration, $conversion);
     }
 
     /**
@@ -465,27 +463,7 @@ class Media extends Model
      */
     private function resolvePathGenerator(): MediaPathGenerator
     {
-        /** @var array<array-key, mixed> $overrides */
-        $overrides = config()->array('media.storage.custom_path_generators', []);
-
-        $modelType = $this->model_type;
-
-        if (is_string($modelType) && $modelType !== '' && array_key_exists($modelType, $overrides)) {
-            $class = $overrides[$modelType];
-
-            throw_unless(is_string($class) && is_a($class, MediaPathGenerator::class, true), InvalidArgumentException::class, 'Invalid media path generator class configured for model type ['.$modelType.'].');
-
-            $custom = resolve($class);
-
-            throw_unless($custom instanceof MediaPathGenerator, InvalidArgumentException::class, 'Invalid media path generator class configured for model type ['.$modelType.'].');
-
-            return $custom;
-        }
-
-        /** @var MediaPathGenerator $generator */
-        $generator = resolve(MediaPathGenerator::class);
-
-        return $generator;
+        return resolve(MediaManager::class)->pathGenerator($this->model_type);
     }
 
     /**

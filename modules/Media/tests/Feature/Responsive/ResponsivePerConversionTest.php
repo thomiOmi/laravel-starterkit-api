@@ -17,7 +17,7 @@ use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\WidthCalculator\FileSizeOptimizedWidthCalculator;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\Placeholders\DominantColorPlaceholder;
 use Modules\Media\Tests\Feature\Support\AlwaysPlaceholderGeneratorFake;
 
@@ -156,7 +156,7 @@ describe('media phase 5 responsive images', function (): void {
         $conversion->format('png')->quality(90)->withResponsiveImages();
 
         $conversionDisk = $media->conversions_disk ?? $media->disk;
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         Storage::disk($conversionDisk)->put(
             $media->getConversionsDirectory().'/'.$stem.'.png',
             (string) UploadedFile::fake()->image('seed.png', 300, 150)->getContent(),

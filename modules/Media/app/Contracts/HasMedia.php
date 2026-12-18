@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\Media\Contracts;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
-use Modules\Media\Models\Collections\MediaCollection as MediaCollectionResult;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 
@@ -146,8 +146,9 @@ interface HasMedia
 
     /**
      * @param  array<string, mixed>|callable(Media): bool  $filters
+     * @return Collection<int, Media>
      */
-    public function getMedia(string $collection = 'default', array|callable $filters = []): MediaCollectionResult;
+    public function getMedia(string $collection = 'default', array|callable $filters = []): Collection;
 
     /**
      * @param  array<string, mixed>|callable(Media): bool  $filters
@@ -180,34 +181,6 @@ interface HasMedia
      * Delete the model while keeping its media records and files untouched.
      */
     public function deletePreservingMedia(): bool;
-
-    /**
-     * Queue an attachment made while the model is not saved yet.
-     *
-     * @internal Called by FileAdder; not part of the public media API.
-     */
-    public function queuePendingMedia(FileAdder $adder, string $collection, ?string $disk): void;
-
-    /**
-     * Complete queued attachments of an unsaved model once it is saved.
-     *
-     * @internal Called by the trait's saved hook; not part of the public media API.
-     */
-    public function flushPendingMedia(): void;
-
-    /**
-     * Clean up owned media after the model was deleted.
-     *
-     * @internal Called by the trait's deleted hook; not part of the public media API.
-     */
-    public function handleMediaAfterModelDeleted(): void;
-
-    /**
-     * Clean up owned media after the model was force-deleted.
-     *
-     * @internal Called by the trait's forceDeleted listener; not part of the public media API.
-     */
-    public function handleMediaAfterModelForceDeleted(): void;
 
     /** Delete all media in a collection and return the deleted count. */
     public function clearMediaCollection(string $collection = 'default'): int;

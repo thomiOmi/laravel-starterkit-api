@@ -13,7 +13,7 @@ use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Http\Controllers\V1\MediaFileController;
 use Modules\Media\Http\Controllers\V1\MediaUpdateController;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 
 covers(MediaUpdateController::class);
 covers(MediaFileController::class);
@@ -111,7 +111,7 @@ describe('media phase 6 http and commands', function (): void {
             'conversions_disk' => 'unsigned',
             'generated_conversions' => ['thumbnail' => true],
         ]);
-        $fileName = resolve(MediaFileNamer::class)
+        $fileName = resolve(MediaManager::class)->fileNamer()
             ->conversionFileName($media->file_name, new Conversion('thumbnail'));
         Storage::disk('unsigned')->put($media->getConversionsDirectory().'/'.basename($fileName), 'conversion-bytes');
 

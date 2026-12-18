@@ -27,8 +27,8 @@ use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
 use Modules\Media\Support\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Support\Conversions\Manipulations;
 use Modules\Media\Support\Detection\AnimatedImage;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
 use Modules\Media\Support\Image\MediaImageConfig;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\StorageOptions;
 use Modules\Media\Support\TemporaryFiles;
 use RuntimeException;
@@ -153,7 +153,7 @@ final readonly class ConversionService
     public function generateOne(Media $media, Conversion $conversion, ?string $expectedFileName = null): bool
     {
         $disk = $media->conversions_disk ?? $media->disk;
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         $targetPath = $media->getConversionsDirectory().'/'.$stem.'.'.$this->outputExtension($media, $conversion);
 
         return $this->generateToPath($media, $conversion, $targetPath, $disk, $expectedFileName);

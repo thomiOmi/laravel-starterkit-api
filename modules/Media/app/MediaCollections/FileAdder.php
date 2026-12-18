@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Contracts\HasMedia;
@@ -247,6 +248,8 @@ final class FileAdder
     public function toMediaCollection(string $collection = 'default', ?string $disk = null): Media
     {
         if (! $this->flushingPending && ! $this->model->exists && $this->model instanceof HasMedia) {
+            throw_unless(method_exists($this->model, 'queuePendingMedia'), LogicException::class, 'InteractsWithMedia must be used on models that queue pending media.');
+
             $this->model->queuePendingMedia($this, $collection, $disk);
 
             $placeholder = new Media(['collection_name' => $collection]);

@@ -19,7 +19,7 @@ use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 
 covers(GenerateResponsiveImagesAction::class);
 
@@ -210,7 +210,7 @@ describe('Media responsive images', function (): void {
         $conversion->format('png');
 
         $conversionDisk = $media->conversions_disk ?? $media->disk;
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         Storage::disk($conversionDisk)->put(
             $media->getConversionsDirectory().'/'.$stem.'.png',
             (string) UploadedFile::fake()->image('conversion.png', 200, 100)->getContent(),

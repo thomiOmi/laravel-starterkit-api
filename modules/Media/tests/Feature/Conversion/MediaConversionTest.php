@@ -10,7 +10,7 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 
 describe('Media conversions', function (): void {
     beforeEach(function (): void {
@@ -57,7 +57,7 @@ describe('Media conversions', function (): void {
             'generated_conversions' => ['thumbnail' => true, 'medium' => false],
         ]);
 
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, new Conversion('thumbnail')), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, new Conversion('thumbnail')), PATHINFO_FILENAME);
         Storage::disk($media->disk)->put($media->getConversionsDirectory().'/'.$stem.'.webp', 'conversion');
 
         expect($media->getAvailableUrl(['medium', 'thumbnail']))->toBe($media->getUrl('thumbnail'))

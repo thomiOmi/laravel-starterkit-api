@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\DeleteMediaAction;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
-use Modules\Media\Support\FileRemover\MediaFileRemover;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Tests\Feature\Support\RecordingFileRemoverSpy;
 
 covers(DefaultFileRemover::class);
@@ -26,7 +26,7 @@ describe('Media parity batch', function (): void {
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
         Storage::disk('public')->put('conversions/derived/'.$media->id.'/thumb.webp', 'variant');
 
-        resolve(MediaFileRemover::class)->removeAllFiles($media);
+        resolve(MediaManager::class)->fileRemover()->removeAllFiles($media);
 
         Storage::disk('public')->assertMissing($media->getPath() ?? '');
         Storage::disk('public')->assertMissing('conversions/derived/'.$media->id.'/thumb.webp');
@@ -37,7 +37,7 @@ describe('Media parity batch', function (): void {
         $media = MediaFactory::new()->createOne(['conversions_disk' => 'attachments']);
         Storage::disk('attachments')->put('conversions/derived/'.$media->id.'/thumb.webp', 'variant');
 
-        resolve(MediaFileRemover::class)->removeAllFiles($media);
+        resolve(MediaManager::class)->fileRemover()->removeAllFiles($media);
 
         Storage::disk('attachments')->assertMissing('conversions/derived/'.$media->id.'/thumb.webp');
     });

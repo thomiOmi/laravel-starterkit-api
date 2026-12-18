@@ -8,13 +8,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\Downloaders\MediaDownloader;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\FileRemover\MediaFileRemover;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
-use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
 use Modules\Media\Tests\Feature\Support\FixedUrlGeneratorFake;
 use Modules\Media\Tests\Feature\Support\FlatCustomPathGenerator;
@@ -78,18 +75,18 @@ describe('Media generators config', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
     });
 
-    it('throws for invalid strategy classes in config', function (string $configKey, string $contract): void {
+    it('throws for invalid strategy classes in config', function (string $configKey, string $accessor): void {
         config([$configKey => stdClass::class, 'media.scanner.enabled' => true]);
-        $this->app->forgetInstance($contract);
+        $this->app->forgetInstance(MediaManager::class);
 
-        expect(fn (): mixed => resolve($contract))
+        expect(fn (): mixed => resolve(MediaManager::class)->{$accessor}())
             ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
     })->with([
-        'url generator' => ['media.urls.generator', MediaUrlGenerator::class],
-        'file namer' => ['media.storage.file_namer', MediaFileNamer::class],
-        'downloader' => ['media.downloader.driver', MediaDownloader::class],
-        'file remover' => ['media.storage.file_remover', MediaFileRemover::class],
-        'scanner' => ['media.scanner.driver', MediaScanner::class],
+        'url generator' => ['media.urls.generator', 'urlGenerator'],
+        'file namer' => ['media.storage.file_namer', 'fileNamer'],
+        'downloader' => ['media.downloader.driver', 'downloader'],
+        'file remover' => ['media.storage.file_remover', 'fileRemover'],
+        'scanner' => ['media.scanner.driver', 'scanner'],
     ]);
 
     it('throws for invalid per-model path generator config classes', function (): void {
@@ -151,18 +148,18 @@ describe('Media generators config', function (): void {
     it('fails when the no-op scanner is enabled in production', function (): void {
         config(['media.scanner.enabled' => true]);
         $this->app->instance('env', 'production');
-        $this->app->forgetInstance(MediaScanner::class);
+        $this->app->forgetInstance(MediaManager::class);
 
-        expect(fn (): MediaScanner => resolve(MediaScanner::class))
+        expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
     });
 
     it('fails when scanning is disabled in production', function (): void {
         config(['media.scanner.enabled' => false]);
         $this->app->instance('env', 'production');
-        $this->app->forgetInstance(MediaScanner::class);
+        $this->app->forgetInstance(MediaManager::class);
 
-        expect(fn (): MediaScanner => resolve(MediaScanner::class))
+        expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
     });
 
@@ -278,7 +275,7 @@ describe('Media generators config', function (): void {
 
         expect($media->getUrl())->toBe('https://cdn.example.test/'.$media->file_name)
             ->and($media->getTemporaryUrl($expiration))->toBe('https://cdn.example.test/'.$media->file_name.'?expires='.$expiration->timestamp)
-            ->and(resolve(MediaUrlGenerator::class)->getUrl($media))->toBe('https://cdn.example.test/'.$media->file_name);
+            ->and(resolve(MediaManager::class)->urlGenerator()->getUrl($media))->toBe('https://cdn.example.test/'.$media->file_name);
     });
 
     it('resolves the full url against the application url', function (): void {

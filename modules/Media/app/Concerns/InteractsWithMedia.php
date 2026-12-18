@@ -20,10 +20,9 @@ use Modules\Media\Events\CollectionHasBeenCleared;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\MediaCollections\MediaSourceFactory;
-use Modules\Media\Models\Collections\MediaCollection as MediaCollectionResult;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\Downloaders\MediaDownloader;
+use Modules\Media\Support\MediaManager;
 
 /**
  * Provides media relationship and helper methods for owning models.
@@ -50,13 +49,13 @@ trait InteractsWithMedia
         // and registering it earlier trips Eloquent's boot re-entrancy guard.
         static::whenBooted(static function (): void {
             static::saved(static function (Model $model): void {
-                if ($model instanceof HasMediaContract) {
+                if ($model instanceof HasMediaContract && method_exists($model, 'flushPendingMedia')) {
                     $model->flushPendingMedia();
                 }
             });
 
             static::deleted(static function (Model $model): void {
-                if ($model instanceof HasMediaContract) {
+                if ($model instanceof HasMediaContract && method_exists($model, 'handleMediaAfterModelDeleted')) {
                     $model->handleMediaAfterModelDeleted();
                 }
             });
@@ -68,7 +67,7 @@ trait InteractsWithMedia
 
             if ($dispatcher !== null) {
                 $dispatcher->listen('eloquent.forceDeleted: '.static::class, static function (Model $model): void {
-                    if ($model instanceof HasMediaContract) {
+                    if ($model instanceof HasMediaContract && method_exists($model, 'handleMediaAfterModelForceDeleted')) {
                         $model->handleMediaAfterModelForceDeleted();
                     }
                 });
@@ -187,7 +186,7 @@ trait InteractsWithMedia
      */
     public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder
     {
-        $downloaded = resolve(MediaDownloader::class)->download($url, $headers);
+        $downloaded = resolve(MediaManager::class)->downloader()->download($url, $headers);
         $file = new UploadedFile($downloaded['path'], $filename ?? $downloaded['filename'], $downloaded['mime_type'], null, true);
 
         return $this->addMedia($file)->markOwnedTempPath($downloaded['path']);
@@ -219,13 +218,14 @@ trait InteractsWithMedia
      * notation); a callable receives each media item.
      *
      * @param  array<string, mixed>|callable(Media): bool  $filters
+     * @return Collection<int, Media>
      */
-    public function getMedia(string $collection = 'default', array|callable $filters = []): MediaCollectionResult
+    public function getMedia(string $collection = 'default', array|callable $filters = []): Collection
     {
         $media = $this->mediaQuery($collection)->ordered()->get();
 
         if ($filters === []) {
-            return new MediaCollectionResult($media->all());
+            return $media;
         }
 
         $callback = is_array($filters)
@@ -236,7 +236,7 @@ trait InteractsWithMedia
             }
         : $filters;
 
-        return new MediaCollectionResult($media->filter($callback)->all());
+        return $media->filter($callback);
     }
 
     /**
@@ -257,32 +257,27 @@ trait InteractsWithMedia
 
     public function getFirstMediaUrl(string $collection = 'default', string $conversion = ''): ?string
     {
-        $media = $this->getFirstMedia($collection);
-
-        if ($media === null) {
-            return $this->getFallbackMediaUrl($collection, $conversion);
-        }
-
-        if ($conversion !== '') {
-            return $media->getUrl($conversion);
-        }
-
-        return $media->getUrl();
+        return $this->mediaItemUrl($this->getFirstMedia($collection), $collection, $conversion);
     }
 
     public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string
     {
-        $media = $this->getLastMedia($collection);
+        return $this->mediaItemUrl($this->getLastMedia($collection), $collection, $conversion);
+    }
 
-        if ($media === null) {
+    /**
+     * URL of one media item.
+     *
+     * The collection fallback applies only when the item is missing, not when
+     * the item exists but has no URL (private media).
+     */
+    private function mediaItemUrl(?Media $media, string $collection, string $conversion): ?string
+    {
+        if (! $media instanceof Media) {
             return $this->getFallbackMediaUrl($collection, $conversion);
         }
 
-        if ($conversion !== '') {
-            return $media->getUrl($conversion);
-        }
-
-        return $media->getUrl();
+        return $conversion !== '' ? $media->getUrl($conversion) : $media->getUrl();
     }
 
     public function loadMedia(string $collection = 'default'): static
@@ -312,6 +307,8 @@ trait InteractsWithMedia
      *
      * Soft-deleted models keep their media; hard-deleted models lose it
      * unless deletePreservingMedia() marked this instance.
+     *
+     * @internal Called by the trait's deleted hook; not part of the public media API.
      */
     public function handleMediaAfterModelDeleted(): void
     {
@@ -326,6 +323,9 @@ trait InteractsWithMedia
         $this->deleteAllMediaCollections();
     }
 
+    /**
+     * @internal Called by the trait's forceDeleted listener; not part of the public media API.
+     */
     public function handleMediaAfterModelForceDeleted(): void
     {
         if ($this->mediaPreservedOnDelete) {
@@ -351,6 +351,11 @@ trait InteractsWithMedia
         }
     }
 
+    /**
+     * Queue an attachment made while the model is not saved yet.
+     *
+     * @internal Called by FileAdder; not part of the public media API.
+     */
     public function queuePendingMedia(FileAdder $adder, string $collection, ?string $disk): void
     {
         $this->pendingMedia[] = [
@@ -360,6 +365,11 @@ trait InteractsWithMedia
         ];
     }
 
+    /**
+     * Complete queued attachments of an unsaved model once it is saved.
+     *
+     * @internal Called by the trait's saved hook; not part of the public media API.
+     */
     public function flushPendingMedia(): void
     {
         if ($this->pendingMedia === []) {
@@ -381,20 +391,22 @@ trait InteractsWithMedia
 
     public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string
     {
-        $media = $this->getFirstMedia($collection);
-
-        if ($media === null) {
-            return $this->getFallbackMediaPath($collection, $conversion);
-        }
-
-        return $conversion !== '' ? $media->getPath($conversion) : $media->getPath();
+        return $this->mediaItemPath($this->getFirstMedia($collection), $collection, $conversion);
     }
 
     public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string
     {
-        $media = $this->getLastMedia($collection);
+        return $this->mediaItemPath($this->getLastMedia($collection), $collection, $conversion);
+    }
 
-        if ($media === null) {
+    /**
+     * Stored path of one media item.
+     *
+     * The collection fallback applies only when the item is missing.
+     */
+    private function mediaItemPath(?Media $media, string $collection, string $conversion): ?string
+    {
+        if (! $media instanceof Media) {
             return $this->getFallbackMediaPath($collection, $conversion);
         }
 

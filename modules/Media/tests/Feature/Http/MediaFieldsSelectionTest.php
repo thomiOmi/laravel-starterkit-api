@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Controllers\V1\MediaListController;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 
 covers(MediaListController::class);
 
@@ -37,7 +37,7 @@ describe('GET /api/v1/media with sparse fields', function (): void {
         $media = MediaFactory::new()->forModel($user)->public()->createOne([
             'generated_conversions' => ['medium' => true],
         ]);
-        $conversionFile = resolve(MediaFileNamer::class)
+        $conversionFile = resolve(MediaManager::class)->fileNamer()
             ->conversionFileName($media->file_name, new Conversion('medium'));
         Storage::disk('public')->put($media->getConversionsDirectory().'/'.basename($conversionFile), 'content');
 
