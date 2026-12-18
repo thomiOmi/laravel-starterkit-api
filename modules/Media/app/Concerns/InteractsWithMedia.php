@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
 use Modules\Media\Actions\DeleteMediaAction;
@@ -19,6 +20,7 @@ use Modules\Media\Events\CollectionHasBeenCleared;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\MediaCollections\MediaSourceFactory;
+use Modules\Media\Models\Collections\MediaCollection as MediaCollectionResult;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Downloaders\MediaDownloader;
@@ -34,6 +36,12 @@ trait InteractsWithMedia
     private array $pendingMedia = [];
 
     private bool $mediaPreservedOnDelete = false;
+
+    /** @var array<string, MediaCollection> Definitions registered by the model. */
+    private array $mediaCollections = [];
+
+    /** @var array<string, Conversion> Conversions registered by the model. */
+    private array $mediaConversions = [];
 
     protected static function bootInteractsWithMedia(): void
     {
@@ -191,11 +199,6 @@ trait InteractsWithMedia
     }
 
     /**
-     * Get all media for the given collection ordered by order_column.
-     *
-     * @return Collection<int, Media>
-     */
-    /**
      * @return MorphMany<Media, Model>
      */
     private function mediaQuery(string $collection): MorphMany
@@ -210,24 +213,46 @@ trait InteractsWithMedia
     }
 
     /**
-     * @return Collection<int, Media>
+     * Get all media for the given collection, optionally filtered.
+     *
+     * An array filter matches custom properties (nested keys use dot
+     * notation); a callable receives each media item.
+     *
+     * @param  array<string, mixed>|callable(Media): bool  $filters
      */
-    public function getMedia(string $collection = 'default'): Collection
+    public function getMedia(string $collection = 'default', array|callable $filters = []): MediaCollectionResult
     {
-        return $this->mediaQuery($collection)->ordered()->get();
+        $media = $this->mediaQuery($collection)->ordered()->get();
+
+        if ($filters === []) {
+            return new MediaCollectionResult($media->all());
+        }
+
+        $callback = is_array($filters)
+            ? static function (Media $item) use ($filters): bool {
+                $properties = is_array($item->custom_properties) ? $item->custom_properties : [];
+
+                return array_all($filters, static fn (mixed $value, int|string $property): bool => Arr::has($properties, (string) $property) && Arr::get($properties, (string) $property) === $value);
+            }
+        : $filters;
+
+        return new MediaCollectionResult($media->filter($callback)->all());
     }
 
-    public function getFirstMedia(string $collection = 'default'): ?Media
+    /**
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     */
+    public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media
     {
-        return $this->mediaQuery($collection)->ordered()->first();
+        return $this->getMedia($collection, $filters)->first();
     }
 
-    public function getLastMedia(string $collection = 'default'): ?Media
+    /**
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     */
+    public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media
     {
-        return $this->mediaQuery($collection)
-            ->orderByDesc('order_column')
-            ->latest()
-            ->first();
+        return $this->getMedia($collection, $filters)->last();
     }
 
     public function getFirstMediaUrl(string $collection = 'default', string $conversion = ''): ?string
@@ -408,9 +433,12 @@ trait InteractsWithMedia
         return $this->addMultipleMediaFromRequest($resolved);
     }
 
-    public function hasMedia(string $collection = 'default'): bool
+    /**
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     */
+    public function hasMedia(string $collection = 'default', array|callable $filters = []): bool
     {
-        return $this->mediaQuery($collection)->exists();
+        return $this->getMedia($collection, $filters)->isNotEmpty();
     }
 
     /**
@@ -540,12 +568,6 @@ trait InteractsWithMedia
     {
         return (get_object_vars($this)['registerMediaConversionsUsingModelInstance'] ?? false) === true;
     }
-
-    /** @var array<string, MediaCollection> */
-    private array $mediaCollections = [];
-
-    /** @var array<string, Conversion> */
-    private array $mediaConversions = [];
 
     public function addMediaCollection(string $name): MediaCollection
     {

@@ -127,4 +127,21 @@ describe('Media parity batch', function (): void {
     it('has no shared collection enum anymore', function (): void {
         expect(class_exists('App\Enums\MediaCollection'))->toBeFalse();
     });
+
+    it('filters media by custom properties or callback', function (): void {
+        $user = loginAsUser();
+
+        $tagged = $user->addMedia(UploadedFile::fake()->image('tagged.jpg', 20, 20))
+            ->withCustomProperties(['tag' => 'hero'])
+            ->toMediaCollection('gallery');
+        $other = $user->addMedia(UploadedFile::fake()->image('other.jpg', 20, 20))
+            ->withCustomProperties(['tag' => 'thumb'])
+            ->toMediaCollection('gallery');
+
+        expect($user->getMedia('gallery', ['tag' => 'hero'])->pluck('id')->all())->toBe([$tagged->id])
+            ->and($user->getMedia('gallery', fn ($media): bool => $media->id === $other->id)->pluck('id')->all())->toBe([$other->id])
+            ->and($user->hasMedia('gallery', ['tag' => 'hero']))->toBeTrue()
+            ->and($user->hasMedia('gallery', ['tag' => 'missing']))->toBeFalse()
+            ->and($user->getFirstMedia('gallery', ['tag' => 'thumb'])?->id)->toBe($other->id);
+    });
 });

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Modules\Media\Contracts;
 
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
+use Modules\Media\Models\Collections\MediaCollection as MediaCollectionResult;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 
@@ -66,7 +66,10 @@ interface HasMedia
     public function getMediaConversions(?Media $media = null): array;
 
     /** Determine whether the model has media in the given collection ('*' checks all). */
-    public function hasMedia(string $collection = 'default'): bool;
+    /**
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     */
+    public function hasMedia(string $collection = 'default', array|callable $filters = []): bool;
 
     /**
      * Start a fluent media attachment for the model.
@@ -142,15 +145,19 @@ interface HasMedia
     public function addMediaFromString(string $content, ?string $filename = null): FileAdder;
 
     /**
-     * @return Collection<int, Media>
+     * @param  array<string, mixed>|callable(Media): bool  $filters
      */
-    public function getMedia(string $collection = 'default'): Collection;
+    public function getMedia(string $collection = 'default', array|callable $filters = []): MediaCollectionResult;
 
-    /** Get the first media item of a collection ordered by order_column. */
-    public function getFirstMedia(string $collection = 'default'): ?Media;
+    /**
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     */
+    public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media;
 
-    /** Get the last media item of a collection ordered by order_column. */
-    public function getLastMedia(string $collection = 'default'): ?Media;
+    /**
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     */
+    public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media;
 
     /** Get the stored path of the first media item (or a conversion). */
     public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string;
