@@ -15,7 +15,7 @@ use RuntimeException;
  * Centralizes disk selection so originals and derivatives resolve the same
  * way across uploads, transfers, deletion, and cleanup.
  */
-final class MediaStorageService
+final readonly class MediaStorageService
 {
     /**
      * Disk that holds the file.

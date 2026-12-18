@@ -35,7 +35,7 @@ describe('MediaStorageService', function (): void {
     });
 
     it('falls back to the original disk when the conversion disk is null', function (): void {
-        $media = storageProbeMedia('public', null);
+        $media = storageProbeMedia('public');
 
         expect(resolve(MediaStorageService::class)->diskFor($media, true))->toBe(Storage::disk('public'));
     });
@@ -63,7 +63,7 @@ describe('MediaStorageService', function (): void {
         Storage::disk('public')->assertExists('files/payload.txt');
 
         $read = $service->readStream($media, 'files/payload.txt');
-        expect(is_resource($read))->toBeTrue();
+        expect($read)->toBeResource();
 
         if (is_resource($read)) {
             expect(stream_get_contents($read))->toBe('payload');

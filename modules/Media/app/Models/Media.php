@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
@@ -215,6 +216,19 @@ class Media extends Model
     }
 
     /**
+     * All recorded conversion flags.
+     *
+     * Key presence means the conversion was attempted. The value tells
+     * whether it succeeded.
+     *
+     * @return Collection<string, bool>
+     */
+    public function getGeneratedConversions(): Collection
+    {
+        return collect(is_array($this->generated_conversions) ? $this->generated_conversions : []);
+    }
+
+    /**
      * Mark the named conversion as not generated.
      *
      * The flag key is created when absent so later atomic JSON path updates
@@ -262,6 +276,40 @@ class Media extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Names of the conversions defined for this media.
+     *
+     * Definitions come from the owning model, so an unresolvable owner has
+     * no conversion names.
+     *
+     * @return array<int, string> Conversion names.
+     */
+    public function getMediaConversionNames(): array
+    {
+        $owner = $this->resolvedOwner();
+
+        if (! $owner instanceof HasMedia) {
+            return [];
+        }
+
+        return array_keys($owner->getMediaConversions($this));
+    }
+
+    /**
+     * Whether responsive image entries were generated.
+     *
+     * @param  string  $conversionName  Conversion key or empty string for the original.
+     * @return bool True when at least one responsive entry exists for the key.
+     */
+    public function hasResponsiveImages(string $conversionName = ''): bool
+    {
+        $key = $conversionName !== '' ? $conversionName : 'original';
+        $responsive = is_array($this->responsive_images) ? $this->responsive_images : [];
+        $entries = $responsive[$key] ?? null;
+
+        return is_array($entries) && $entries !== [];
     }
 
     /**

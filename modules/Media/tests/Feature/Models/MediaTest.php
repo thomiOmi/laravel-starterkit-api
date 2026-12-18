@@ -335,6 +335,28 @@ describe('Media model', function (): void {
         expect($media->custom_properties)->toBe(['alt' => 'new']);
     });
 
+    it('exposes the generated conversion flags as a collection', function (): void {
+        $media = MediaFactory::new()->createOne(['generated_conversions' => ['thumb' => true, 'medium' => false]]);
+
+        expect($media->getGeneratedConversions()->all())->toBe(['thumb' => true, 'medium' => false]);
+    });
+
+    it('reports responsive image presence per key', function (): void {
+        $media = MediaFactory::new()->createOne([
+            'responsive_images' => ['original' => [32 => ['path' => '32-photo.webp', 'size' => 10]]],
+        ]);
+
+        expect($media->hasResponsiveImages())->toBeTrue()
+            ->and($media->hasResponsiveImages('thumb'))->toBeFalse();
+    });
+
+    it('lists conversion names from the owning model', function (): void {
+        $owner = convertingMediaOwner();
+        $media = MediaFactory::new()->forModel($owner)->createOne();
+
+        expect($media->getMediaConversionNames())->toContain('thumb');
+    });
+
     it('tracks generated conversion flags', function (): void {
         $media = MediaFactory::new()->createOne(['generated_conversions' => ['thumb' => true]]);
 

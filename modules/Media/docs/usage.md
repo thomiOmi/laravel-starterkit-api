@@ -141,9 +141,13 @@ $media->getUrl();              // null for private media
 $media->getUrl('thumb');       // null when the conversion is not generated
 $media->getFullUrl('thumb');   // absolute URL, including the application domain
 $media->getAvailableUrl(['thumb', 'medium']); // first available, then original
-$media->getPath();             // original path
+$media->getPath();             // storage-relative path, unlike Spatie's absolute getPath()
 $media->getPath('thumb');      // conversion path (null when not generated)
+$media->getAbsolutePath();     // absolute filesystem path on a local disk
 $media->hasGeneratedConversion('thumb');
+$media->getGeneratedConversions(); // conversion flags by name
+$media->getMediaConversionNames(); // conversion names defined by the owner
+$media->hasResponsiveImages();     // responsive entries exist for the original
 resolve(MediaPresentationService::class)->srcset($media);        // responsive widths of the original
 resolve(MediaPresentationService::class)->srcset($media, 'thumb'); // responsive widths of a conversion
 resolve(MediaPresentationService::class)->responsiveUrls($media, 'thumb');

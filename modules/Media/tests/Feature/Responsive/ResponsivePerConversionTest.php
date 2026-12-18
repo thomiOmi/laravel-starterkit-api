@@ -179,7 +179,7 @@ describe('media phase 5 responsive images', function (): void {
 
         $fresh = $media->fresh() ?? $media;
 
-        expect(resolve(MediaPresentationService::class)->responsiveUrls($fresh))->toBe([])
+        expect(resolve(MediaPresentationService::class)->responsiveUrls($fresh))->toBeEmpty()
             ->and(resolve(MediaPresentationService::class)->srcset($fresh))->toBeNull();
     });
 });
