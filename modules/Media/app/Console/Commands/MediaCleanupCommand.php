@@ -31,30 +31,72 @@ final class MediaCleanupCommand extends Command
         // Validate prune options before anything is scanned or deleted, so
         // an invalid run can never delete orphans and then report failure.
         $pruneDerived = (bool) $this->option('prune-derived');
-        $derivedMaxAgeDays = 30;
+        $derivedMaxAgeDays = $this->resolveDerivedMaxAgeDays($pruneDerived);
 
-        if ($pruneDerived) {
-            $rawDerivedMaxAgeDays = $this->option('derived-max-age-days');
-
-            if (! is_string($rawDerivedMaxAgeDays) || ! ctype_digit($rawDerivedMaxAgeDays) || (int) $rawDerivedMaxAgeDays > 3650) {
-                $this->error('The --derived-max-age-days option must be an integer between 0 and 3650.');
-
-                return self::FAILURE;
-            }
-
-            $derivedMaxAgeDays = (int) $rawDerivedMaxAgeDays;
+        if ($derivedMaxAgeDays === null) {
+            return self::FAILURE;
         }
 
         $disks = $this->scanDisks();
 
         $known = $this->knownPathsAndDirectories();
+        $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
+        $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
+
+        $this->reportOrphans($disks, $known, $scanDirectories, $derivedPrefix, $destructive);
+
+        if ($pruneDerived) {
+            $this->pruneExpiredDerivedFiles(
+                $disks,
+                array_values(array_unique([...$known['derived'], $derivedPrefix])),
+                $derivedMaxAgeDays,
+                ($destructive || (bool) $this->option('force-prune-derived')) && ! (bool) $this->option('dry-run'),
+            );
+        }
+
+        if ($destructive && (bool) $this->option('prune-empty-directories')) {
+            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($disks, $scanDirectories)));
+        }
+
+        $this->reportMissingFiles($disks);
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * Resolve the derived cache max age, or null when the option is invalid.
+     */
+    private function resolveDerivedMaxAgeDays(bool $pruneDerived): ?int
+    {
+        if (! $pruneDerived) {
+            return 30;
+        }
+
+        $rawDerivedMaxAgeDays = $this->option('derived-max-age-days');
+
+        if (! is_string($rawDerivedMaxAgeDays) || ! ctype_digit($rawDerivedMaxAgeDays) || (int) $rawDerivedMaxAgeDays > 3650) {
+            $this->error('The --derived-max-age-days option must be an integer between 0 and 3650.');
+
+            return null;
+        }
+
+        return (int) $rawDerivedMaxAgeDays;
+    }
+
+    /**
+     * Scan the media roots, then report or delete files without a DB record.
+     *
+     * @param  array<int, string>  $disks
+     * @param  array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>}  $known
+     * @param  array<int, string>  $scanDirectories
+     */
+    private function reportOrphans(array $disks, array $known, array $scanDirectories, string $derivedPrefix, bool $destructive): void
+    {
         $dbSet = $known['paths'];
 
         $orphans = [];
         $ignored = [];
-        $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
         $scanRoot = $this->mediaPrefix->prefix();
-        $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
 
         // Scan both configured disks once; an orphan is kept with its disk so
         // deletion never touches the wrong storage.
@@ -91,70 +133,66 @@ final class MediaCleanupCommand extends Command
 
         if ($orphans === []) {
             $this->info('No orphan files found.');
-        } else {
-            $this->info(sprintf('Found %d orphan file(s):', count($orphans)));
 
-            $deleted = 0;
-            $failed = [];
+            return;
+        }
 
-            foreach ($orphans as $orphan) {
-                $this->line(' - '.$orphan['path'].' ('.$orphan['disk'].')');
+        $this->info(sprintf('Found %d orphan file(s):', count($orphans)));
 
-                if (! $destructive) {
-                    continue;
-                }
+        $deleted = 0;
+        $failed = [];
 
-                try {
-                    $removed = Storage::disk($orphan['disk'])->delete($orphan['path']);
-                } catch (Throwable) {
-                    $removed = false;
-                }
+        foreach ($orphans as $orphan) {
+            $this->line(' - '.$orphan['path'].' ('.$orphan['disk'].')');
 
-                if ($removed) {
-                    $deleted++;
-                } else {
-                    $failed[] = $orphan;
-                }
+            if (! $destructive) {
+                continue;
             }
 
-            if ($destructive) {
-                $this->info(sprintf('Deleted %d orphan file(s).', $deleted));
+            try {
+                $removed = Storage::disk($orphan['disk'])->delete($orphan['path']);
+            } catch (Throwable) {
+                $removed = false;
+            }
 
-                if ($failed !== []) {
-                    $this->warn(sprintf('Failed to delete %d orphan file(s).', count($failed)));
-
-                    Log::warning('Media orphan deletion failed.', [
-                        'count' => count($failed),
-                        'files' => array_column($failed, 'path'),
-                        'disks' => array_values(array_unique(array_column($failed, 'disk'))),
-                    ]);
-                }
+            if ($removed) {
+                $deleted++;
             } else {
-                $this->info('Dry run: no files deleted. Pass --force to delete.');
+                $failed[] = $orphan;
             }
-
-            Log::warning('Media orphan files detected.', [
-                'count' => count($orphans),
-                'destructive' => $destructive,
-                'files' => array_column($orphans, 'path'),
-                'disks' => array_values(array_unique(array_column($orphans, 'disk'))),
-            ]);
         }
 
-        if ($pruneDerived) {
-            $this->pruneExpiredDerivedFiles(
-                $disks,
-                array_values(array_unique([...$known['derived'], $derivedPrefix])),
-                $derivedMaxAgeDays,
-                ($destructive || (bool) $this->option('force-prune-derived')) && ! (bool) $this->option('dry-run'),
-            );
+        if ($destructive) {
+            $this->info(sprintf('Deleted %d orphan file(s).', $deleted));
+
+            if ($failed !== []) {
+                $this->warn(sprintf('Failed to delete %d orphan file(s).', count($failed)));
+
+                Log::warning('Media orphan deletion failed.', [
+                    'count' => count($failed),
+                    'files' => array_column($failed, 'path'),
+                    'disks' => array_values(array_unique(array_column($failed, 'disk'))),
+                ]);
+            }
+        } else {
+            $this->info('Dry run: no files deleted. Pass --force to delete.');
         }
 
-        if ($destructive && (bool) $this->option('prune-empty-directories')) {
-            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($disks, $scanDirectories)));
-        }
+        Log::warning('Media orphan files detected.', [
+            'count' => count($orphans),
+            'destructive' => $destructive,
+            'files' => array_column($orphans, 'path'),
+            'disks' => array_values(array_unique(array_column($orphans, 'disk'))),
+        ]);
+    }
 
-        // Also check for DB records with missing files.
+    /**
+     * Warn about media rows whose stored file is missing.
+     *
+     * @param  array<int, string>  $disks
+     */
+    private function reportMissingFiles(array $disks): void
+    {
         $missing = 0;
         $missingIds = [];
 
@@ -184,8 +222,6 @@ final class MediaCleanupCommand extends Command
                 'media_ids' => $missingIds,
             ]);
         }
-
-        return self::SUCCESS;
     }
 
     /**
