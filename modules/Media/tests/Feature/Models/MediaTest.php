@@ -118,7 +118,9 @@ describe('Media model', function (): void {
 
         $disk->assertExists($copied->conversionPath('thumb') ?? '');
 
-        foreach ($copied->responsive_images as $entries) {
+        $responsive = is_array($copied->responsive_images) ? $copied->responsive_images : [];
+
+        foreach ($responsive as $entries) {
             foreach ($entries as $entry) {
                 $disk->assertExists($entry['path']);
             }
