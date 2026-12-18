@@ -88,8 +88,7 @@ describe('Media parity batch', function (): void {
     it('exposes registered collections under the Spatie name', function (): void {
         $user = loginAsUser();
 
-        expect($user->getRegisteredMediaCollections())->toEqual($user->getMediaCollections())
-            ->and($user->getRegisteredMediaCollections())->toHaveKey('avatars');
+        expect($user->getRegisteredMediaCollections())->toHaveKey('avatars');
     });
 
     it('generates responsive images per call without a collection flag', function (): void {

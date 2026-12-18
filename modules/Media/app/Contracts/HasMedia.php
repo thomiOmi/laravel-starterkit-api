@@ -58,11 +58,6 @@ interface HasMedia
     /**
      * @return array<string, MediaCollection>
      */
-    public function getMediaCollections(): array;
-
-    /**
-     * @return array<string, MediaCollection>
-     */
     public function getRegisteredMediaCollections(): array;
 
     /**
