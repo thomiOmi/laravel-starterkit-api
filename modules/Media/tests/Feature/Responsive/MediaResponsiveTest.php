@@ -14,7 +14,7 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
@@ -131,7 +131,7 @@ describe('Media responsive images', function (): void {
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
             ->toMediaCollection('gallery');
 
-        $media->forceFill(['visibility' => MediaVisibilityEnum::Public])->save();
+        $media->forceFill(['visibility' => MediaVisibility::Public])->save();
 
         $srcset = $media->fresh()?->getSrcset();
 

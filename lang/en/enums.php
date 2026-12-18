@@ -47,7 +47,7 @@ return [
         'media_delete' => 'Delete media',
     ],
 
-    'MediaVisibilityEnum' => [
+    'MediaVisibility' => [
         'public' => 'Public',
         'private' => 'Private',
     ],

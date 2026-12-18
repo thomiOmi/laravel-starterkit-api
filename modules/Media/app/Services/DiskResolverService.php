@@ -7,7 +7,7 @@ namespace Modules\Media\Services;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
@@ -27,21 +27,21 @@ final readonly class DiskResolverService
      *
      * Collections without a model definition default to private.
      */
-    public function resolveVisibility(string $collectionName, ?Model $model = null): MediaVisibilityEnum
+    public function resolveVisibility(string $collectionName, ?Model $model = null): MediaVisibility
     {
         // Check model-registered collection first
         if ($model instanceof HasMedia) {
             $collection = $model->getMediaCollection($collectionName);
 
             if ($collection instanceof MediaCollection && $collection->visibility !== null) {
-                return $collection->visibility === MediaVisibilityEnum::Public->value
-                    ? MediaVisibilityEnum::Public
-                    : MediaVisibilityEnum::Private;
+                return $collection->visibility === MediaVisibility::Public->value
+                    ? MediaVisibility::Public
+                    : MediaVisibility::Private;
             }
         }
 
         // Collections without a model definition default to private.
-        return MediaVisibilityEnum::Private;
+        return MediaVisibility::Private;
     }
 
     /**
@@ -49,7 +49,7 @@ final readonly class DiskResolverService
      *
      * @return string The resolved disk name.
      */
-    public function resolveDisk(MediaUploadPayload $payload, MediaVisibilityEnum $visibility, ?Model $model = null): string
+    public function resolveDisk(MediaUploadPayload $payload, MediaVisibility $visibility, ?Model $model = null): string
     {
         if (is_string($payload->disk) && $payload->disk !== '') {
             return $payload->disk;
@@ -63,7 +63,7 @@ final readonly class DiskResolverService
             }
         }
 
-        if ($visibility !== MediaVisibilityEnum::Public) {
+        if ($visibility !== MediaVisibility::Public) {
             return config()->string('media.storage.private_disk', 'local');
         }
 
@@ -105,7 +105,7 @@ final readonly class DiskResolverService
      *
      * @throws RuntimeException When a disk does not resolve or the pairing is unsafe.
      */
-    public function guardDiskAlignment(MediaVisibilityEnum $visibility, string $disk, string $conversionsDisk): void
+    public function guardDiskAlignment(MediaVisibility $visibility, string $disk, string $conversionsDisk): void
     {
         if (! $this->diskResolves($disk)) {
             throw new RuntimeException(__('validation.media_store_failed'));
@@ -114,11 +114,11 @@ final readonly class DiskResolverService
         $publicDisk = config()->string('media.storage.disk', 'public');
         $privateDisk = config()->string('media.storage.private_disk', 'local');
 
-        if ($visibility === MediaVisibilityEnum::Private && $disk === $publicDisk) {
+        if ($visibility === MediaVisibility::Private && $disk === $publicDisk) {
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
-        if ($visibility === MediaVisibilityEnum::Public && $disk === $privateDisk) {
+        if ($visibility === MediaVisibility::Public && $disk === $privateDisk) {
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
@@ -126,11 +126,11 @@ final readonly class DiskResolverService
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
-        if ($visibility === MediaVisibilityEnum::Private && $conversionsDisk === $publicDisk) {
+        if ($visibility === MediaVisibility::Private && $conversionsDisk === $publicDisk) {
             throw new RuntimeException(__('validation.media_store_failed'));
         }
 
-        if ($visibility === MediaVisibilityEnum::Public && $conversionsDisk === $privateDisk) {
+        if ($visibility === MediaVisibility::Public && $conversionsDisk === $privateDisk) {
             throw new RuntimeException(__('validation.media_store_failed'));
         }
     }

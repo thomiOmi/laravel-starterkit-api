@@ -6,7 +6,7 @@ namespace Modules\Media\MediaCollections;
 
 use Closure;
 use InvalidArgumentException;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 
 /**
  * Builder for a single media collection definition.
@@ -77,9 +77,9 @@ final class MediaCollection
         $normalized = strtolower(trim($visibility));
 
         throw_unless(
-            MediaVisibilityEnum::tryFrom($normalized) instanceof MediaVisibilityEnum,
+            MediaVisibility::tryFrom($normalized) instanceof MediaVisibility,
             InvalidArgumentException::class,
-            'Visibility must be one of: '.implode(', ', array_column(MediaVisibilityEnum::cases(), 'value')).'.'
+            'Visibility must be one of: '.implode(', ', array_column(MediaVisibility::cases(), 'value')).'.'
         );
 
         $this->visibility = $normalized;

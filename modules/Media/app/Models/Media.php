@@ -27,7 +27,7 @@ use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
@@ -59,7 +59,7 @@ use RuntimeException;
  * @property string $mime_type The MIME type of the stored file.
  * @property int $size The file size in bytes.
  * @property-read string $human_readable_size Human-readable file size (e.g. "1.5 MB").
- * @property MediaVisibilityEnum $visibility Who may access the media.
+ * @property MediaVisibility $visibility Who may access the media.
  * @property string|null $original_name The original client file name.
  * @property string|null $sha256 The SHA-256 checksum of the stored file.
  * @property array<string, mixed>|null $manipulations JSON manipulations per conversion.
@@ -170,7 +170,7 @@ class Media extends Model
      */
     public function isPublic(): bool
     {
-        return $this->visibility === MediaVisibilityEnum::Public;
+        return $this->visibility === MediaVisibility::Public;
     }
 
     /**
@@ -759,7 +759,7 @@ class Media extends Model
     {
         return [
             'size' => 'integer',
-            'visibility' => MediaVisibilityEnum::class,
+            'visibility' => MediaVisibility::class,
             'metadata' => 'array',
             'manipulations' => 'array',
             'custom_properties' => 'array',

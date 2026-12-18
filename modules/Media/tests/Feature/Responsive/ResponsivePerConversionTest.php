@@ -13,7 +13,7 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\WidthCalculator\FileSizeOptimizedWidthCalculator;
@@ -174,7 +174,7 @@ describe('media phase 5 responsive images', function (): void {
     it('keeps private media responsive urls empty', function (): void {
         $owner = phase5Owner();
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
-        $media->forceFill(['visibility' => MediaVisibilityEnum::Private])->save();
+        $media->forceFill(['visibility' => MediaVisibility::Private])->save();
 
         expect($media->fresh()?->getResponsiveImageUrls())->toBe([])
             ->and($media->fresh()?->getSrcset())->toBeNull();

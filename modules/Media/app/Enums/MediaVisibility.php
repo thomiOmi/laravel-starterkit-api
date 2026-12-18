@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Enums;
 
-enum MediaVisibilityEnum: string
+enum MediaVisibility: string
 {
     case Public = 'public';
     case Private = 'private';

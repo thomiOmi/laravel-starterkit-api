@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Console\Commands\MediaRegenerateCommand;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Http\Controllers\V1\MediaFileController;
 use Modules\Media\Http\Controllers\V1\MediaUpdateController;
 use Modules\Media\Support\Conversions\Conversion;
@@ -89,7 +89,7 @@ describe('media phase 6 http and commands', function (): void {
     it('streams a signed conversion by name', function (): void {
         $user = loginAsUser();
         $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 100))->toMediaCollection('avatars');
-        $media->forceFill(['visibility' => MediaVisibilityEnum::Public])->save();
+        $media->forceFill(['visibility' => MediaVisibility::Public])->save();
 
         $url = $media->fresh()?->signedUrl(5, 'thumbnail');
         throw_unless(is_string($url) && str_contains($url, '/file/thumbnail'), RuntimeException::class, 'Signed conversion URL was not generated.');
