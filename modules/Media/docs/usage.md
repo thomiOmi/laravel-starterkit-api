@@ -199,7 +199,7 @@ Enable per collection with `->withResponsiveImages()` or per conversion. Widths 
 ## Processing state
 
 - `generated_conversions`: per-conversion flag. Key presence means the conversion was attempted; `true` means the file exists.
-- No aggregate status is stored. `ProcessingStatusService::report()` derives it from the flags when needed.
+- No aggregate status is stored. `ProcessingStatusService::report()` derives a `MediaProcessingStatus` enum from the flags when needed.
 - Exception details live in the queue's `failed_jobs` table, not on the media row.
 - `MediaProcessingFailed` is dispatched when a conversion fails or a planned set completes with a false flag.
 

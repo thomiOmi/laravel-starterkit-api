@@ -19,6 +19,7 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
+use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\ConversionWillStart;
 use Modules\Media\Events\MediaProcessingFailed;
@@ -373,7 +374,7 @@ final readonly class ConversionService
     {
         $report = $this->status->report($media->fresh() ?? $media, $plannedNames);
 
-        if (! $report['complete'] || $report['failed'] === []) {
+        if ($report['status'] !== MediaProcessingStatus::Failed) {
             return;
         }
 
