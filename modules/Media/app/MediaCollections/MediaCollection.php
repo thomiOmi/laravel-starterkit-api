@@ -131,6 +131,17 @@ final class MediaCollection
         return $this;
     }
 
+    /**
+     * Opt the collection into responsive image generation only when the condition holds.
+     *
+     * A callable is evaluated immediately, so the condition can read the
+     * owning model state at registration time.
+     */
+    public function withResponsiveImagesIf(callable|bool $condition): self
+    {
+        return $this->withResponsiveImages((bool) (is_callable($condition) ? $condition() : $condition));
+    }
+
     /** Store originals of this collection on the given disk. */
     public function useDisk(string $disk): self
     {

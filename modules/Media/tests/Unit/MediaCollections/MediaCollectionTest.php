@@ -18,3 +18,29 @@ describe('MediaCollection visibility', function (): void {
             ->toThrow(InvalidArgumentException::class);
     });
 });
+
+describe('MediaCollection responsive images', function (): void {
+    it('enables responsive images when the condition is true', function (): void {
+        $collection = new MediaCollection('cover')->withResponsiveImagesIf(true);
+
+        expect($collection->generateResponsiveImages)->toBeTrue();
+    });
+
+    it('disables responsive images when the condition is false', function (): void {
+        $collection = new MediaCollection('cover')->withResponsiveImagesIf(false);
+
+        expect($collection->generateResponsiveImages)->toBeFalse();
+    });
+
+    it('evaluates a callable condition immediately', function (): void {
+        $calls = 0;
+        $collection = new MediaCollection('cover')->withResponsiveImagesIf(function () use (&$calls): bool {
+            $calls++;
+
+            return true;
+        });
+
+        expect($collection->generateResponsiveImages)->toBeTrue()
+            ->and($calls)->toBe(1);
+    });
+});

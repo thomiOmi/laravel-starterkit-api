@@ -14,6 +14,8 @@ use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
+use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\MediaManager;
 use Throwable;
 
 /**
@@ -66,6 +68,8 @@ final class FileAdder
     private ?array $diskSource = null;
 
     private bool $flushingPending = false;
+
+    private ?Media $copyConversionsFrom = null;
 
     public function __construct(
         private readonly Model $model,
@@ -266,9 +270,94 @@ final class FileAdder
             throw $throwable;
         }
 
+        if ($this->copyConversionsFrom instanceof Media) {
+            $media = $this->copyDerivedFiles($media, $this->copyConversionsFrom);
+        }
+
         $this->cleanupAfterStore();
 
         return $media;
+    }
+
+    /**
+     * Also copy generated conversions and responsive siblings from another media.
+     *
+     * Copied after the new media is stored. Missing source files are skipped
+     * so a partial source never fails the attachment.
+     */
+    public function copyingConversionsFrom(Media $media): self
+    {
+        $this->copyConversionsFrom = $media;
+
+        return $this;
+    }
+
+    /**
+     * Copy conversion files and responsive entries from a source media.
+     *
+     * Flags follow the files that were copied successfully. Responsive
+     * entries keep their metadata and get paths under the target directories.
+     */
+    private function copyDerivedFiles(Media $target, Media $source): Media
+    {
+        $sourceDisk = Storage::disk($source->conversions_disk ?? $source->disk);
+        $targetDisk = Storage::disk($target->conversions_disk ?? $target->disk);
+        $fileNamer = resolve(MediaManager::class)->fileNamer();
+
+        $flags = is_array($target->generated_conversions) ? $target->generated_conversions : [];
+
+        foreach (is_array($source->generated_conversions) ? $source->generated_conversions : [] as $name => $generated) {
+            if (! $generated) {
+                continue;
+            }
+
+            $sourcePath = $source->conversionPath((string) $name);
+            $stream = is_string($sourcePath) && $sourcePath !== '' ? $sourceDisk->readStream($sourcePath) : null;
+
+            if (! is_resource($stream)) {
+                continue;
+            }
+
+            $stem = pathinfo($fileNamer->conversionFileName($target->file_name, new Conversion((string) $name)), PATHINFO_FILENAME);
+            $targetPath = $target->getConversionsDirectory().'/'.$stem.'.'.pathinfo($sourcePath, PATHINFO_EXTENSION);
+
+            if ($targetDisk->writeStream($targetPath, $stream) !== false) {
+                $flags[(string) $name] = true;
+            }
+
+            fclose($stream);
+        }
+
+        $responsive = [];
+
+        foreach (is_array($source->responsive_images) ? $source->responsive_images : [] as $key => $entries) {
+            $targetDirectory = $target->getResponsiveImagesDirectory().($key === 'original' ? '' : '/'.$key);
+
+            foreach ($entries as $width => $entry) {
+                $sourcePath = $entry['path'];
+                $stream = $sourcePath !== '' ? $sourceDisk->readStream($sourcePath) : null;
+
+                if (! is_resource($stream)) {
+                    continue;
+                }
+
+                $targetPath = $targetDirectory.'/'.basename($sourcePath);
+
+                if ($targetDisk->writeStream($targetPath, $stream) !== false) {
+                    $entry['path'] = $targetPath;
+                    $responsive[$key][$width] = $entry;
+                }
+
+                fclose($stream);
+            }
+        }
+
+        $target->forceFill([
+            'generated_conversions' => $flags,
+            'responsive_images' => $responsive,
+        ])->save();
+
+        return $target->fresh() ?? $target;
     }
 
     /**

@@ -550,6 +550,27 @@ class Media extends Model
     }
 
     /**
+     * Duplicate this media item onto another model, including generated conversions.
+     *
+     * The conversion files and responsive siblings are copied after the new
+     * media is stored. Flags follow the files that were copied successfully.
+     *
+     * @param  Model  $target  Model that receives the copy.
+     * @param  string  $collection  Target collection name.
+     * @param  string|null  $disk  Target disk or null for the adder default.
+     * @param  string|null  $fileName  Stored file name or null to keep the source name.
+     * @return Media The copied media record on the target model.
+     *
+     * @throws RuntimeException When the target has no media contract or the copy cannot be stored.
+     */
+    public function copyWithConversions(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null): Media
+    {
+        return $this->copy($target, $collection, $disk, $fileName, function (FileAdder $adder): void {
+            $adder->copyingConversionsFrom($this);
+        });
+    }
+
+    /**
      * Move this media item to another model, deleting this item afterwards.
      *
      * @param  Model  $target  Model that receives the media.

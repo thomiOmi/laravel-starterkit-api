@@ -62,6 +62,69 @@ describe('Media model', function (): void {
         return $owner;
     }
 
+    function convertingMediaOwner(): Model&HasMedia
+    {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('avatars')->visibility('public')->withResponsiveImages();
+            }
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('thumb')->width(32)->height(32)->nonQueued();
+            }
+        });
+
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->setAttribute('name', 'Converting Owner');
+        $owner->setAttribute('email', 'converting-'.uniqid().'@example.com');
+        $owner->setAttribute('password', bcrypt('password'));
+        $owner->exists = true;
+
+        DB::table('users')->insert([
+            'id' => $owner->getKey(),
+            'name' => 'Converting Owner',
+            'email' => $owner->getAttribute('email'),
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return $owner;
+    }
+
+    it('copies generated conversions and responsive entries only when asked', function (): void {
+        config(['media.responsive.widths' => [32]]);
+        $source = convertingMediaOwner();
+        $target = mediaModelOwner();
+
+        $media = $source->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))->toMediaCollection('avatars');
+
+        expect($media->hasGeneratedConversion('thumb'))->toBeTrue()
+            ->and($media->responsive_images)->not->toBe([]);
+
+        $plain = $media->copy($target, 'gallery');
+        expect($plain->hasGeneratedConversion('thumb'))->toBeFalse();
+
+        $copied = $media->copyWithConversions($target, 'gallery');
+        $disk = Storage::disk($copied->conversions_disk ?? $copied->disk);
+
+        expect($copied->hasGeneratedConversion('thumb'))->toBeTrue()
+            ->and($copied->responsive_images)->not->toBe([]);
+
+        $disk->assertExists($copied->conversionPath('thumb') ?? '');
+
+        foreach ($copied->responsive_images as $entries) {
+            foreach ($entries as $entry) {
+                $disk->assertExists($entry['path']);
+            }
+        }
+    });
+
     it('uses a custom path generator from config', function (): void {
         config(['media.storage.path_generator' => FlatCustomPathGenerator::class]);
 
