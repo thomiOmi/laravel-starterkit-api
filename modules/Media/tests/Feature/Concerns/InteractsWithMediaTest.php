@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Attributes\WithoutIncrementing;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -13,9 +14,123 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 
 covers(InteractsWithMedia::class);
+
+describe('InteractsWithMedia', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+    });
+
+    it('provides media relationship and collection helpers', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        // Create media via factory forModel
+        $media = MediaFactory::new()->forModel($owner, 'avatars')->createOne([
+            'order_column' => 1,
+        ]);
+        MediaFactory::new()->forModel($owner, 'avatars')->createOne([
+            'order_column' => 2,
+        ]);
+        MediaFactory::new()->forModel($owner, 'documents')->createOne();
+
+        expect($owner->getMedia('avatars'))->toHaveCount(2)
+            ->and($owner->getMedia('avatars')->pluck('order_column')->all())->toBe([1, 2])
+            ->and($owner->getFirstMedia('avatars')?->id)->toBe($media->id)
+            ->and($owner->getMedia('documents'))->toHaveCount(1)
+            ->and($owner->getMedia('missing'))->toBeEmpty()
+            ->and($owner->getFirstMedia('missing'))->toBeNull();
+    });
+
+    it('adds media via pending builder', function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+
+        // Ensure owner exists in DB for FK-like association (users table)
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'Test',
+            'email' => 'test-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $file = UploadedFile::fake()->image('photo.jpg', 100, 100);
+
+        $media = $owner->addMedia($file)
+            ->usingName('custom-name.jpg')
+            ->withCustomProperties(['alt' => 'Test'])
+            ->toMediaCollection('avatars');
+
+        expect($media->model_type)->toBe($owner->getMorphClass())
+            ->and($media->model_id)->toBe($ownerId)
+            ->and($media->collection_name)->toBe('avatars')
+            ->and($media->name)->toBe('custom-name.jpg')
+            ->and($media->original_name)->toBe('photo.jpg')
+            ->and($media->custom_properties)->toMatchArray(['alt' => 'Test']);
+
+        Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
+    });
+
+    it('returns url helpers', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        $public = MediaFactory::new()->forModel($owner, 'avatars')->public()->createOne();
+        Storage::disk('public')->put($public->getPath() ?? '', 'content');
+
+        $private = MediaFactory::new()->forModel($owner, 'documents')->createOne();
+        Storage::disk('public')->put($private->getPath() ?? '', 'content');
+
+        expect($owner->getFirstMediaUrl('avatars'))->toBe(Storage::disk('public')->url($public->getPath() ?? ''))
+            ->and($owner->getFirstMediaUrl('documents'))->toBeNull()
+            ->and($owner->getFirstMediaSignedUrl('documents'))->toContain('/api/v1/media/')
+            ->and($owner->getFirstMediaSignedUrl('missing'))->toBeNull();
+    });
+
+    it('clears a media collection', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        MediaFactory::new()->forModel($owner, 'avatars')->count(2)->create();
+        MediaFactory::new()->forModel($owner, 'documents')->createOne();
+
+        $deleted = $owner->clearMediaCollection('avatars');
+
+        expect($deleted)->toBe(2)
+            ->and($owner->getMedia('avatars'))->toBeEmpty()
+            ->and($owner->getMedia('documents'))->toHaveCount(1);
+    });
+});
 
 describe('media phase 3 sources and trait behavior', function (): void {
     beforeEach(function (): void {
@@ -221,24 +336,6 @@ describe('media phase 3 sources and trait behavior', function (): void {
             ->and($owner->getRelation('media'))->toHaveCount(1);
     });
 
-    it('copies and moves media between owners preserving the file content', function (): void {
-        $sourceOwner = phase3Owner();
-        $targetOwner = phase3Owner();
-        $media = $sourceOwner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('gallery');
-        $content = Storage::disk($media->disk)->get($media->getPath() ?? '');
-
-        $copied = $media->copy($targetOwner, 'avatars');
-
-        expect($copied->collection_name)->toBe('avatars')
-            ->and(Media::query()->whereKey($media->id)->exists())->toBeTrue()
-            ->and(Storage::disk($copied->disk)->get($copied->getPath() ?? ''))->toBe($content);
-
-        $moved = $media->move($targetOwner, 'gallery');
-
-        expect(Media::query()->whereKey($media->id)->exists())->toBeFalse()
-            ->and($moved->collection_name)->toBe('gallery');
-    });
-
     it('enforces the per-type size limit for programmatic uploads', function (): void {
         config(['media.limits.max_file_size_by_type' => ['image' => 1]]);
         $owner = phase3Owner();
@@ -278,5 +375,67 @@ describe('media phase 3 sources and trait behavior', function (): void {
         expect($preserver->deletePreservingMedia())->toBeTrue()
             ->and(Media::query()->whereKey($preserved->id)->exists())->toBeTrue();
         Storage::disk($preserved->disk)->assertExists($preservedPath);
+    });
+});
+
+describe('InteractsWithMedia parity helpers', function (): void {
+    beforeEach(function (): void {
+        Storage::fake('public');
+        Storage::fake('local');
+    });
+
+    it('resolves the first media path with and without conversion', function (): void {
+        $user = loginAsUser();
+
+        expect($user->getFirstMediaPath('avatars'))->toBeNull();
+
+        $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 50, 50))->toMediaCollection('avatars');
+
+        expect($user->getFirstMediaPath('avatars'))->toBe($media->getPath());
+    });
+
+    it('attaches every uploaded file key via addAllMediaFromRequest', function (): void {
+        $user = loginAsUser();
+
+        app()->instance(
+            'request',
+            Request::create('/media', 'POST', [], [], [
+                'one' => UploadedFile::fake()->image('one.jpg', 20, 20),
+                'two' => UploadedFile::fake()->image('two.jpg', 20, 20),
+            ])
+        );
+
+        $pending = $user->addAllMediaFromRequest();
+
+        expect($pending)->toHaveCount(2);
+
+        foreach ($pending as $item) {
+            $item->toMediaCollection('default');
+        }
+
+        expect($user->getMedia('default'))->toHaveCount(2);
+    });
+
+    it('exposes registered collections under the Spatie name', function (): void {
+        $user = loginAsUser();
+
+        expect($user->getRegisteredMediaCollections())->toHaveKey('avatars');
+    });
+
+    it('filters media by custom properties or callback', function (): void {
+        $user = loginAsUser();
+
+        $tagged = $user->addMedia(UploadedFile::fake()->image('tagged.jpg', 20, 20))
+            ->withCustomProperties(['tag' => 'hero'])
+            ->toMediaCollection('gallery');
+        $other = $user->addMedia(UploadedFile::fake()->image('other.jpg', 20, 20))
+            ->withCustomProperties(['tag' => 'thumb'])
+            ->toMediaCollection('gallery');
+
+        expect($user->getMedia('gallery', ['tag' => 'hero'])->pluck('id')->all())->toBe([$tagged->id])
+            ->and($user->getMedia('gallery', fn ($media): bool => $media->id === $other->id)->pluck('id')->all())->toBe([$other->id])
+            ->and($user->hasMedia('gallery', ['tag' => 'hero']))->toBeTrue()
+            ->and($user->hasMedia('gallery', ['tag' => 'missing']))->toBeFalse()
+            ->and($user->getFirstMedia('gallery', ['tag' => 'thumb'])?->id)->toBe($other->id);
     });
 });

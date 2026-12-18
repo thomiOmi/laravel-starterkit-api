@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
+use InvalidArgumentException;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
@@ -37,37 +38,66 @@ interface HasMedia
 
     /**
      * Register the media conversions for the model.
+     *
+     * @param  Media|null  $media  Media item the definitions are built for.
      */
     public function registerMediaConversions(?Media $media = null): void;
 
     /**
      * Whether conversion definitions should be built from the persisted owner
      * instance (so they can read model attributes) instead of an empty one.
+     *
+     * @return bool True when definitions use the persisted owner instance.
      */
     public function usesModelInstanceForMediaConversions(): bool;
 
-    /** Register (or start defining) a media collection and return its definition. */
+    /**
+     * Register a media collection and return its definition.
+     *
+     * @param  string  $name  Collection name.
+     * @return MediaCollection The collection definition.
+     */
     public function addMediaCollection(string $name): MediaCollection;
 
-    /** Register a named conversion for the model and return its definition. */
+    /**
+     * Register a named conversion for the model and return its definition.
+     *
+     * @param  string  $name  Conversion name.
+     * @return Conversion The conversion definition.
+     */
     public function addMediaConversion(string $name): Conversion;
 
-    /** Get a registered collection definition by name. */
+    /**
+     * Get a registered collection definition by name.
+     *
+     * @param  string  $name  Collection name.
+     * @return MediaCollection|null The definition or null when not registered.
+     */
     public function getMediaCollection(string $name): ?MediaCollection;
 
     /**
+     * All registered collection definitions by name.
+     *
      * @return array<string, MediaCollection>
      */
     public function getRegisteredMediaCollections(): array;
 
     /**
+     * All registered conversion definitions by name.
+     *
+     * @param  Media|null  $media  Media item the definitions are built for.
      * @return array<string, Conversion>
      */
     public function getMediaConversions(?Media $media = null): array;
 
-    /** Determine whether the model has media in the given collection ('*' checks all). */
     /**
-     * @param  array<string, mixed>|callable(Media): bool  $filters
+     * Determine whether the model has media in the given collection.
+     *
+     * The star name checks every collection.
+     *
+     * @param  string  $collection  Collection name or star for every collection.
+     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @return bool True when at least one media item matches.
      */
     public function hasMedia(string $collection = 'default', array|callable $filters = []): bool;
 
@@ -77,6 +107,11 @@ interface HasMedia
      * A string is treated as a local filesystem path: the source file is
      * moved (deleted after a successful store) unless preservingOriginal()
      * is chained on the adder.
+     *
+     * @param  string|UploadedFile  $file  Uploaded file or local filesystem path.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When a string path does not exist.
      */
     public function addMedia(string|UploadedFile $file): FileAdder;
 
@@ -85,13 +120,23 @@ interface HasMedia
      *
      * The source file is deleted after a successful store unless
      * preservingOriginal() is chained on the adder.
+     *
+     * @param  string  $key  File path on the disk.
+     * @param  string|null  $disk  Disk name or null for the default disk.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When the key is not found on the disk.
      */
     public function addMediaFromDisk(string $key, ?string $disk = null): FileAdder;
 
     /**
      * Start a fluent attachment from a base64-encoded string (data URIs accepted).
      *
+     * @param  string  $data  Base64 payload or data URI.
      * @param  string|array<int, string>  ...$allowedMimeTypes  When given, the decoded file must match one of them.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When the data is invalid or the mime type is not allowed.
      */
     public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder;
 
@@ -99,94 +144,203 @@ interface HasMedia
      * Start a fluent attachment from an open stream resource.
      *
      * @param  mixed  $stream  A readable PHP stream resource.
+     * @param  string|null  $filename  Stored file name or null for the default.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When the value is not an open stream.
      */
     public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder;
 
     /**
-     * Shortcut for addMedia($file)->preservingOriginal().
+     * Start an attachment that keeps the source file.
+     *
+     * This is a shortcut for addMedia followed by preservingOriginal.
+     *
+     * @param  string|UploadedFile  $file  Uploaded file or local filesystem path.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When a string path does not exist.
      */
     public function copyMedia(string|UploadedFile $file): FileAdder;
 
     /**
-     * @param  array<int, string>  $exceptIds
+     * Delete every media item in a collection except the given ids.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  array<int, string>  $exceptIds  Media ids to keep.
+     * @return int Number of deleted media items.
      */
     public function clearMediaCollectionExcept(string $collection, array $exceptIds): int;
 
-    /** Get the first media URL, falling back to the collection fallback when empty. */
+    /**
+     * Get the first media URL in a collection.
+     *
+     * Falls back to the collection fallback when empty.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @return string|null The URL or null for private media.
+     */
     public function getFirstMediaUrl(string $collection = 'default', string $conversion = ''): ?string;
 
-    /** Get the media URL when present, otherwise the collection fallback URL. */
+    /**
+     * Get the first media URL or the collection fallback URL.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @return string|null The URL or null when no value exists.
+     */
     public function getFallbackMediaUrl(string $collection, string $conversion = ''): ?string;
 
-    /** Get the media path when present, otherwise the collection fallback path. */
+    /**
+     * Get the first media path or the collection fallback path.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @return string|null The path or null when no value exists.
+     */
     public function getFallbackMediaPath(string $collection, string $conversion = ''): ?string;
 
-    /** Attach the uploaded file stored under the given request key. */
+    /**
+     * Attach the uploaded file stored under the given request key.
+     *
+     * @param  string  $key  Request file key.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When no file exists for the key.
+     */
     public function addMediaFromRequest(string $key): FileAdder;
 
     /**
-     * @param  array<int, string>  $keys
-     * @return array<int, FileAdder>
+     * Attach the uploaded files stored under the given request keys.
+     *
+     * @param  array<int, string>  $keys  Request file keys.
+     * @return array<int, FileAdder> One adder per resolved file.
      */
     public function addMultipleMediaFromRequest(array $keys): array;
 
     /**
-     * @param  array<int, string>|null  $keys
-     * @return array<int, FileAdder>
+     * Attach uploaded files from the current request.
+     *
+     * A null key list attaches every uploaded file key.
+     *
+     * @param  array<int, string>|null  $keys  Request file keys or null for all keys.
+     * @return array<int, FileAdder> One adder per resolved file.
      */
     public function addAllMediaFromRequest(?array $keys = null): array;
 
     /**
-     * @param  array<string, string>  $headers
+     * Download a remote file and start a fluent attachment from it.
+     *
+     * @param  string  $url  Remote file URL.
+     * @param  string|null  $filename  Stored file name or null to keep the remote name.
+     * @param  array<string, string>  $headers  Extra request headers.
+     * @return FileAdder The fluent adder for this attachment.
+     *
+     * @throws InvalidArgumentException When the download fails.
      */
     public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder;
 
-    /** Attach raw string content (default file name text.txt). */
+    /**
+     * Attach raw string content as a file.
+     *
+     * The default file name is text.txt.
+     *
+     * @param  string  $content  Raw file content.
+     * @param  string|null  $filename  Stored file name or null for the default.
+     * @return FileAdder The fluent adder for this attachment.
+     */
     public function addMediaFromString(string $content, ?string $filename = null): FileAdder;
 
     /**
-     * @param  array<string, mixed>|callable(Media): bool  $filters
-     * @return Collection<int, Media>
+     * Get all media for the given collection, optionally filtered.
+     *
+     * @param  string  $collection  Collection name or star for every collection.
+     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @return Collection<int, Media> Ordered media items in the collection.
      */
     public function getMedia(string $collection = 'default', array|callable $filters = []): Collection;
 
     /**
-     * @param  array<string, mixed>|callable(Media): bool  $filters
+     * @param  string  $collection  Collection name or star for every collection.
+     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @return Media|null The first matching media item.
      */
     public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media;
 
     /**
-     * @param  array<string, mixed>|callable(Media): bool  $filters
+     * @param  string  $collection  Collection name or star for every collection.
+     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @return Media|null The last matching media item.
      */
     public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media;
 
-    /** Get the stored path of the first media item (or a conversion). */
+    /**
+     * Get the stored path of the first media item or a conversion.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @return string|null The path or null when it cannot be resolved.
+     */
     public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string;
 
-    /** Get the stored path of the last media item (or a conversion). */
+    /**
+     * Get the stored path of the last media item or a conversion.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @return string|null The path or null when it cannot be resolved.
+     */
     public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string;
 
-    /** Get the URL of the last media item (or a conversion). */
+    /**
+     * Get the URL of the last media item or a conversion.
+     *
+     * Falls back to the collection fallback when empty.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @return string|null The URL or null for private media.
+     */
     public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string;
 
-    /** Get a signed URL for the first media item, valid for the given minutes. */
+    /**
+     * Get a signed URL for the first media item.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  int|null  $ttlMinutes  Lifetime in minutes or null for the media default.
+     * @return string|null Signed URL or null when the collection is empty.
+     */
     public function getFirstMediaSignedUrl(string $collection = 'default', ?int $ttlMinutes = null): ?string;
 
     /**
-     * Eager-load the media relation, optionally restricted to one collection ('*' for all).
+     * Eager-load the media relation for later access.
+     *
+     * @param  string  $collection  Collection name or star for every collection.
+     * @return static This model instance.
      */
     public function loadMedia(string $collection = 'default'): static;
 
     /**
      * Delete the model while keeping its media records and files untouched.
+     *
+     * @return bool True when the model was deleted.
      */
     public function deletePreservingMedia(): bool;
 
-    /** Delete all media in a collection and return the deleted count. */
+    /**
+     * Delete all media in a collection.
+     *
+     * @param  string  $collection  Collection name.
+     * @return int Number of deleted media items.
+     */
     public function clearMediaCollection(string $collection = 'default'): int;
 
     /**
-     * @param  array<int, string>  $orderedIds
+     * Reorder media within a collection.
+     *
+     * @param  string  $collection  Collection name.
+     * @param  array<int, string>  $orderedIds  Media ids in the new order.
      */
     public function reorderMedia(string $collection, array $orderedIds): void;
 }

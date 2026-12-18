@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\DeleteMediaAction;
@@ -53,44 +52,6 @@ describe('Media parity batch', function (): void {
         expect(RecordingFileRemoverSpy::$removed)->toBe([(string) $media->id]);
     });
 
-    it('resolves the first media path with and without conversion', function (): void {
-        $user = loginAsUser();
-
-        expect($user->getFirstMediaPath('avatars'))->toBeNull();
-
-        $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 50, 50))->toMediaCollection('avatars');
-
-        expect($user->getFirstMediaPath('avatars'))->toBe($media->getPath());
-    });
-
-    it('attaches every uploaded file key via addAllMediaFromRequest', function (): void {
-        $user = loginAsUser();
-
-        app()->instance(
-            'request',
-            Request::create('/media', 'POST', [], [], [
-                'one' => UploadedFile::fake()->image('one.jpg', 20, 20),
-                'two' => UploadedFile::fake()->image('two.jpg', 20, 20),
-            ])
-        );
-
-        $pending = $user->addAllMediaFromRequest();
-
-        expect($pending)->toHaveCount(2);
-
-        foreach ($pending as $item) {
-            $item->toMediaCollection('default');
-        }
-
-        expect($user->getMedia('default'))->toHaveCount(2);
-    });
-
-    it('exposes registered collections under the Spatie name', function (): void {
-        $user = loginAsUser();
-
-        expect($user->getRegisteredMediaCollections())->toHaveKey('avatars');
-    });
-
     it('generates responsive images per call without a collection flag', function (): void {
         config(['media.responsive.widths' => [32]]);
         $user = loginAsUser();
@@ -128,20 +89,4 @@ describe('Media parity batch', function (): void {
         expect(class_exists('App\Enums\MediaCollection'))->toBeFalse();
     });
 
-    it('filters media by custom properties or callback', function (): void {
-        $user = loginAsUser();
-
-        $tagged = $user->addMedia(UploadedFile::fake()->image('tagged.jpg', 20, 20))
-            ->withCustomProperties(['tag' => 'hero'])
-            ->toMediaCollection('gallery');
-        $other = $user->addMedia(UploadedFile::fake()->image('other.jpg', 20, 20))
-            ->withCustomProperties(['tag' => 'thumb'])
-            ->toMediaCollection('gallery');
-
-        expect($user->getMedia('gallery', ['tag' => 'hero'])->pluck('id')->all())->toBe([$tagged->id])
-            ->and($user->getMedia('gallery', fn ($media): bool => $media->id === $other->id)->pluck('id')->all())->toBe([$other->id])
-            ->and($user->hasMedia('gallery', ['tag' => 'hero']))->toBeTrue()
-            ->and($user->hasMedia('gallery', ['tag' => 'missing']))->toBeFalse()
-            ->and($user->getFirstMedia('gallery', ['tag' => 'thumb'])?->id)->toBe($other->id);
-    });
 });
