@@ -10,6 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Enums\MediaType;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\MediaPresentationService;
 use Override;
 
 /**
@@ -195,25 +196,25 @@ class MediaResource extends JsonResource
              *
              * @example "https://cdn.example.com/media/gallery/responsive-images/320-01j9....webp 320w, https://cdn.example.com/media/gallery/responsive-images/640-01j9....webp 640w"
              */
-            'srcset' => $hasResponsiveImages ? $media->getSrcset() : null,
+            'srcset' => $hasResponsiveImages ? $this->presentation()->srcset($media) : null,
             /**
              * Responsive URLs of the original keyed by width.
              *
              * @example {"320": "https://cdn.example.com/media/gallery/responsive-images/320-01j9....webp", "640": "https://cdn.example.com/media/gallery/responsive-images/640-01j9....webp"}
              */
-            'responsive' => $hasResponsiveImages ? $media->getResponsiveImageUrls() : [],
+            'responsive' => $hasResponsiveImages ? $this->presentation()->responsiveUrls($media) : [],
             /**
              * Tiny placeholder data URI when placeholders are enabled.
              *
              * @example data:image/webp;base64,UklGRiQAAABXRUJQVlA4...
              */
-            'placeholder' => $hasResponsiveImages ? $media->getPlaceholder() : null,
+            'placeholder' => $hasResponsiveImages ? $this->presentation()->placeholder($media) : null,
             /**
              * Dominant placeholder color.
              *
              * @example #3b4a5a
              */
-            'placeholder_color' => $hasResponsiveImages ? $media->getPlaceholderColor() : null,
+            'placeholder_color' => $hasResponsiveImages ? $this->presentation()->placeholderColor($media) : null,
             /**
              * Ordering within the collection.
              *
@@ -251,5 +252,16 @@ class MediaResource extends JsonResource
              */
             'created_at' => $this->formatDate($media->created_at),
         ];
+    }
+
+    /**
+     * Presentation service for responsive values.
+     *
+     * Resources are constructed directly, not through the container, so the
+     * dependency is resolved here instead of injected.
+     */
+    private function presentation(): MediaPresentationService
+    {
+        return resolve(MediaPresentationService::class);
     }
 }

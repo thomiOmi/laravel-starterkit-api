@@ -663,6 +663,9 @@ class Media extends Model
      * Returns null for private media or when no responsive images exist for
      * the requested conversion (the original file when none is given).
      *
+     * Removal candidate after a breaking release. The API resource calls
+     * MediaPresentationService directly.
+     *
      * @param  string|null  $conversion  Conversion name or null for the original.
      * @return string|null Srcset attribute value or null when unavailable.
      */
@@ -675,6 +678,9 @@ class Media extends Model
      * Responsive image URLs keyed by target width, for the original file or
      * for a named conversion.
      *
+     * Removal candidate after a breaking release. The API resource calls
+     * MediaPresentationService directly.
+     *
      * @param  string|null  $conversion  Conversion name or null for the original.
      * @return array<int, string> URLs keyed by target width in pixels.
      */
@@ -686,6 +692,9 @@ class Media extends Model
     /**
      * Tiny placeholder data URI for one conversion key ('original' by default).
      *
+     * Removal candidate after a breaking release. The API resource calls
+     * MediaPresentationService directly.
+     *
      * @param  string|null  $conversion  Conversion key or null for the original.
      * @return string|null Placeholder data URI or null when unavailable.
      */
@@ -696,6 +705,9 @@ class Media extends Model
 
     /**
      * Dominant placeholder color for one conversion key ('original' by default).
+     *
+     * Removal candidate after a breaking release. The API resource calls
+     * MediaPresentationService directly.
      *
      * @param  string|null  $conversion  Conversion key or null for the original.
      * @return string|null Placeholder color or null when unavailable.
