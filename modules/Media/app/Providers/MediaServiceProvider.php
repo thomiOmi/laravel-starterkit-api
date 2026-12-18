@@ -79,7 +79,7 @@ class MediaServiceProvider extends ModuleServiceProvider
         // Bound before parent::register(): module commands are resolved during
         // that call, so constructor dependencies of commands must already be
         // available in the container.
-        $this->app->singleton(fn (): MediaPrefix => new DefaultMediaPrefix);
+        $this->app->singleton(MediaPrefix::class, DefaultMediaPrefix::class);
 
         parent::register();
 
