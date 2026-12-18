@@ -10,8 +10,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
 use LogicException;
 use Modules\Media\Actions\DeleteMediaAction;
@@ -20,11 +18,10 @@ use Modules\Media\Contracts\HasMedia as HasMediaContract;
 use Modules\Media\Events\CollectionHasBeenCleared;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
+use Modules\Media\MediaCollections\MediaSourceFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Downloaders\MediaDownloader;
-use Modules\Media\Support\TemporaryFiles;
-use Throwable;
 
 /**
  * Provides media relationship and helper methods for owning models.
@@ -110,19 +107,16 @@ trait InteractsWithMedia
         return $this->addMedia($file)->preservingOriginal();
     }
 
+    private function mediaSourceFactory(): MediaSourceFactory
+    {
+        return new MediaSourceFactory(fn (UploadedFile $file): FileAdder => $this->addMedia($file));
+    }
+
     public function addMediaFromDisk(string $key, ?string $disk = null): FileAdder
     {
         $diskName = $disk ?? (string) config('filesystems.default', 'local');
-        $stream = Storage::disk($diskName)->readStream($key);
 
-        throw_unless(is_resource($stream), InvalidArgumentException::class, "File not found at {$key} on disk {$diskName}.");
-
-        $tempPath = $this->tempPathFromStream($stream);
-        fclose($stream);
-
-        return $this->addMedia(new UploadedFile($tempPath, basename($key), $this->mimeTypeOfPath($tempPath), null, true))
-            ->markOwnedTempPath($tempPath)
-            ->markDiskSource($diskName, $key);
+        return $this->mediaSourceFactory()->fromDisk($key, $diskName);
     }
 
     /**
@@ -130,86 +124,17 @@ trait InteractsWithMedia
      */
     public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder
     {
-        $payload = $data;
-
-        if (str_starts_with($payload, 'data:') && str_contains($payload, ',')) {
-            $payload = substr($payload, strpos($payload, ',') + 1);
-        }
-
-        $decoded = base64_decode($payload, true);
-
-        throw_unless(is_string($decoded), InvalidArgumentException::class, 'Invalid base64 data.');
-
-        $allowed = [];
-
-        foreach ($allowedMimeTypes as $allowedMimeType) {
-            foreach (is_array($allowedMimeType) ? $allowedMimeType : [$allowedMimeType] as $mimeType) {
-                if ($mimeType !== '') {
-                    $allowed[] = $mimeType;
-                }
-            }
-        }
-
-        return $this->addMediaFromTempSource($decoded, null, array_values(array_unique($allowed)));
+        return $this->mediaSourceFactory()->fromBase64($data, ...$allowedMimeTypes);
     }
 
     public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder
     {
-        throw_unless(is_resource($stream), InvalidArgumentException::class, 'addMediaFromStream expects an open stream resource.');
-
-        return $this->addMediaFromTempSource('', $filename, [], $stream);
-    }
-
-    /**
-     * @param  array<int, string>  $allowedMimeTypes
-     * @param  resource|null  $streamSource
-     */
-    private function addMediaFromTempSource(string $content, ?string $filename = null, array $allowedMimeTypes = [], mixed $streamSource = null): FileAdder
-    {
-        $tempPath = TemporaryFiles::create('media-source');
-
-        try {
-            if (is_resource($streamSource)) {
-                TemporaryFiles::writeStream($streamSource, $tempPath);
-            } else {
-                file_put_contents($tempPath, $content);
-            }
-
-            $detectedMime = $this->mimeTypeOfPath($tempPath);
-
-            if ($allowedMimeTypes !== []) {
-                throw_unless(in_array($detectedMime, $allowedMimeTypes, true), InvalidArgumentException::class, 'The decoded file mime type is not allowed.');
-            }
-
-            return $this->addMedia(new UploadedFile($tempPath, $filename ?? 'text.txt', $detectedMime, null, true))
-                ->markOwnedTempPath($tempPath);
-        } catch (Throwable $throwable) {
-            if (is_file($tempPath)) {
-                File::delete($tempPath);
-            }
-
-            throw $throwable;
-        }
+        return $this->mediaSourceFactory()->fromStream($stream, $filename);
     }
 
     private function uploadedFileFromPath(string $path): UploadedFile
     {
-        return new UploadedFile($path, basename($path), $this->mimeTypeOfPath($path), null, true);
-    }
-
-    private function mimeTypeOfPath(string $path): string
-    {
-        $mime = @mime_content_type($path);
-
-        return is_string($mime) && $mime !== '' ? $mime : 'application/octet-stream';
-    }
-
-    /**
-     * @param  resource  $stream
-     */
-    private function tempPathFromStream(mixed $stream): string
-    {
-        return TemporaryFiles::fromStream($stream, 'media-source');
+        return new UploadedFile($path, basename($path), MediaSourceFactory::mimeTypeOfPath($path), null, true);
     }
 
     public function addMediaFromRequest(string $key): FileAdder
@@ -262,7 +187,7 @@ trait InteractsWithMedia
 
     public function addMediaFromString(string $content, ?string $filename = null): FileAdder
     {
-        return $this->addMediaFromTempSource($content, $filename);
+        return $this->mediaSourceFactory()->fromString($content, $filename);
     }
 
     /**

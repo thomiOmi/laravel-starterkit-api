@@ -27,4 +27,13 @@ describe('TemporaryFiles', function (): void {
             ->and($disk->exists('media-temp/stale.bin'))->toBeFalse()
             ->and($disk->exists('media-temp/fresh.bin'))->toBeTrue();
     });
+
+    it('scans the temporary directory at most once per hour', function (): void {
+        $disk = Mockery::mock(Storage::disk('local'))->makePartial();
+        $disk->shouldReceive('files')->once()->andReturn([]);
+        Storage::set('local', $disk);
+
+        TemporaryFiles::create('media-test');
+        TemporaryFiles::create('media-test');
+    });
 });

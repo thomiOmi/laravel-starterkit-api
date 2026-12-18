@@ -105,11 +105,12 @@ final readonly class ConversionService
      * Names of the conversions configured for this media, including those
      * that subsequently fail to generate.
      *
+     * @param  array<string, Conversion>|null  $definitions  Reuse an already resolved set.
      * @return list<string>
      */
-    public function configuredNames(Media $media): array
+    public function configuredNames(Media $media, ?array $definitions = null): array
     {
-        return array_keys($this->definitionsFor($media));
+        return array_keys($definitions ?? $this->definitionsFor($media));
     }
 
     /**
@@ -278,7 +279,7 @@ final readonly class ConversionService
     public function dispatch(Media $media, ?string $queueName = null, ?bool $forceQueued = null): void
     {
         $definitions = $this->definitionsFor($media);
-        $responsiveTargets = $this->responsiveTargetNames($media);
+        $responsiveTargets = $this->responsiveTargetNames($media, $definitions);
         $responsivePlanned = $responsiveTargets !== [];
 
         if ($definitions === [] && ! $responsivePlanned) {
@@ -424,9 +425,10 @@ final readonly class ConversionService
      * The 'original' target is present when the owning collection opted in;
      * named conversions appear when their definition opted in.
      *
+     * @param  array<string, Conversion>|null  $definitions  Reuse an already resolved set.
      * @return list<string>
      */
-    public function responsiveTargetNames(Media $media): array
+    public function responsiveTargetNames(Media $media, ?array $definitions = null): array
     {
         $targets = [];
 
@@ -434,7 +436,7 @@ final readonly class ConversionService
             $targets[] = 'original';
         }
 
-        foreach ($this->definitionsFor($media) as $name => $definition) {
+        foreach ($definitions ?? $this->definitionsFor($media) as $name => $definition) {
             if ($definition->generateResponsiveImages) {
                 $targets[] = $name;
             }

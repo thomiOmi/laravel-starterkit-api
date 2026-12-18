@@ -66,10 +66,12 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
                 return;
             }
 
+            $definitions = $generator->definitionsFor($fresh);
+
             $generator->refreshStatus(
                 $fresh,
-                $generator->configuredNames($fresh),
-                awaitResponsive: $generator->responsiveTargetNames($fresh) !== [],
+                $generator->configuredNames($fresh, $definitions),
+                awaitResponsive: $generator->responsiveTargetNames($fresh, $definitions) !== [],
                 responsiveCompleted: false,
                 started: true,
             );

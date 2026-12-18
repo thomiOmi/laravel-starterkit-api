@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Support;
 
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -47,6 +48,12 @@ final class TemporaryFiles
      */
     private static function pruneStaleFiles(Filesystem $disk): void
     {
+        // At most one scan per hour across processes sharing the cache store;
+        // a request that writes several temporary files pays for it once.
+        if (! Cache::add('media:temporary-files:pruned', true, 3600)) {
+            return;
+        }
+
         $cutoff = time() - self::MAX_AGE_SECONDS;
 
         try {
