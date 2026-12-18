@@ -32,8 +32,8 @@ use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
-use Modules\Media\Services\MediaCopyService;
 use Modules\Media\Services\MediaPresentationService;
+use Modules\Media\Services\MediaTransferService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
@@ -546,7 +546,7 @@ class Media extends Model
      */
     public function copy(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
     {
-        return resolve(MediaCopyService::class)->copy($this, $target, $collection, $disk, $fileName, $fileAdderCallback);
+        return resolve(MediaTransferService::class)->copy($this, $target, $collection, $disk, $fileName, $fileAdderCallback);
     }
 
     /**
@@ -563,7 +563,7 @@ class Media extends Model
      */
     public function move(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
     {
-        return resolve(MediaCopyService::class)->move($this, $target, $collection, $disk, $fileName, $fileAdderCallback);
+        return resolve(MediaTransferService::class)->move($this, $target, $collection, $disk, $fileName, $fileAdderCallback);
     }
 
     /**

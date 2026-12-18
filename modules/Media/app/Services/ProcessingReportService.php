@@ -13,7 +13,7 @@ use Modules\Media\Models\Media;
  * Nothing is persisted here. The generated-conversions flags are the single
  * source of truth, and the queue's failed_jobs table owns exception details.
  */
-final readonly class ProcessingStatusService
+final readonly class ProcessingReportService
 {
     /**
      * Report the processing state of one media item.

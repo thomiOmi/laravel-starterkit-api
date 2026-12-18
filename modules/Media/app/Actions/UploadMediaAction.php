@@ -15,7 +15,7 @@ use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Services\DiskResolverService;
-use Modules\Media\Services\MediaPersisterService;
+use Modules\Media\Services\MediaRecordService;
 use Modules\Media\Services\UploadGuardService;
 use Modules\Media\Support\Conversions\Manipulations;
 use Modules\Media\Support\Detection\AnimatedImage;
@@ -44,7 +44,7 @@ final readonly class UploadMediaAction
     public function __construct(
         private UploadGuardService $uploadGuard,
         private DiskResolverService $diskResolver,
-        private MediaPersisterService $mediaPersister,
+        private MediaRecordService $mediaRecord,
     ) {}
 
     /**
@@ -149,7 +149,7 @@ final readonly class UploadMediaAction
             'height' => $image->height(),
         ]);
 
-        $media = $this->mediaPersister->persistRow(
+        $media = $this->mediaRecord->persistRow(
             payload: $payload,
             model: $model,
             uploader: $uploader,
@@ -212,7 +212,7 @@ final readonly class UploadMediaAction
             ? ImageDimensions::measure($realPath)
             : null;
 
-        $media = $this->mediaPersister->persistRow(
+        $media = $this->mediaRecord->persistRow(
             payload: $payload,
             model: $model,
             uploader: $uploader,

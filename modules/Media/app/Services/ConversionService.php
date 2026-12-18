@@ -49,7 +49,7 @@ final readonly class ConversionService
 {
     public function __construct(
         private ConversionDispatchService $dispatcher,
-        private ProcessingStatusService $status,
+        private ProcessingReportService $status,
     ) {}
 
     /**

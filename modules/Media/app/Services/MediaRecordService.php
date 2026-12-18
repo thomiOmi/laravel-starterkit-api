@@ -22,7 +22,7 @@ use Throwable;
  * Owns the single-file replacement and collection limit bookkeeping that
  * used to live inside UploadMediaAction. Extracted without behavior change.
  */
-final readonly class MediaPersisterService
+final readonly class MediaRecordService
 {
     public function __construct(
         private DiskResolverService $diskResolver,

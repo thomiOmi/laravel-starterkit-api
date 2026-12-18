@@ -40,7 +40,7 @@ No aggregate status is stored. The state is derived when needed.
 - Complete flag set with a false value: failed. `MediaProcessingFailed` is dispatched.
 - Incomplete flag set: still in progress.
 - Exception details: the queue's `failed_jobs` table.
-- Derived report: `ProcessingStatusService::report($media, $plannedNames)` returns the `MediaProcessingStatus` enum plus the failed names.
+- Derived report: `ProcessingReportService::report($media, $plannedNames)` returns the `MediaProcessingStatus` enum plus the failed names.
 
 Inspect a stuck item:
 

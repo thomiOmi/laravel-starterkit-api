@@ -20,7 +20,7 @@ use RuntimeException;
  * The copy runs through the target model's adder, so the target collection
  * rules and conversions apply exactly like a fresh upload.
  */
-final readonly class MediaCopyService
+final readonly class MediaTransferService
 {
     /**
      * Duplicate one media item onto another model.
