@@ -75,7 +75,7 @@ describe('MediaStorageService', function (): void {
         Storage::disk('public')->put('original.txt', 'content');
         $media = storageProbeMedia('public');
 
-        $copied = resolve(MediaStorageService::class)->copyFile($media, 'original.txt', $media, 'copy.txt');
+        $copied = resolve(MediaStorageService::class)->copyDerivativeFile($media, 'original.txt', $media, 'copy.txt');
 
         expect($copied)->toBeTrue();
         Storage::disk('public')->assertExists('copy.txt');
@@ -87,7 +87,7 @@ describe('MediaStorageService', function (): void {
         $source = storageProbeMedia('public');
         $target = storageProbeMedia('public', 'local');
 
-        $copied = resolve(MediaStorageService::class)->copyFile($source, 'original.txt', $target, 'target.txt');
+        $copied = resolve(MediaStorageService::class)->copyDerivativeFile($source, 'original.txt', $target, 'target.txt');
 
         expect($copied)->toBeTrue();
         Storage::disk('public')->assertExists('original.txt');
@@ -98,7 +98,7 @@ describe('MediaStorageService', function (): void {
     it('returns false when the source file is missing', function (): void {
         $media = storageProbeMedia('public');
 
-        expect(resolve(MediaStorageService::class)->copyFile($media, 'missing.txt', $media, 'copy.txt'))->toBeFalse()
+        expect(resolve(MediaStorageService::class)->copyDerivativeFile($media, 'missing.txt', $media, 'copy.txt'))->toBeFalse()
             ->and(resolve(MediaStorageService::class)->readStream($media, 'missing.txt'))->toBeNull();
     });
 });

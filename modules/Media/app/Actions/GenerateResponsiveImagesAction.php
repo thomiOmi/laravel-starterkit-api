@@ -24,8 +24,8 @@ use Throwable;
  * Widths come from the configured WidthCalculator and never exceed the
  * source width. Results are persisted under the conversion key ('original'
  * or the conversion name) in the responsive_images JSON as
- * {width: {path, size, placeholder?}}; URLs are built on read via
- * Media::getSrcset() / Media::getResponsiveImageUrls().
+ * {width: {path, size, placeholder?}}. URLs are built on read by
+ * MediaPresentationService::srcset() / responsiveUrls().
  */
 final readonly class GenerateResponsiveImagesAction
 {

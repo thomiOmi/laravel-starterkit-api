@@ -308,7 +308,9 @@ trait InteractsWithMedia
      * Get all media for the given collection, optionally filtered.
      *
      * An array filter matches custom properties (nested keys use dot
-     * notation); a callable receives each media item.
+     * notation). A callable receives each media item. Array filters with a
+     * dot-free key and a string value are also pushed into the query, while
+     * the exact PHP comparison stays the final word.
      *
      * @param  string  $collection  Collection name or star for every collection.
      * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
@@ -316,7 +318,15 @@ trait InteractsWithMedia
      */
     public function getMedia(string $collection = 'default', array|callable $filters = []): Collection
     {
-        $media = $this->mediaQuery($collection)->ordered()->get();
+        $query = $this->mediaQuery($collection)->ordered();
+
+        foreach ($this->jsonPrefilters($filters) as $property => $value) {
+            // The path is a binding, so the property cannot alter the SQL.
+            // json_extract exists on both MySQL and SQLite.
+            $query->whereRaw('json_extract(custom_properties, ?) = ?', ['$.'.$property, $value]);
+        }
+
+        $media = $query->get();
 
         if ($filters === []) {
             return $media;
@@ -331,6 +341,34 @@ trait InteractsWithMedia
         : $filters;
 
         return $media->filter($callback);
+    }
+
+    /**
+     * Array filters that can safely narrow the query.
+     *
+     * Only simple identifier keys and string values are pushed down. A
+     * dotted key may name a literal key or a nested path, non-string values
+     * compare differently per database, and other key characters need
+     * quoting, so those stay in the PHP filter.
+     *
+     * @param  array<string, mixed>|callable(Media): bool  $filters
+     * @return array<string, string>
+     */
+    private function jsonPrefilters(array|callable $filters): array
+    {
+        if (! is_array($filters)) {
+            return [];
+        }
+
+        $prefilters = [];
+
+        foreach ($filters as $property => $value) {
+            if (is_string($property) && preg_match('/^[A-Za-z0-9_]+$/', $property) === 1 && is_string($value)) {
+                $prefilters[$property] = $value;
+            }
+        }
+
+        return $prefilters;
     }
 
     /**

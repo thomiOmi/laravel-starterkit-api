@@ -320,7 +320,7 @@ final class FileAdder
             $stem = pathinfo($fileNamer->conversionFileName($target->file_name, new Conversion((string) $name)), PATHINFO_FILENAME);
             $targetPath = $target->getConversionsDirectory().'/'.$stem.'.'.pathinfo($sourcePath, PATHINFO_EXTENSION);
 
-            if ($storage->copyFile($source, $sourcePath, $target, $targetPath)) {
+            if ($storage->copyDerivativeFile($source, $sourcePath, $target, $targetPath)) {
                 $flags[(string) $name] = true;
             }
         }
@@ -334,7 +334,7 @@ final class FileAdder
                 $sourcePath = $entry['path'];
                 $targetPath = $targetDirectory.'/'.basename($sourcePath);
 
-                if ($storage->copyFile($source, $sourcePath, $target, $targetPath)) {
+                if ($storage->copyDerivativeFile($source, $sourcePath, $target, $targetPath)) {
                     $entry['path'] = $targetPath;
                     $responsive[$key][$width] = $entry;
                 }

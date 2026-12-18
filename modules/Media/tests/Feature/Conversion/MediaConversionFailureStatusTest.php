@@ -67,6 +67,17 @@ describe('processing status when conversions fail', function (): void {
         Event::assertNotDispatched(MediaProcessingFailed::class);
     });
 
+    it('dispatches the failure event with the latest media flags', function (): void {
+        $media = MediaFactory::new()->createOne(['generated_conversions' => ['thumb' => true]]);
+
+        // Simulate a concurrent job updating the flag after this instance was loaded.
+        DB::table('media')->where('id', $media->getKey())->update(['generated_conversions' => json_encode(['thumb' => false])]);
+
+        resolve(ConversionService::class)->reportProcessingFailure($media, ['thumb']);
+
+        Event::assertDispatched(fn (MediaProcessingFailed $event): bool => ($event->media->generated_conversions['thumb'] ?? null) === false);
+    });
+
     it('marks a conversion failed when the storage disk returns false', function (): void {
         $media = MediaFactory::new()->createOne([
             'mime_type' => 'image/png',

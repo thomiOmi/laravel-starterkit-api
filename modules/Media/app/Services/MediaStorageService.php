@@ -63,10 +63,12 @@ final readonly class MediaStorageService
     }
 
     /**
-     * Copy a file from one media location to another.
+     * Copy a derivative file from one media location to another.
      *
+     * Both paths resolve on the conversions disk of their media (the
+     * original disk when no conversions disk is set).
      * Uses the native copy on the same disk and the native cross-disk copy
-     * otherwise. Both paths are treated as derivative paths.
+     * otherwise.
      *
      * @param  Media  $source  Media that owns the source file.
      * @param  string  $sourcePath  Source path on the source disk.
@@ -74,7 +76,7 @@ final readonly class MediaStorageService
      * @param  string  $targetPath  Target path on the target disk.
      * @return bool True when the file was copied.
      */
-    public function copyFile(Media $source, string $sourcePath, Media $target, string $targetPath): bool
+    public function copyDerivativeFile(Media $source, string $sourcePath, Media $target, string $targetPath): bool
     {
         $from = $this->diskFor($source, true);
         $to = $this->diskFor($target, true);

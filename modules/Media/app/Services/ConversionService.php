@@ -372,13 +372,14 @@ final readonly class ConversionService
      */
     public function reportProcessingFailure(Media $media, array $plannedNames): void
     {
-        $report = $this->status->report($media->fresh() ?? $media, $plannedNames);
+        $current = $media->fresh() ?? $media;
+        $report = $this->status->report($current, $plannedNames);
 
         if ($report['status'] !== MediaProcessingStatus::Failed) {
             return;
         }
 
-        event(new MediaProcessingFailed($media, 'Conversion failed: '.implode(', ', $report['failed'])));
+        event(new MediaProcessingFailed($current, 'Conversion failed: '.implode(', ', $report['failed'])));
     }
 
     /**

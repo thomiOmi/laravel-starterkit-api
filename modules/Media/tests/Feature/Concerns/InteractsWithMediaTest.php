@@ -438,4 +438,20 @@ describe('InteractsWithMedia parity helpers', function (): void {
             ->and($user->hasMedia('gallery', ['tag' => 'missing']))->toBeFalse()
             ->and($user->getFirstMedia('gallery', ['tag' => 'thumb'])?->id)->toBe($other->id);
     });
+
+    it('filters nested and non-string custom properties exactly', function (): void {
+        $user = loginAsUser();
+
+        $nested = $user->addMedia(UploadedFile::fake()->image('nested.jpg', 20, 20))
+            ->withCustomProperties(['meta' => ['alt' => 'hero'], 'count' => 2])
+            ->toMediaCollection('gallery');
+        $flat = $user->addMedia(UploadedFile::fake()->image('flat.jpg', 20, 20))
+            ->withCustomProperties(['a.b' => 'flat'])
+            ->toMediaCollection('gallery');
+
+        expect($user->getMedia('gallery', ['meta.alt' => 'hero'])->pluck('id')->all())->toBe([$nested->id])
+            ->and($user->getMedia('gallery', ['a.b' => 'flat'])->pluck('id')->all())->toBe([$flat->id])
+            ->and($user->getMedia('gallery', ['count' => 2])->pluck('id')->all())->toBe([$nested->id])
+            ->and($user->getMedia('gallery', ['count' => '2'])->pluck('id')->all())->toBe([]);
+    });
 });

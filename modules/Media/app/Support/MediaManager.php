@@ -55,7 +55,7 @@ final class MediaManager extends Manager
         }
 
         /** @var MediaPathGenerator $generator */
-        $generator = $this->driver('path_generator');
+        $generator = $this->resolveStrategy(MediaPathGenerator::class, 'path_generator');
 
         return $generator;
     }

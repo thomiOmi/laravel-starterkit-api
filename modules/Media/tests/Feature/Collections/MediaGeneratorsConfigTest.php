@@ -9,9 +9,11 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
+use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
+use Modules\Media\Tests\Feature\Support\FlatCustomPathGenerator;
 
 covers(DefaultPathGenerator::class);
 covers(DefaultUrlGenerator::class);
@@ -35,6 +37,15 @@ describe('Media generators config', function (): void {
         'file remover' => ['media.storage.file_remover', 'fileRemover'],
         'scanner' => ['media.scanner.driver', 'scanner'],
     ]);
+
+    it('prefers a container-bound path generator over config', function (): void {
+        $this->app->instance(MediaPathGenerator::class, new FlatCustomPathGenerator);
+        $this->app->forgetInstance(MediaManager::class);
+
+        $media = MediaFactory::new()->createOne();
+
+        expect($media->getPath())->toBe('custom/'.$media->file_name);
+    });
 
     it('throws for an invalid configured conversion job class', function (): void {
         config(['media.queue.conversions_by_default' => false, 'media.jobs.generate_conversion' => stdClass::class]);
