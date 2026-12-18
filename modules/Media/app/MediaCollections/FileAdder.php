@@ -14,6 +14,7 @@ use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
+use Modules\Media\Services\MediaStorageService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
 use Throwable;
@@ -300,8 +301,7 @@ final class FileAdder
      */
     private function copyDerivedFiles(Media $target, Media $source): Media
     {
-        $sourceDisk = Storage::disk($source->conversions_disk ?? $source->disk);
-        $targetDisk = Storage::disk($target->conversions_disk ?? $target->disk);
+        $storage = resolve(MediaStorageService::class);
         $fileNamer = resolve(MediaManager::class)->fileNamer();
 
         $flags = is_array($target->generated_conversions) ? $target->generated_conversions : [];
@@ -312,20 +312,17 @@ final class FileAdder
             }
 
             $sourcePath = $source->conversionPath((string) $name);
-            $stream = is_string($sourcePath) && $sourcePath !== '' ? $sourceDisk->readStream($sourcePath) : null;
 
-            if (! is_resource($stream)) {
+            if (! is_string($sourcePath) || $sourcePath === '') {
                 continue;
             }
 
             $stem = pathinfo($fileNamer->conversionFileName($target->file_name, new Conversion((string) $name)), PATHINFO_FILENAME);
             $targetPath = $target->getConversionsDirectory().'/'.$stem.'.'.pathinfo($sourcePath, PATHINFO_EXTENSION);
 
-            if ($targetDisk->writeStream($targetPath, $stream) !== false) {
+            if ($storage->copyFile($source, $sourcePath, $target, $targetPath)) {
                 $flags[(string) $name] = true;
             }
-
-            fclose($stream);
         }
 
         $responsive = [];
@@ -335,20 +332,12 @@ final class FileAdder
 
             foreach ($entries as $width => $entry) {
                 $sourcePath = $entry['path'];
-                $stream = $sourcePath !== '' ? $sourceDisk->readStream($sourcePath) : null;
-
-                if (! is_resource($stream)) {
-                    continue;
-                }
-
                 $targetPath = $targetDirectory.'/'.basename($sourcePath);
 
-                if ($targetDisk->writeStream($targetPath, $stream) !== false) {
+                if ($storage->copyFile($source, $sourcePath, $target, $targetPath)) {
                     $entry['path'] = $targetPath;
                     $responsive[$key][$width] = $entry;
                 }
-
-                fclose($stream);
             }
         }
 

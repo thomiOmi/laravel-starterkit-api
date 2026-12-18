@@ -7,7 +7,6 @@ namespace Modules\Media\Services;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\Models\Media;
@@ -44,7 +43,7 @@ final readonly class MediaTransferService
         $sourcePath = $media->getPath();
         throw_unless(is_string($sourcePath) && $sourcePath !== '', RuntimeException::class, 'Media path is missing.');
 
-        $stream = Storage::disk($media->disk)->readStream($sourcePath);
+        $stream = resolve(MediaStorageService::class)->readStream($media, $sourcePath);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
         $tempPath = TemporaryFiles::create('media-copy');
