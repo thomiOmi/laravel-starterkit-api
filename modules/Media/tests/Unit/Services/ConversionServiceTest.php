@@ -11,7 +11,7 @@ describe('ConversionService', function (): void {
     it('reports whether a configured generator supports a mime type', function (): void {
         config(['media.image_generators' => [RasterImageGenerator::class]]);
 
-        $service = new ConversionService;
+        $service = resolve(ConversionService::class);
 
         expect($service->supportsType('image/png'))->toBeTrue()
             ->and($service->supportsType('application/pdf'))->toBeFalse();
