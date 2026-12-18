@@ -150,6 +150,10 @@ resolve(MediaPresentationService::class)->responsiveUrls($media, 'thumb');
 resolve(MediaPresentationService::class)->placeholder($media);      // tiny data URI when placeholders are enabled
 resolve(MediaPresentationService::class)->placeholderColor($media);
 $media->width(); $media->height(); $media->dimensions(); // from metadata
+$media->getCustomProperty('alt', 'default');
+$media->setCustomProperty('alt', 'new');   // persist with save()
+$media->forgetCustomProperty('alt');        // persist with save()
+$media->hasCustomProperty('alt');
 $media->human_readable_size;
 $media->signedUrl(15);         // 15-minute signed URL for the original
 $media->signedUrl(15, 'thumb'); // signed URL for a conversion
