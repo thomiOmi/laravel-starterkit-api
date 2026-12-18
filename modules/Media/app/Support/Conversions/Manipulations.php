@@ -19,46 +19,41 @@ final class Manipulations
      */
     public static function apply(Image $image, array $manipulations): Image
     {
-        $filter = $manipulations['filter'] ?? null;
-
-        if ($filter !== null) {
-            throw_unless(is_string($filter), InvalidArgumentException::class, 'Image filter must be a string.');
-
-            $image = match (strtolower($filter)) {
-                'grayscale' => $image->grayscale(),
-                default => throw new InvalidArgumentException("Unsupported image filter [{$filter}]."),
-            };
-        }
-
-        if (($manipulations['grayscale'] ?? false) === true) {
-            $image = $image->grayscale();
-        }
-
-        foreach (['blur', 'sharpen'] as $operation) {
-            if (! array_key_exists($operation, $manipulations)) {
-                continue;
-            }
-
-            $level = $manipulations[$operation];
-
-            throw_unless(is_int($level), InvalidArgumentException::class, "Image {$operation} level must be an integer.");
-
-            throw_if($level < 0 || $level > 100, InvalidArgumentException::class, "Image {$operation} level must be between 0 and 100.");
-
-            $image = $operation === 'blur'
-                ? $image->blur($level)
-                : $image->sharpen($level);
-        }
-
-        if (array_key_exists('rotate', $manipulations)) {
-            $angle = $manipulations['rotate'];
-
-            throw_if(! is_int($angle) && ! is_float($angle), InvalidArgumentException::class, 'Image rotation angle must be numeric.');
-
-            $image = $image->rotate((float) $angle);
+        foreach (self::legacyToPipeline($manipulations) as $operation) {
+            $image = self::applyOperation($image, $operation);
         }
 
         return $image;
+    }
+
+    /**
+     * Execute one normalized legacy operation on the Image facade.
+     *
+     * @param  array{method: string, args: array<int, mixed>}  $operation
+     */
+    private static function applyOperation(Image $image, array $operation): Image
+    {
+        $argument = $operation['args'][0] ?? null;
+
+        return match ($operation['method']) {
+            'grayscale' => $image->grayscale(),
+            'blur' => $image->blur(self::level($argument)),
+            'sharpen' => $image->sharpen(self::level($argument)),
+            'rotate' => $image->rotate(is_numeric($argument) ? (float) $argument : 0.0),
+            default => throw new InvalidArgumentException("Unsupported image manipulation [{$operation['method']}]."),
+        };
+    }
+
+    /**
+     * Clamp a validated legacy level to the range the image driver accepts.
+     *
+     * @return int<0, 100>
+     */
+    private static function level(mixed $value): int
+    {
+        $level = is_numeric($value) ? (int) $value : 0;
+
+        return max(0, min(100, $level));
     }
 
     /**
@@ -72,7 +67,13 @@ final class Manipulations
         $operations = [];
         $filter = $manipulations['filter'] ?? null;
 
-        if (is_string($filter) && strtolower($filter) === 'grayscale') {
+        if ($filter !== null) {
+            throw_unless(is_string($filter), InvalidArgumentException::class, 'Image filter must be a string.');
+
+            $normalized = strtolower($filter);
+
+            throw_unless($normalized === 'grayscale', InvalidArgumentException::class, "Unsupported image filter [{$filter}].");
+
             $operations[] = ['method' => 'grayscale', 'args' => []];
         }
 
