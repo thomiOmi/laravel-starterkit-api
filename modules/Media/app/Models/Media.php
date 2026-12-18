@@ -32,7 +32,6 @@ use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
-use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Services\MediaTransferService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
@@ -655,66 +654,6 @@ class Media extends Model
         $this->resolvedOwnerCache = $resolved ?? false;
 
         return $resolved;
-    }
-
-    /**
-     * Build a srcset attribute value from generated responsive images.
-     *
-     * Returns null for private media or when no responsive images exist for
-     * the requested conversion (the original file when none is given).
-     *
-     * Removal candidate after a breaking release. The API resource calls
-     * MediaPresentationService directly.
-     *
-     * @param  string|null  $conversion  Conversion name or null for the original.
-     * @return string|null Srcset attribute value or null when unavailable.
-     */
-    public function getSrcset(?string $conversion = null): ?string
-    {
-        return resolve(MediaPresentationService::class)->srcset($this, $conversion);
-    }
-
-    /**
-     * Responsive image URLs keyed by target width, for the original file or
-     * for a named conversion.
-     *
-     * Removal candidate after a breaking release. The API resource calls
-     * MediaPresentationService directly.
-     *
-     * @param  string|null  $conversion  Conversion name or null for the original.
-     * @return array<int, string> URLs keyed by target width in pixels.
-     */
-    public function getResponsiveImageUrls(?string $conversion = null): array
-    {
-        return resolve(MediaPresentationService::class)->responsiveUrls($this, $conversion);
-    }
-
-    /**
-     * Tiny placeholder data URI for one conversion key ('original' by default).
-     *
-     * Removal candidate after a breaking release. The API resource calls
-     * MediaPresentationService directly.
-     *
-     * @param  string|null  $conversion  Conversion key or null for the original.
-     * @return string|null Placeholder data URI or null when unavailable.
-     */
-    public function getPlaceholder(?string $conversion = null): ?string
-    {
-        return resolve(MediaPresentationService::class)->placeholder($this, $conversion);
-    }
-
-    /**
-     * Dominant placeholder color for one conversion key ('original' by default).
-     *
-     * Removal candidate after a breaking release. The API resource calls
-     * MediaPresentationService directly.
-     *
-     * @param  string|null  $conversion  Conversion key or null for the original.
-     * @return string|null Placeholder color or null when unavailable.
-     */
-    public function getPlaceholderColor(?string $conversion = null): ?string
-    {
-        return resolve(MediaPresentationService::class)->placeholderColor($this, $conversion);
     }
 
     /**

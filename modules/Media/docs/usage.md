@@ -144,11 +144,11 @@ $media->getAvailableUrl(['thumb', 'medium']); // first available, then original
 $media->getPath();             // original path
 $media->getPath('thumb');      // conversion path (null when not generated)
 $media->hasGeneratedConversion('thumb');
-$media->getSrcset();           // responsive widths of the original
-$media->getSrcset('thumb');    // responsive widths of a conversion
-$media->getResponsiveImageUrls('thumb');
-$media->getPlaceholder();      // tiny data URI when placeholders are enabled
-$media->getPlaceholderColor();
+resolve(MediaPresentationService::class)->srcset($media);        // responsive widths of the original
+resolve(MediaPresentationService::class)->srcset($media, 'thumb'); // responsive widths of a conversion
+resolve(MediaPresentationService::class)->responsiveUrls($media, 'thumb');
+resolve(MediaPresentationService::class)->placeholder($media);      // tiny data URI when placeholders are enabled
+resolve(MediaPresentationService::class)->placeholderColor($media);
 $media->width(); $media->height(); $media->dimensions(); // from metadata
 $media->human_readable_size;
 $media->signedUrl(15);         // 15-minute signed URL for the original
@@ -240,7 +240,10 @@ $avatarUrl = $user->getFirstMediaUrl('avatars', 'thumb');
 ```php
 $this->addMediaCollection('gallery')->withResponsiveImages();
 $model->addMedia($file)->withCustomProperties(['alt' => $alt])->toMediaCollection('gallery');
-$srcset = $model->getFirstMedia('gallery')?->getSrcset();
+$media = $model->getFirstMedia('gallery');
+$srcset = $media instanceof \Modules\Media\Models\Media
+    ? resolve(\Modules\Media\Services\MediaPresentationService::class)->srcset($media)
+    : null;
 ```
 
 ### Documents

@@ -18,6 +18,7 @@ use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
+use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
 
@@ -133,7 +134,7 @@ describe('Media responsive images', function (): void {
 
         $media->forceFill(['visibility' => MediaVisibility::Public])->save();
 
-        $srcset = $media->fresh()?->getSrcset();
+        $srcset = resolve(MediaPresentationService::class)->srcset($media->fresh() ?? $media);
 
         expect($srcset)->toBeString()
             ->and($srcset ?? '')->toContain('32w')
@@ -146,7 +147,7 @@ describe('Media responsive images', function (): void {
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
             ->toMediaCollection('gallery');
 
-        expect($media->fresh()?->getSrcset())->toBeNull();
+        expect(resolve(MediaPresentationService::class)->srcset($media->fresh() ?? $media))->toBeNull();
     });
 
     it('dispatches the job instead of generating inline when queued', function (): void {
