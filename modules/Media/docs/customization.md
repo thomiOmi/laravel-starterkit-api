@@ -135,7 +135,7 @@ final class IdGroupedPathGenerator implements MediaPathGenerator
 
 ### Prefix strategy
 
-`MediaPrefix` is an interface with `DefaultMediaPrefix` (reads `media.storage.prefix`). To compute prefixes differently (for example per tenant), bind your own implementation:
+`MediaPrefix` is an interface with `DefaultMediaPrefix` (reads `media.storage.prefix`). It is bound directly in the container, not through `MediaManager`, because it has no configurable strategy class and is a constructor dependency of the path generator and the cleanup command. To compute prefixes differently (for example per tenant), bind your own implementation:
 
 ```php
 // AppServiceProvider::register()
