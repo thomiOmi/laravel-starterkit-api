@@ -6,8 +6,10 @@ use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\Conversions\ConversionModifierParser;
 
 covers(Conversion::class);
+covers(ConversionModifierParser::class);
 
 describe('Conversion builder', function (): void {
     it('accepts valid width height fit format and quality', function (): void {
@@ -63,7 +65,7 @@ describe('Conversion builder', function (): void {
 
 describe('Conversion modifiers', function (): void {
     it('parses ipx style modifiers with fit', function (): void {
-        $parsed = Conversion::parse('w_320,h_200,f_webp,q_80,fit_cover');
+        $parsed = ConversionModifierParser::parse('w_320,h_200,f_webp,q_80,fit_cover');
 
         expect($parsed)->toMatchArray([
             'w' => 320,
@@ -75,7 +77,7 @@ describe('Conversion modifiers', function (): void {
     });
 
     it('rejects the legacy slash style', function (string $modifiers): void {
-        expect(fn (): array => Conversion::parse($modifiers))
+        expect(fn (): array => ConversionModifierParser::parse($modifiers))
             ->toThrow(InvalidArgumentException::class, 'Modifiers must use the IPX style, for example w_320,f_webp.');
     })->with([
         'size and fit' => ['320x200/fit/cover/f/jpg'],
@@ -85,17 +87,17 @@ describe('Conversion modifiers', function (): void {
     ]);
 
     it('rejects invalid fit in modifiers', function (): void {
-        expect(fn (): array => Conversion::parse('w_320,fit_stretch'))
+        expect(fn (): array => ConversionModifierParser::parse('w_320,fit_stretch'))
             ->toThrow(InvalidArgumentException::class, 'Fit must be one of: contain, cover, fill.');
     });
 
     it('rejects invalid format in modifiers', function (): void {
-        expect(fn (): array => Conversion::parse('w_320,f_tiff'))
+        expect(fn (): array => ConversionModifierParser::parse('w_320,f_tiff'))
             ->toThrow(InvalidArgumentException::class, 'Format must be one of: webp, jpg, jpeg, png, avif, gif.');
     });
 
     it('parses the ipx s and resize shorthands with and without a height', function (string $modifiers, array $expected): void {
-        expect(Conversion::parse($modifiers))->toMatchArray($expected);
+        expect(ConversionModifierParser::parse($modifiers))->toMatchArray($expected);
     })->with([
         's_320' => ['s_320', ['s' => '320', 'w' => 320]],
         's_320x200' => ['s_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
@@ -105,24 +107,24 @@ describe('Conversion modifiers', function (): void {
     ]);
 
     it('rejects extract dimensions above the maximum', function (): void {
-        expect(fn (): array => Conversion::parse('extract_0_0_5000_100'))
+        expect(fn (): array => ConversionModifierParser::parse('extract_0_0_5000_100'))
             ->toThrow(InvalidArgumentException::class, 'Extract width and height must be between 1 and 2000.');
     });
 
     it('rejects negative or oversized extract offsets', function (): void {
-        expect(fn (): array => Conversion::parse('extract_-1_0_100_100'))
+        expect(fn (): array => ConversionModifierParser::parse('extract_-1_0_100_100'))
             ->toThrow(InvalidArgumentException::class, 'Extract offset must be between 0 and 2000.')
-            ->and(fn (): array => Conversion::parse('extract_0_3000_100_100'))
+            ->and(fn (): array => ConversionModifierParser::parse('extract_0_3000_100_100'))
             ->toThrow(InvalidArgumentException::class, 'Extract offset must be between 0 and 2000.');
     });
 
     it('rejects gamma above the maximum', function (): void {
-        expect(fn (): array => Conversion::parse('gamma_99'))
+        expect(fn (): array => ConversionModifierParser::parse('gamma_99'))
             ->toThrow(InvalidArgumentException::class, 'Gamma must be between 0 and 10.');
     });
 
     it('rejects empty modifiers', function (): void {
-        expect(fn (): array => Conversion::parse(''))
+        expect(fn (): array => ConversionModifierParser::parse(''))
             ->toThrow(InvalidArgumentException::class, 'Modifiers cannot be empty.');
     });
 

@@ -11,6 +11,7 @@ use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Controllers\V1\MediaModifierController;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\Conversions\ConversionModifierParser;
 
 covers(MediaModifierController::class);
 
@@ -67,7 +68,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $media = seedImageMedia($user);
 
         $version = $media->sha256 ?? (string) ($media->updated_at?->format('U.u') ?? '0');
-        $cacheKey = Conversion::toCacheKey(Conversion::parse('w_32'), $version);
+        $cacheKey = Conversion::toCacheKey(ConversionModifierParser::parse('w_32'), $version);
         $lock = Cache::lock('media:derived:'.$media->id.':'.$cacheKey, 60);
 
         expect($lock->get())->toBeTrue();

@@ -19,6 +19,7 @@ use Modules\Media\Actions\GenerateModifierConversionAction;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Support\Conversions\ConversionModifierParser;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -39,7 +40,7 @@ final readonly class MediaModifierController extends Controller
         }
 
         try {
-            $parsed = Conversion::parse($modifiers);
+            $parsed = ConversionModifierParser::parse($modifiers);
         } catch (InvalidArgumentException $invalidArgumentException) {
             throw ValidationException::withMessages(['modifiers' => $invalidArgumentException->getMessage()]);
         }
