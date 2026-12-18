@@ -21,6 +21,7 @@ use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\ConversionWillStart;
+use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
@@ -167,7 +168,7 @@ final readonly class ConversionService
      */
     public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk, ?string $expectedFileName = null): bool
     {
-        $this->status->initializeFlags($media);
+        $this->initializeFlags($media);
         $tempPath = null;
         $decodedPath = null;
         $started = false;
@@ -259,7 +260,12 @@ final readonly class ConversionService
      */
     public function initializeFlags(Media $media): void
     {
-        $this->status->initializeFlags($media);
+        if (! is_array($media->generated_conversions) || $media->generated_conversions === []) {
+            DB::table($media->getTable())
+                ->where('id', $media->getKey())
+                ->update(['generated_conversions' => '{}']);
+            $media->refresh();
+        }
     }
 
     /**
@@ -277,13 +283,11 @@ final readonly class ConversionService
         $responsivePlanned = $responsiveTargets !== [];
 
         if ($definitions === [] && ! $responsivePlanned) {
-            $media->markProcessed();
-
             return;
         }
 
         $names = array_keys($definitions);
-        $this->status->initializeFlags($media);
+        $this->initializeFlags($media);
 
         $modes = [];
 
@@ -292,33 +296,21 @@ final readonly class ConversionService
         }
 
         $responsiveMode = $this->dispatcher->resolveMode(null, $forceQueued, $queueName);
-        $hasAsync = in_array('queued', $modes, true) || in_array('deferred', $modes, true)
-            || ($responsivePlanned && $responsiveMode === 'queued');
-        $hasInline = in_array('nonQueued', $modes, true)
-            || ($responsivePlanned && $responsiveMode === 'nonQueued');
-
-        if ($hasAsync && ! $hasInline) {
-            $media->markPending();
-        } else {
-            $media->markProcessing();
-        }
 
         foreach ($definitions as $name => $definition) {
             if ($modes[$name] === 'nonQueued') {
                 $this->generateOne($media, $definition);
-                $this->status->refreshStatus($media, $names, $responsivePlanned, false, true);
             } elseif ($modes[$name] === 'deferred') {
                 $mediaId = $media->id;
-                defer(function () use ($definition, $mediaId, $names, $responsivePlanned): void {
+                defer(function () use ($definition, $mediaId, $names): void {
                     $fresh = Media::query()->find($mediaId);
 
                     if ($fresh === null) {
                         return;
                     }
 
-                    $fresh->markProcessing();
                     $this->generateOne($fresh, $definition);
-                    $this->status->refreshStatus($fresh, $names, $responsivePlanned, false, true);
+                    $this->reportProcessingFailure($fresh, $names);
                 });
             } else {
                 $this->dispatcher->dispatchConversion($media, $name, $queueName);
@@ -331,14 +323,14 @@ final readonly class ConversionService
                     resolve(GenerateResponsiveImagesAction::class)
                         ->handle($media, $target === 'original' ? null : ($definitions[$target] ?? null));
                 }
-
-                $this->status->refreshStatus($media, $names, true, true, true);
             } else {
                 foreach ($responsiveTargets as $target) {
                     $this->dispatcher->dispatchResponsive($media, $queueName, $target === 'original' ? null : $target);
                 }
             }
         }
+
+        $this->reportProcessingFailure($media, $names);
     }
 
     /**
@@ -368,17 +360,24 @@ final readonly class ConversionService
     }
 
     /**
-     * Recompute the aggregate processing status from conversion flags.
+     * Announce a failure once every planned conversion has a flag.
      *
-     * Terminal states are reached only when every planned conversion has a
-     * flag and (when responsive work is awaited) responsive generation has
-     * signalled completion. Responsive failures alone never fail the media.
+     * Responsive failures alone never fail the media, so only conversion
+     * callers report here. Concurrent jobs can both observe completion and
+     * dispatch the event twice, which the previous stored status could not
+     * prevent either without a lock.
      *
      * @param  array<int, string>  $plannedNames
      */
-    public function refreshStatus(Media $media, array $plannedNames, bool $awaitResponsive = false, bool $responsiveCompleted = false, bool $started = false): void
+    public function reportProcessingFailure(Media $media, array $plannedNames): void
     {
-        $this->status->refreshStatus($media, $plannedNames, $awaitResponsive, $responsiveCompleted, $started);
+        $report = $this->status->report($media->fresh() ?? $media, $plannedNames);
+
+        if (! $report['complete'] || $report['failed'] === []) {
+            return;
+        }
+
+        event(new MediaProcessingFailed($media, 'Conversion failed: '.implode(', ', $report['failed'])));
     }
 
     /**

@@ -8,7 +8,6 @@ use InvalidArgumentException;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
 use RuntimeException;
-use Throwable;
 
 /**
  * Re-generate conversions for a media item, either synchronously or queued.
@@ -22,31 +21,11 @@ final readonly class ReprocessMediaAction
     public function handle(Media $media, bool $queued = false, ?string $conversion = null): void
     {
         if ($conversion !== null && $conversion !== '') {
-            $media->markProcessing();
+            $generated = $this->conversionService->generateNamed($media, $conversion);
 
-            try {
-                $generated = $this->conversionService->generateNamed($media, $conversion);
-            } catch (Throwable $exception) {
-                $media->markProcessingFailed($exception->getMessage());
+            throw_if($generated === null, InvalidArgumentException::class, "Conversion [{$conversion}] is not defined for this media.");
 
-                throw $exception;
-            }
-
-            if ($generated === null) {
-                $exception = new InvalidArgumentException("Conversion [{$conversion}] is not defined for this media.");
-                $media->markProcessingFailed($exception->getMessage());
-
-                throw $exception;
-            }
-
-            if ($generated === false) {
-                $exception = new RuntimeException("Conversion [{$conversion}] failed to generate.");
-                $media->markProcessingFailed($exception->getMessage());
-
-                throw $exception;
-            }
-
-            $media->markProcessed();
+            throw_if($generated === false, RuntimeException::class, "Conversion [{$conversion}] failed to generate.");
 
             return;
         }

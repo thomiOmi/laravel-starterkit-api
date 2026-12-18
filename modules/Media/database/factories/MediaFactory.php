@@ -6,7 +6,6 @@ namespace Modules\Media\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
-use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\Models\Media;
 
@@ -46,9 +45,6 @@ class MediaFactory extends Factory
             'generated_conversions' => [],
             'responsive_images' => [],
             'metadata' => null,
-            'processing_status' => MediaProcessingStatus::Processed,
-            'processing_error' => null,
-            'processed_at' => now(),
             'order_column' => 0,
             'uploaded_by_type' => null,
             'uploaded_by_id' => null,

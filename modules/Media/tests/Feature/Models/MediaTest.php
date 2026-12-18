@@ -14,7 +14,6 @@ use League\Flysystem\FilesystemAdapter;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
@@ -269,26 +268,6 @@ describe('Media model', function (): void {
         $media->forgetCustomProperty('flag');
 
         expect($media->custom_properties)->toBe(['alt' => 'new']);
-    });
-
-    it('tracks processing status marks', function (): void {
-        $media = MediaFactory::new()->createOne();
-
-        $media->markProcessing();
-        expect($media->processing_status)->toBe(MediaProcessingStatus::Processing)
-            ->and($media->processing_error)->toBeNull()
-            ->and($media->processed_at)->toBeNull();
-
-        $media->markPending();
-        expect($media->processing_status)->toBe(MediaProcessingStatus::Pending);
-
-        $media->markProcessed();
-        expect($media->processing_status)->toBe(MediaProcessingStatus::Processed)
-            ->and($media->processed_at)->not->toBeNull();
-
-        $media->markProcessingFailed('boom');
-        expect($media->processing_status)->toBe(MediaProcessingStatus::Failed)
-            ->and($media->processing_error)->toBe('boom');
     });
 
     it('tracks generated conversion flags', function (): void {

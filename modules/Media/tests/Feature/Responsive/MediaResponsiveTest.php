@@ -161,7 +161,6 @@ describe('Media responsive images', function (): void {
         $queuedMedia = Media::query()->where('collection_name', 'gallery')->sole();
 
         Bus::assertDispatched(fn (GenerateResponsiveImagesJob $job): bool => $job->mediaId === $queuedMedia->id);
-        expect($queuedMedia->processing_status->value)->toBe('pending');
     });
 
     it('generates responsive images when the queued job runs', function (): void {
@@ -175,9 +174,7 @@ describe('Media responsive images', function (): void {
         $processedMedia = $media->fresh();
         throw_unless($processedMedia instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processedMedia->responsive_images)->not->toBe([])
-            ->and($processedMedia->processing_status->value)->toBe('processed')
-            ->and($processedMedia->processed_at)->not->toBeNull();
+        expect($processedMedia->responsive_images)->not->toBe([]);
     });
 
     it('marks queued processing as failed when the source file is missing', function (): void {
@@ -188,11 +185,6 @@ describe('Media responsive images', function (): void {
             new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionService::class));
         })
             ->toThrow(RuntimeException::class);
-
-        $failed = $media->fresh();
-        expect($failed?->processing_status->value)->toBe('failed')
-            ->and($failed?->processing_error)->toBe('The source media file is missing.')
-            ->and($failed?->processed_at)->toBeNull();
     });
 
     it('keeps entries written by a parallel responsive job', function (): void {

@@ -19,7 +19,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
@@ -28,7 +27,6 @@ use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Enums\MediaVisibilityEnum;
 use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
@@ -69,9 +67,6 @@ use RuntimeException;
  * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
  * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
  * @property array<string, mixed>|null $metadata Probe-derived metadata: oriented `width`/`height` at upload, plus any future non-queryable facts.
- * @property MediaProcessingStatus $processing_status Aggregate conversion processing state.
- * @property string|null $processing_error Short diagnostic of the last failure: failed conversion names (e.g. "Conversion failed: thumb") or an exception message. No stack traces; cleared whenever the media is marked pending, processing, or processed.
- * @property Carbon|null $processed_at Processing completion time.
  * @property int $order_column Ordering within the collection.
  * @property string|null $uploaded_by_type The uploader model class.
  * @property string|null $uploaded_by_id The uploader model key.
@@ -176,62 +171,6 @@ class Media extends Model
     public function isPublic(): bool
     {
         return $this->visibility === MediaVisibilityEnum::Public;
-    }
-
-    /**
-     * Mark the media as actively processing derived files.
-     *
-     * The previous error is cleared and the processed time is reset.
-     */
-    public function markProcessing(): void
-    {
-        $this->forceFill([
-            'processing_status' => MediaProcessingStatus::Processing,
-            'processing_error' => null,
-            'processed_at' => null,
-        ])->save();
-    }
-
-    /**
-     * Mark the media as waiting for queued processing.
-     *
-     * The previous error is cleared and the processed time is reset.
-     */
-    public function markPending(): void
-    {
-        $this->forceFill([
-            'processing_status' => MediaProcessingStatus::Pending,
-            'processing_error' => null,
-            'processed_at' => null,
-        ])->save();
-    }
-
-    /**
-     * Mark the media as successfully processed.
-     *
-     * The previous error is cleared and the processed time is set to now.
-     */
-    public function markProcessed(): void
-    {
-        $this->forceFill([
-            'processing_status' => MediaProcessingStatus::Processed,
-            'processing_error' => null,
-            'processed_at' => now(),
-        ])->save();
-    }
-
-    /**
-     * Mark the media as failed and retain the processing error.
-     *
-     * @param  string  $reason  Short diagnostic message without a stack trace.
-     */
-    public function markProcessingFailed(string $reason): void
-    {
-        $this->forceFill([
-            'processing_status' => MediaProcessingStatus::Failed,
-            'processing_error' => $reason,
-            'processed_at' => null,
-        ])->save();
     }
 
     /**
@@ -826,8 +765,6 @@ class Media extends Model
             'custom_properties' => 'array',
             'generated_conversions' => 'array',
             'responsive_images' => 'array',
-            'processing_status' => MediaProcessingStatus::class,
-            'processed_at' => 'datetime',
             'order_column' => 'integer',
         ];
     }

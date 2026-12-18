@@ -35,12 +35,6 @@ describe('processing status when conversions fail', function (): void {
         expect(DB::table('jobs')->count())->toBe(0)
             ->and(DB::table('failed_jobs')->count())->toBe(0);
 
-        $failed = $media->fresh();
-        throw_unless($failed instanceof Media, RuntimeException::class, 'Failed media was not found.');
-
-        expect($failed->processing_status->value)->toBe('failed')
-            ->and($failed->processing_error)->toContain('medium');
-
         Event::assertDispatched(fn (MediaProcessingFailed $event): bool => $event->media->is($media));
     });
 
@@ -53,7 +47,10 @@ describe('processing status when conversions fail', function (): void {
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processed->processing_status->value)->toBe('processed');
+        $flags = is_array($processed->generated_conversions) ? $processed->generated_conversions : [];
+
+        expect($flags)->not->toBeEmpty()
+            ->and(collect($flags)->every(fn (mixed $flag): bool => (bool) $flag))->toBeTrue();
     });
 
     it('keeps media without configured conversions processed', function (): void {
@@ -65,7 +62,9 @@ describe('processing status when conversions fail', function (): void {
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processed->processing_status->value)->toBe('processed');
+        expect($processed->generated_conversions)->toBeEmpty();
+
+        Event::assertNotDispatched(MediaProcessingFailed::class);
     });
 
     it('marks a conversion failed when the storage disk returns false', function (): void {

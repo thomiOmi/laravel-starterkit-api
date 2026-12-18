@@ -48,7 +48,7 @@ class MediaResource extends JsonResource
      * yields null until a caller explicitly passes a pre-resolved url such
      * as a temporary signed link.
      *
-     * @return array{id: string, collection_name: string, name: string, file_name: string, mime_type: string, type: string, size: int, width: int|null, height: int|null, visibility: string, url: string|null, fallback_url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, generated_conversions: array<string, bool>, conversions: array<string, string|null>, srcset: string|null, responsive: array<int, string>, placeholder: string|null, placeholder_color: string|null, processing_status: string, processed_at: ?string, order_column: int, model_type: string|null, model_id: string|null, uploaded_by_type: string|null, uploaded_by_id: string|null, created_at: ?string}
+     * @return array{id: string, collection_name: string, name: string, file_name: string, mime_type: string, type: string, size: int, width: int|null, height: int|null, visibility: string, url: string|null, fallback_url: string|null, original_name: string|null, original_extension: string|null, sha256: string|null, custom_properties: array<string, mixed>|null, generated_conversions: array<string, bool>, conversions: array<string, string|null>, srcset: string|null, responsive: array<int, string>, placeholder: string|null, placeholder_color: string|null, order_column: int, model_type: string|null, model_id: string|null, uploaded_by_type: string|null, uploaded_by_id: string|null, created_at: ?string}
      */
     #[Override]
     public function toArray(Request $request): array
@@ -214,18 +214,6 @@ class MediaResource extends JsonResource
              * @example #3b4a5a
              */
             'placeholder_color' => $hasResponsiveImages ? $media->getPlaceholderColor() : null,
-            /**
-             * Aggregate processing state: pending, processing, processed, failed.
-             *
-             * @example processed
-             */
-            'processing_status' => $media->processing_status->value,
-            /**
-             * Completion time in Y-m-d H:i:s; null while unfinished or failed.
-             *
-             * @example 2026-12-14 10:30:00
-             */
-            'processed_at' => $media->processed_at?->toDateTimeString(),
             /**
              * Ordering within the collection.
              *
