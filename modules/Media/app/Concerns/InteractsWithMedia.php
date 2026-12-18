@@ -571,17 +571,9 @@ trait InteractsWithMedia
     /**
      * @return array<string, MediaCollection>
      */
-    public function getMediaCollections(): array
-    {
-        return $this->buildMediaCollections();
-    }
-
-    /**
-     * @return array<string, MediaCollection>
-     */
     public function getRegisteredMediaCollections(): array
     {
-        return $this->getMediaCollections();
+        return $this->buildMediaCollections();
     }
 
     /**
