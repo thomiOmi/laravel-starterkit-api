@@ -26,10 +26,11 @@ use Illuminate\Support\Number;
 use InvalidArgumentException;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Contracts\MediaAdder;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibility;
-use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Observers\MediaObserver;
 use Modules\Media\Policies\MediaPolicy;
@@ -94,6 +95,9 @@ class Media extends Model
 
     /** @var Model|false|null Cached owner resolution; false means "resolved to none". */
     private Model|false|null $resolvedOwnerCache = null;
+
+    /** @var array<string, ConversionDefinition>|null Conversion definitions from the owner, cached per instance. */
+    private ?array $resolvedConversionDefinitions = null;
 
     /**
      * Fill the missing half of the name pair on creating.
@@ -261,8 +265,20 @@ class Media extends Model
         }
 
         $directory = $this->getConversionsDirectory();
-        $disk = Storage::disk($this->conversions_disk ?? $this->disk);
+        $disk = Storage::disk($this->getConversionsDisk());
         $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
+        $extension = $this->conversionExtension($name);
+
+        // The recorded definition gives the exact output extension, so the
+        // common case needs no directory listing (a network LIST on remote
+        // disks). The listing stays as the fallback for legacy files.
+        if ($extension !== null) {
+            $candidate = $directory.'/'.$stem.'.'.$extension;
+
+            if ($disk->exists($candidate)) {
+                return $candidate;
+            }
+        }
 
         // One directory listing per media instance: the resource resolves a
         // URL for every generated conversion, which would otherwise list the
@@ -276,6 +292,26 @@ class Media extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Output extension the owner's definition predicts for a conversion.
+     *
+     * @param  string  $name  Conversion name.
+     * @return string|null Extension or null when the owner has no definition.
+     */
+    private function conversionExtension(string $name): ?string
+    {
+        if ($this->resolvedConversionDefinitions === null) {
+            $owner = $this->resolvedOwner();
+            $this->resolvedConversionDefinitions = $owner instanceof HasMedia ? $owner->getMediaConversions($this) : [];
+        }
+
+        $definition = $this->resolvedConversionDefinitions[$name] ?? null;
+
+        return $definition instanceof ConversionDefinition
+            ? $definition->outputExtension($this->mime_type)
+            : null;
     }
 
     /**
@@ -449,6 +485,19 @@ class Media extends Model
     }
 
     /**
+     * Disk that holds conversions, falling back to the original disk.
+     *
+     * An empty conversions_disk counts as unset, matching the upload
+     * resolver that writes the column.
+     */
+    public function getConversionsDisk(): string
+    {
+        return is_string($this->conversions_disk) && $this->conversions_disk !== ''
+            ? $this->conversions_disk
+            : $this->disk;
+    }
+
+    /**
      * Absolute filesystem path of the original or a named conversion.
      *
      * Only local disks expose a filesystem path. Spatie's getPath() returns
@@ -467,7 +516,7 @@ class Media extends Model
 
         $disk = Storage::disk($conversion === null || $conversion === ''
             ? $this->disk
-            : ($this->conversions_disk ?? $this->disk));
+            : $this->getConversionsDisk());
 
         throw_unless(
             $disk->getAdapter() instanceof LocalFilesystemAdapter,
@@ -586,7 +635,7 @@ class Media extends Model
      * @param  string  $collection  Target collection name.
      * @param  string|null  $disk  Target disk or null for the adder default.
      * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(FileAdder): void|null  $fileAdderCallback  Optional adder customization.
+     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization.
      * @return Media The copied media record on the target model.
      *
      * @throws RuntimeException When the target has no media contract or the copy cannot be stored.
@@ -612,7 +661,7 @@ class Media extends Model
      */
     public function copyWithConversions(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null): Media
     {
-        return $this->copy($target, $collection, $disk, $fileName, function (FileAdder $adder): void {
+        return $this->copy($target, $collection, $disk, $fileName, function (MediaAdder $adder): void {
             $adder->copyingConversionsFrom($this);
         });
     }
@@ -624,7 +673,7 @@ class Media extends Model
      * @param  string  $collection  Target collection name.
      * @param  string|null  $disk  Target disk or null for the adder default.
      * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(FileAdder): void|null  $fileAdderCallback  Optional adder customization.
+     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization.
      * @return Media The moved media record on the target model.
      *
      * @throws RuntimeException When the target has no media contract or the copy cannot be stored.

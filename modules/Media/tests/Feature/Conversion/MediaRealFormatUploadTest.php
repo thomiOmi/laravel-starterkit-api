@@ -133,7 +133,8 @@ describe('real format uploads', function (): void {
         $response = $this->post('/api/v1/media', ['file' => $file]);
 
         if ($accepted && $unverifiableImage) {
-            assertProblemResponse($response, 400, 'invalid-request-payload');
+            assertProblemResponse($response, 422, 'validation');
+            $response->assertJsonValidationErrors(['file']);
             expect($response->json('detail'))->toBe(__('validation.media_dimensions_exceeded'));
 
             return;

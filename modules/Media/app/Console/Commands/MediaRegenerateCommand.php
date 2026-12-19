@@ -47,7 +47,7 @@ final class MediaRegenerateCommand extends Command
         foreach ($query->cursor() as $media) {
             try {
                 if ($force) {
-                    Storage::disk($media->conversions_disk ?? $media->disk)
+                    Storage::disk($media->getConversionsDisk())
                         ->deleteDirectory($media->getConversionsDirectory());
                     $media->forceFill(['generated_conversions' => []])->save();
                 }

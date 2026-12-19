@@ -9,10 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
 use InvalidArgumentException;
-use Modules\Media\MediaCollections\FileAdder;
-use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\Conversions\Conversion;
 
 /**
  * Contract for models that own media.
@@ -55,30 +52,30 @@ interface HasMedia
      * Register a media collection and return its definition.
      *
      * @param  string  $name  Collection name.
-     * @return MediaCollection The collection definition.
+     * @return MediaCollectionDefinition The collection definition.
      */
-    public function addMediaCollection(string $name): MediaCollection;
+    public function addMediaCollection(string $name): MediaCollectionDefinition;
 
     /**
      * Register a named conversion for the model and return its definition.
      *
      * @param  string  $name  Conversion name.
-     * @return Conversion The conversion definition.
+     * @return ConversionDefinition The conversion definition.
      */
-    public function addMediaConversion(string $name): Conversion;
+    public function addMediaConversion(string $name): ConversionDefinition;
 
     /**
      * Get a registered collection definition by name.
      *
      * @param  string  $name  Collection name.
-     * @return MediaCollection|null The definition or null when not registered.
+     * @return MediaCollectionDefinition|null The definition or null when not registered.
      */
-    public function getMediaCollection(string $name): ?MediaCollection;
+    public function getMediaCollection(string $name): ?MediaCollectionDefinition;
 
     /**
      * All registered collection definitions by name.
      *
-     * @return array<string, MediaCollection>
+     * @return array<string, MediaCollectionDefinition>
      */
     public function getRegisteredMediaCollections(): array;
 
@@ -86,7 +83,7 @@ interface HasMedia
      * All registered conversion definitions by name.
      *
      * @param  Media|null  $media  Media item the definitions are built for.
-     * @return array<string, Conversion>
+     * @return array<string, ConversionDefinition>
      */
     public function getMediaConversions(?Media $media = null): array;
 
@@ -109,11 +106,11 @@ interface HasMedia
      * is chained on the adder.
      *
      * @param  string|UploadedFile  $file  Uploaded file or local filesystem path.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When a string path does not exist.
      */
-    public function addMedia(string|UploadedFile $file): FileAdder;
+    public function addMedia(string|UploadedFile $file): MediaAdder;
 
     /**
      * Start a fluent attachment from a file already on a storage disk.
@@ -123,33 +120,33 @@ interface HasMedia
      *
      * @param  string  $key  File path on the disk.
      * @param  string|null  $disk  Disk name or null for the default disk.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When the key is not found on the disk.
      */
-    public function addMediaFromDisk(string $key, ?string $disk = null): FileAdder;
+    public function addMediaFromDisk(string $key, ?string $disk = null): MediaAdder;
 
     /**
      * Start a fluent attachment from a base64-encoded string (data URIs accepted).
      *
      * @param  string  $data  Base64 payload or data URI.
      * @param  string|array<int, string>  ...$allowedMimeTypes  When given, the decoded file must match one of them.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When the data is invalid or the mime type is not allowed.
      */
-    public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder;
+    public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): MediaAdder;
 
     /**
      * Start a fluent attachment from an open stream resource.
      *
      * @param  mixed  $stream  A readable PHP stream resource.
      * @param  string|null  $filename  Stored file name or null for the default.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When the value is not an open stream.
      */
-    public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder;
+    public function addMediaFromStream(mixed $stream, ?string $filename = null): MediaAdder;
 
     /**
      * Start an attachment that keeps the source file.
@@ -157,11 +154,11 @@ interface HasMedia
      * This is a shortcut for addMedia followed by preservingOriginal.
      *
      * @param  string|UploadedFile  $file  Uploaded file or local filesystem path.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When a string path does not exist.
      */
-    public function copyMedia(string|UploadedFile $file): FileAdder;
+    public function copyMedia(string|UploadedFile $file): MediaAdder;
 
     /**
      * Delete every media item in a collection except the given ids.
@@ -205,17 +202,17 @@ interface HasMedia
      * Attach the uploaded file stored under the given request key.
      *
      * @param  string  $key  Request file key.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When no file exists for the key.
      */
-    public function addMediaFromRequest(string $key): FileAdder;
+    public function addMediaFromRequest(string $key): MediaAdder;
 
     /**
      * Attach the uploaded files stored under the given request keys.
      *
      * @param  array<int, string>  $keys  Request file keys.
-     * @return array<int, FileAdder> One adder per resolved file.
+     * @return array<int, MediaAdder> One adder per resolved file.
      */
     public function addMultipleMediaFromRequest(array $keys): array;
 
@@ -225,7 +222,7 @@ interface HasMedia
      * A null key list attaches every uploaded file key.
      *
      * @param  array<int, string>|null  $keys  Request file keys or null for all keys.
-     * @return array<int, FileAdder> One adder per resolved file.
+     * @return array<int, MediaAdder> One adder per resolved file.
      */
     public function addAllMediaFromRequest(?array $keys = null): array;
 
@@ -235,11 +232,11 @@ interface HasMedia
      * @param  string  $url  Remote file URL.
      * @param  string|null  $filename  Stored file name or null to keep the remote name.
      * @param  array<string, string>  $headers  Extra request headers.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      *
      * @throws InvalidArgumentException When the download fails.
      */
-    public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder;
+    public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): MediaAdder;
 
     /**
      * Attach raw string content as a file.
@@ -248,9 +245,9 @@ interface HasMedia
      *
      * @param  string  $content  Raw file content.
      * @param  string|null  $filename  Stored file name or null for the default.
-     * @return FileAdder The fluent adder for this attachment.
+     * @return MediaAdder The fluent adder for this attachment.
      */
-    public function addMediaFromString(string $content, ?string $filename = null): FileAdder;
+    public function addMediaFromString(string $content, ?string $filename = null): MediaAdder;
 
     /**
      * Get all media for the given collection, optionally filtered.

@@ -32,7 +32,7 @@ final readonly class MediaFileController extends Controller
     {
         if ($conversion !== null && $conversion !== '') {
             $path = $media->conversionPath($conversion);
-            $disk = Storage::disk($media->conversions_disk ?? $media->disk);
+            $disk = Storage::disk($media->getConversionsDisk());
         } else {
             $path = $media->getPath();
             $disk = Storage::disk($media->disk);

@@ -5,14 +5,15 @@ declare(strict_types=1);
 namespace Modules\Media\Actions;
 
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Interfaces\ImageInterface;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\WidthCalculator\WidthCalculator;
+use Modules\Media\Support\Image\MediaImageFactory;
 use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\StorageOptions;
 use RuntimeException;
@@ -46,11 +47,15 @@ final readonly class GenerateResponsiveImagesAction
             return [];
         }
 
-        $sourceDisk = $conversion instanceof Conversion ? ($media->conversions_disk ?? $media->disk) : $media->disk;
-        $conversionDisk = $media->conversions_disk ?? $media->disk;
+        $sourceDisk = $conversion instanceof Conversion ? $media->getConversionsDisk() : $media->disk;
+        $conversionDisk = $media->getConversionsDisk();
 
         try {
-            $source = Image::fromStorage($sourcePath, $sourceDisk);
+            // Decode the source once: every width clones the decoded image
+            // instead of reading and decoding the file again.
+            $sourceBytes = Storage::disk($sourceDisk)->get($sourcePath);
+            throw_unless(is_string($sourceBytes), RuntimeException::class, 'Media source could not be read.');
+            $source = MediaImageFactory::make(decodeAnimation: true)->decodeBinary($sourceBytes)->orient();
             $sourceWidth = $source->width();
             $sourceHeight = $source->height();
         } catch (Throwable $throwable) {
@@ -71,7 +76,7 @@ final readonly class GenerateResponsiveImagesAction
 
         foreach ($widths as $width) {
             try {
-                $entry = $this->generateOne($media, $sourceDisk, $conversionDisk, $sourcePath, $width, $conversion);
+                $entry = $this->generateOne($media, $source, $sourcePath, $conversionDisk, $width, $conversion);
 
                 if (is_array($placeholder)) {
                     $entry = array_merge($entry, $placeholder);
@@ -144,27 +149,32 @@ final readonly class GenerateResponsiveImagesAction
     /**
      * @return array{path: string, size: int|null}
      */
-    private function generateOne(Media $media, string $sourceDisk, string $conversionDisk, string $path, int $width, ?Conversion $conversion): array
+    private function generateOne(Media $media, ImageInterface $source, string $sourcePath, string $conversionDisk, int $width, ?Conversion $conversion): array
     {
         $width = max(1, $width);
         $format = $conversion instanceof Conversion
-            ? (ImageFormat::fromExtension(pathinfo($path, PATHINFO_EXTENSION)) ?? $conversion->format)->encoderName()
-            : $this->responsiveFormat($media);
+            ? (ImageFormat::fromExtension(pathinfo($sourcePath, PATHINFO_EXTENSION)) ?? $conversion->format)
+            : $this->responsiveImageFormat($media);
 
         // Per-conversion siblings follow the conversion's own format and
         // quality; originals keep the historical quality default.
         $quality = $conversion instanceof Conversion ? $conversion->quality : 80;
         $quality = min(100, max(1, $quality));
 
-        $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality($quality);
+        // The clone copies the already decoded pixels, so scaling never
+        // decodes the source file again.
+        $variant = clone $source;
+        $variant = $variant->scaleDown(width: $width);
 
-        $fileName = pathinfo(resolve(MediaManager::class)->fileNamer()->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format;
+        $encoded = $variant->encodeUsingFormat($format->interventionFormat(), quality: $quality);
+
+        $fileName = pathinfo(resolve(MediaManager::class)->fileNamer()->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format->encoderName();
         $directory = $conversion instanceof Conversion
             ? $media->getResponsiveImagesDirectory().'/'.$conversion->name
             : $media->getResponsiveImagesDirectory();
-
-        $responsivePath = $image->storeAs($directory, $fileName, $conversionDisk, StorageOptions::forVisibility($media->visibility->value));
-        throw_if($responsivePath === false, RuntimeException::class, __('validation.media_store_failed'));
+        $responsivePath = $directory.'/'.$fileName;
+        $stored = Storage::disk($conversionDisk)->put($responsivePath, $encoded->toString(), StorageOptions::forVisibility($media->visibility->value));
+        throw_if($stored === false, RuntimeException::class, __('validation.media_store_failed'));
 
         try {
             $size = (int) Storage::disk($conversionDisk)->size($responsivePath);
@@ -191,15 +201,15 @@ final readonly class GenerateResponsiveImagesAction
         ]);
     }
 
-    private function responsiveFormat(Media $media): string
+    private function responsiveImageFormat(Media $media): ImageFormat
     {
         $format = ImageFormat::fromExtension(pathinfo($media->original_name ?? $media->file_name, PATHINFO_EXTENSION));
 
         // Responsive siblings stay on jpg/png/webp; other sources use webp.
         if ($format instanceof ImageFormat && in_array($format, [ImageFormat::Jpeg, ImageFormat::Png, ImageFormat::Webp], true)) {
-            return $format->encoderName();
+            return $format;
         }
 
-        return ImageFormat::Webp->encoderName();
+        return ImageFormat::Webp;
     }
 }

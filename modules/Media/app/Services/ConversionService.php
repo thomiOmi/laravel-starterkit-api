@@ -10,8 +10,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver as GdDriver;
-use Intervention\Image\Drivers\Imagick\Driver as ImagickDriver;
 use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
 use InvalidArgumentException;
@@ -29,7 +27,7 @@ use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
 use Modules\Media\Support\Conversions\ImageGenerators\RasterImageGenerator;
 use Modules\Media\Support\Conversions\Manipulations;
 use Modules\Media\Support\Detection\AnimatedImage;
-use Modules\Media\Support\Image\MediaImageConfig;
+use Modules\Media\Support\Image\MediaImageFactory;
 use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\StorageOptions;
 use Modules\Media\Support\TemporaryFiles;
@@ -122,10 +120,26 @@ final readonly class ConversionService
     public function generate(Media $media): array
     {
         $results = [];
+        $definitions = $this->definitionsFor($media);
 
-        foreach ($this->definitionsFor($media) as $name => $definition) {
-            if ($this->generateOne($media, $definition)) {
-                $results[$name] = true;
+        if ($definitions === []) {
+            return $results;
+        }
+
+        // One source read and one animation probe for the whole batch: every
+        // conversion would otherwise repeat both on the same bytes.
+        $sharedSource = $this->copySourceToTemp($media);
+        $animated = $this->isAnimatedSource($media);
+
+        try {
+            foreach ($definitions as $name => $definition) {
+                if ($this->generateOne($media, $definition, sharedSource: $sharedSource, animated: $animated)) {
+                    $results[$name] = true;
+                }
+            }
+        } finally {
+            if (is_file($sharedSource)) {
+                File::delete($sharedSource);
             }
         }
 
@@ -152,13 +166,13 @@ final readonly class ConversionService
     /**
      * Generate one conversion definition into its conventional storage path.
      */
-    public function generateOne(Media $media, Conversion $conversion, ?string $expectedFileName = null): bool
+    public function generateOne(Media $media, Conversion $conversion, ?string $expectedFileName = null, ?string $sharedSource = null, ?bool $animated = null): bool
     {
-        $disk = $media->conversions_disk ?? $media->disk;
+        $disk = $media->getConversionsDisk();
         $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         $targetPath = $media->getConversionsDirectory().'/'.$stem.'.'.$this->outputExtension($media, $conversion);
 
-        return $this->generateToPath($media, $conversion, $targetPath, $disk, $expectedFileName);
+        return $this->generateToPath($media, $conversion, $targetPath, $disk, $expectedFileName, $sharedSource, $animated);
     }
 
     /**
@@ -167,15 +181,16 @@ final readonly class ConversionService
      * Used by the on-demand modifier endpoint, which writes into the derived
      * cache directory instead of the named conversions directory.
      */
-    public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk, ?string $expectedFileName = null): bool
+    public function generateToPath(Media $media, Conversion $conversion, string $targetPath, string $disk, ?string $expectedFileName = null, ?string $sharedSource = null, ?bool $animated = null): bool
     {
         $this->initializeFlags($media);
-        $tempPath = null;
+        $tempPath = $sharedSource;
+        $ownsSourceTemp = $tempPath === null;
         $decodedPath = null;
         $started = false;
 
         try {
-            $tempPath = $this->copySourceToTemp($media);
+            $tempPath ??= $this->copySourceToTemp($media);
             event(new ConversionWillStart($media, $conversion, $tempPath));
             $started = true;
 
@@ -183,7 +198,7 @@ final readonly class ConversionService
             throw_unless($generator instanceof ImageGenerator, RuntimeException::class, 'No image generator supports this media type.');
 
             $decodedPath = $generator->convert($tempPath, $conversion);
-            $animated = $this->isAnimatedSource($media);
+            $animated ??= $this->isAnimatedSource($media);
 
             // Only pay the extra resources of decoding every animation frame
             // when the definition actually allows animated output.
@@ -240,7 +255,7 @@ final readonly class ConversionService
 
             return false;
         } finally {
-            if (is_string($tempPath) && is_file($tempPath)) {
+            if ($ownsSourceTemp && is_string($tempPath) && is_file($tempPath)) {
                 File::delete($tempPath);
             }
 
@@ -439,7 +454,18 @@ final readonly class ConversionService
             ? $owner
             : new $modelClass;
 
-        return $definitionsOwner instanceof HasMedia ? $definitionsOwner->getMediaConversions($media) : [];
+        $definitions = $definitionsOwner instanceof HasMedia ? $definitionsOwner->getMediaConversions($media) : [];
+        $resolved = [];
+
+        // The engine works on the concrete definition: a custom implementation
+        // of the contract is not something it can generate.
+        foreach ($definitions as $name => $definition) {
+            if ($definition instanceof Conversion) {
+                $resolved[$name] = $definition;
+            }
+        }
+
+        return $resolved;
     }
 
     private function resolveGenerator(string $mimeType): ?ImageGenerator
@@ -476,15 +502,7 @@ final readonly class ConversionService
 
     private function imageManager(bool $decodeAnimation = false): ImageManager
     {
-        $driver = config()->string('images.default', 'gd');
-        $config = MediaImageConfig::make($decodeAnimation);
-
-        return new ImageManager(
-            match ($driver) {
-                'imagick' => new ImagickDriver($config),
-                default => new GdDriver($config),
-            }
-        );
+        return MediaImageFactory::make($decodeAnimation);
     }
 
     private function applySizing(ImageInterface $image, Conversion $conversion): ImageInterface
@@ -520,11 +538,7 @@ final readonly class ConversionService
 
     private function outputImageFormat(Media $media, Conversion $conversion): ImageFormat
     {
-        if ($conversion->keepOriginalImageFormat) {
-            return ImageFormat::fromMime($media->mime_type) ?? ImageFormat::Jpeg;
-        }
-
-        return $conversion->format;
+        return $conversion->outputFormat($media->mime_type);
     }
 
     /**

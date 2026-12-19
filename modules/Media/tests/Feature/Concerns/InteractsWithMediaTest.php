@@ -301,6 +301,93 @@ describe('media phase 3 sources and trait behavior', function (): void {
         expect($owner->getMedia('avatars'))->toHaveCount(1);
     });
 
+    it('keeps flushing the remaining pending attachments when one is rejected', function (): void {
+        $owner = phase3Owner(persist: false);
+
+        $owner->addMedia(UploadedFile::fake()->create('payload.php', 1, 'application/x-php'))->toMediaCollection('documents');
+        $owner->addMedia(UploadedFile::fake()->image('accepted.jpg', 20, 20))->toMediaCollection('avatars');
+
+        expect(fn (): mixed => $owner->save())->toThrow(InvalidArgumentException::class)
+            ->and($owner->getMedia('avatars'))->toHaveCount(1);
+    });
+
+    it('answers first and last media with a single limited query', function (): void {
+        $owner = phase3Owner();
+        MediaFactory::new()->forModel($owner, 'avatars')->createOne(['order_column' => 1]);
+        MediaFactory::new()->forModel($owner, 'avatars')->createOne(['order_column' => 2]);
+
+        DB::enableQueryLog();
+        $first = $owner->getFirstMedia('avatars');
+        $last = $owner->getLastMedia('avatars');
+        $queries = collect(DB::getQueryLog())->pluck('query');
+        DB::disableQueryLog();
+
+        expect($first?->order_column)->toBe(1)
+            ->and($last?->order_column)->toBe(2)
+            ->and($queries)->toHaveCount(2)
+            ->and($queries->every(fn (string $query): bool => str_contains(strtolower($query), 'limit')))->toBeTrue();
+    });
+
+    it('keeps the replaced file when the enclosing transaction rolls back', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('avatar')->visibility('public')->singleFile();
+            }
+        });
+
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->setAttribute('name', 'Rollback');
+        $owner->setAttribute('email', 'rollback-'.uniqid().'@example.com');
+        $owner->setAttribute('password', bcrypt('password'));
+        $owner->exists = true;
+        DB::table('users')->insert([
+            'id' => $owner->getKey(),
+            'name' => 'Rollback',
+            'email' => $owner->getAttribute('email'),
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $first = $owner->addMedia(UploadedFile::fake()->image('first.jpg', 20, 20))->toMediaCollection('avatar');
+        $firstPath = $first->getPath() ?? '';
+        $firstFileName = $first->file_name;
+
+        try {
+            DB::transaction(function () use ($owner): void {
+                $owner->addMedia(UploadedFile::fake()->image('second.jpg', 20, 20))->toMediaCollection('avatar');
+
+                throw new RuntimeException('rollback');
+            });
+        } catch (RuntimeException) {
+            // The rollback is the point of the test.
+        }
+
+        expect(Media::query()->where('collection_name', 'avatar')->sole()->file_name)->toBe($firstFileName);
+        Storage::disk($first->disk)->assertExists($firstPath);
+    });
+
+    it('copies conversions for pending attachments completed on save', function (): void {
+        $owner = phase3Owner();
+        $source = $owner->addMedia(UploadedFile::fake()->image('source.jpg', 40, 40))->toMediaCollection('remote');
+
+        expect($source->hasGeneratedConversion('thumb'))->toBeTrue();
+
+        // The avatars collection has no conversions, so a thumb on the copy can
+        // only come from copying the source derivatives.
+        $pendingOwner = phase3Owner(persist: false);
+        $pendingOwner->addMedia(UploadedFile::fake()->image('copy.jpg', 40, 40))->copyingConversionsFrom($source)->toMediaCollection('avatars');
+        $pendingOwner->save();
+
+        $copied = $pendingOwner->getFirstMedia('avatars');
+
+        expect($copied?->hasGeneratedConversion('thumb'))->toBeTrue();
+    });
+
     it('honours collection disk and conversions disk', function (): void {
         $owner = phase3Owner();
 

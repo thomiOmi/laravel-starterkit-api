@@ -30,7 +30,7 @@ final readonly class DefaultUrlGenerator implements MediaUrlGenerator
             $path = $media->conversionPath($conversion);
 
             return is_string($path)
-                ? Storage::disk($media->conversions_disk ?? $media->disk)->url($path)
+                ? Storage::disk($media->getConversionsDisk())->url($path)
                 : null;
         }
 
@@ -42,7 +42,7 @@ final readonly class DefaultUrlGenerator implements MediaUrlGenerator
     #[Override]
     public function getTemporaryUrl(Media $media, DateTimeInterface $expiration, string $conversion = ''): string
     {
-        $diskName = $conversion === '' ? $media->disk : ($media->conversions_disk ?? $media->disk);
+        $diskName = $conversion === '' ? $media->disk : $media->getConversionsDisk();
         $disk = Storage::disk($diskName);
         $path = $conversion === '' ? $media->getPath() : $media->conversionPath($conversion);
 

@@ -34,7 +34,7 @@ final readonly class GenerateModifierConversionAction
             throw (new ModelNotFoundException)->setModel(Media::class, $notFoundKey);
         }
 
-        $disk = $media->conversions_disk ?? $media->disk;
+        $disk = $media->getConversionsDisk();
 
         return $this->generator->generateToPath($media, $conversion, $conversionPath, $disk);
     }

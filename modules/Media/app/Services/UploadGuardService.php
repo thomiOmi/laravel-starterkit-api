@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use InvalidArgumentException;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Exceptions\MediaCollectionRejectsFile;
+use Modules\Media\Exceptions\MediaUploadRejected;
 use Modules\Media\MediaCollections\File;
 use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
@@ -30,12 +31,12 @@ final readonly class UploadGuardService
     /**
      * Reject file names with a disallowed extension.
      *
-     * @throws InvalidArgumentException When the extension is disallowed.
+     * @throws MediaUploadRejected When the extension is disallowed.
      */
     public function guardFileName(string $filename): void
     {
         if (DisallowedExtensions::contains($filename)) {
-            throw new InvalidArgumentException(__('validation.media_disallowed_extension'));
+            throw new MediaUploadRejected(__('validation.media_disallowed_extension'));
         }
     }
 
@@ -44,7 +45,7 @@ final readonly class UploadGuardService
      *
      * Null disables it. An explicit list, even an empty one, is enforced.
      *
-     * @throws InvalidArgumentException When the extension is not allowed.
+     * @throws MediaUploadRejected When the extension is not allowed.
      */
     public function guardAllowedExtension(string $filename): void
     {
@@ -65,21 +66,21 @@ final readonly class UploadGuardService
         $final = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
 
         if (! in_array($final, $allowed, true)) {
-            throw new InvalidArgumentException(__('validation.media_extension_not_allowed'));
+            throw new MediaUploadRejected(__('validation.media_extension_not_allowed'));
         }
     }
 
     /**
      * Sniff the upload content and reject blocked or mismatched types.
      *
-     * @throws InvalidArgumentException When the path is unreadable or the mime mismatches.
+     * @throws MediaUploadRejected When the path is unreadable or the mime mismatches.
      */
     public function guardDetectedMime(UploadedFile $file): string
     {
         $realPath = $file->getRealPath();
 
         if (! is_string($realPath) || $realPath === '') {
-            throw new InvalidArgumentException(__('validation.media_mime_mismatch'));
+            throw new MediaUploadRejected(__('validation.media_mime_mismatch'));
         }
 
         return MediaMimeType::detectOrFail($realPath, $file->getClientOriginalName());
@@ -88,13 +89,13 @@ final readonly class UploadGuardService
     /**
      * Enforce the configured size limit for the detected media type.
      *
-     * @throws InvalidArgumentException When the file exceeds the limit.
+     * @throws MediaUploadRejected When the file exceeds the limit.
      */
     public function guardSize(UploadedFile $file, string $detectedMime): void
     {
         $limitBytes = FileSizeLimit::forMime($detectedMime);
 
-        throw_if((int) $file->getSize() > $limitBytes, InvalidArgumentException::class, __('validation.max.file', [
+        throw_if((int) $file->getSize() > $limitBytes, MediaUploadRejected::class, __('validation.max.file', [
             'attribute' => 'file',
             'max' => intdiv($limitBytes, 1024),
         ]));
@@ -105,7 +106,7 @@ final readonly class UploadGuardService
      *
      * Runs before the image pipeline allocates memory.
      *
-     * @throws InvalidArgumentException When the dimensions exceed the limits.
+     * @throws MediaUploadRejected When the dimensions exceed the limits.
      */
     public function guardImageDimensions(UploadedFile $file): void
     {
@@ -131,7 +132,7 @@ final readonly class UploadGuardService
             // be decoded. A decodable source could be a decompression bomb.
             throw_if(
                 resolve(ConversionService::class)->supportsType($detected),
-                InvalidArgumentException::class,
+                MediaUploadRejected::class,
                 __('validation.media_dimensions_exceeded')
             );
 
@@ -139,27 +140,27 @@ final readonly class UploadGuardService
         }
 
         if (ImageDimensions::exceedsLimits($dimensions, $maxWidth, $maxHeight, $maxPixels)) {
-            throw new InvalidArgumentException(__('validation.media_dimensions_exceeded'));
+            throw new MediaUploadRejected(__('validation.media_dimensions_exceeded'));
         }
     }
 
     /**
      * Run the configured malware scanner on the upload bytes.
      *
-     * @throws InvalidArgumentException When the scanner rejects the file.
+     * @throws MediaUploadRejected When the scanner rejects the file.
      */
     public function scanForMalware(UploadedFile $file): void
     {
         $realPath = $file->getRealPath();
 
         if (! is_string($realPath) || $realPath === '') {
-            throw new InvalidArgumentException(__('validation.media_mime_mismatch'));
+            throw new MediaUploadRejected(__('validation.media_mime_mismatch'));
         }
 
         try {
             resolve(MediaManager::class)->scanner()->scan($realPath);
         } catch (InvalidArgumentException $invalidArgumentException) {
-            throw new InvalidArgumentException($invalidArgumentException->getMessage() !== '' ? $invalidArgumentException->getMessage() : __('validation.media_malware_detected'), $invalidArgumentException->getCode(), $invalidArgumentException);
+            throw new MediaUploadRejected($invalidArgumentException->getMessage() !== '' ? $invalidArgumentException->getMessage() : __('validation.media_malware_detected'), $invalidArgumentException->getCode(), $invalidArgumentException);
         }
     }
 

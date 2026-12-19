@@ -8,7 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\MediaCollections\FileAdder;
+use Modules\Media\Contracts\MediaAdder;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\TemporaryFiles;
 use RuntimeException;
@@ -32,13 +32,16 @@ final readonly class MediaTransferService
      * @param  string  $collection  Target collection name.
      * @param  string|null  $disk  Target disk or null for the adder default.
      * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(FileAdder): void|null  $fileAdderCallback  Optional adder customization from the caller.
+     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization from the caller.
      *
      * @throws RuntimeException When the target has no media contract or the source file cannot be read or stored.
      */
     public function copy(Media $media, Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
     {
         throw_unless($target instanceof HasMedia, RuntimeException::class, 'Target model must implement HasMedia.');
+        // Reject before the source is materialized: an unsaved target only
+        // queues a placeholder, so the copy would fail after the temp work.
+        throw_unless($target->exists, RuntimeException::class, 'Target model must be saved before transferring media.');
 
         $sourcePath = $media->getPath();
         throw_unless(is_string($sourcePath) && $sourcePath !== '', RuntimeException::class, 'Media path is missing.');
@@ -91,7 +94,7 @@ final readonly class MediaTransferService
      * @param  string  $collection  Target collection name.
      * @param  string|null  $disk  Target disk or null for the adder default.
      * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(FileAdder): void|null  $fileAdderCallback  Optional adder customization from the caller.
+     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization from the caller.
      *
      * @throws RuntimeException When the target has no media contract or the source file cannot be read or stored.
      */

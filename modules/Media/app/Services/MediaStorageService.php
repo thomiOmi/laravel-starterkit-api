@@ -25,7 +25,7 @@ final readonly class MediaStorageService
      */
     public function diskFor(Media $media, bool $conversion = false): FilesystemAdapter
     {
-        $name = $conversion ? ($media->conversions_disk ?? $media->disk) : $media->disk;
+        $name = $conversion ? $media->getConversionsDisk() : $media->disk;
 
         return Storage::disk($name);
     }

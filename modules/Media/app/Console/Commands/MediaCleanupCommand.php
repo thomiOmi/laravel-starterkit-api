@@ -446,9 +446,7 @@ final class MediaCleanupCommand extends Command
             // Known paths are keyed by disk and path: the same path on a
             // different disk is a different file and must not be kept just
             // because another disk holds a known file at that path.
-            $conversionDisk = is_string($media->conversions_disk) && $media->conversions_disk !== ''
-                ? $media->conversions_disk
-                : $media->disk;
+            $conversionDisk = $media->getConversionsDisk();
 
             $path = $media->getPath();
 

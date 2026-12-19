@@ -68,7 +68,7 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
             }
 
             $path = $conversion !== null ? $media->conversionPath($conversion->name) : $media->getPath();
-            $disk = $conversion !== null ? ($media->conversions_disk ?? $media->disk) : $media->disk;
+            $disk = $conversion !== null ? $media->getConversionsDisk() : $media->disk;
             throw_if(! is_string($path) || ! Storage::disk($disk)->exists($path), RuntimeException::class, 'The source media file is missing.');
 
             $responsive->handle($media, $conversion);
