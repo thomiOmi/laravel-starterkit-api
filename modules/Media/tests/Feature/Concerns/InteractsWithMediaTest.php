@@ -452,6 +452,6 @@ describe('InteractsWithMedia parity helpers', function (): void {
         expect($user->getMedia('gallery', ['meta.alt' => 'hero'])->pluck('id')->all())->toBe([$nested->id])
             ->and($user->getMedia('gallery', ['a.b' => 'flat'])->pluck('id')->all())->toBe([$flat->id])
             ->and($user->getMedia('gallery', ['count' => 2])->pluck('id')->all())->toBe([$nested->id])
-            ->and($user->getMedia('gallery', ['count' => '2'])->pluck('id')->all())->toBe([]);
+            ->and($user->getMedia('gallery', ['count' => '2'])->pluck('id')->all())->toBeEmpty();
     });
 });

@@ -26,6 +26,6 @@ describe('media state events', function (): void {
     ]);
 
     it('keeps the before-action conversion event immediate', function (): void {
-        expect((new ReflectionClass(ConversionWillStart::class))->implementsInterface(ShouldDispatchAfterCommit::class))->toBeFalse();
+        expect(new ReflectionClass(ConversionWillStart::class)->implementsInterface(ShouldDispatchAfterCommit::class))->toBeFalse();
     });
 });

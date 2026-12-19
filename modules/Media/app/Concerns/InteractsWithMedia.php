@@ -319,11 +319,12 @@ trait InteractsWithMedia
     public function getMedia(string $collection = 'default', array|callable $filters = []): Collection
     {
         $query = $this->mediaQuery($collection)->ordered();
+        $baseQuery = $query->getQuery()->toBase();
 
         foreach ($this->jsonPrefilters($filters) as $property => $value) {
-            // The path is a binding, so the property cannot alter the SQL.
-            // json_extract exists on both MySQL and SQLite.
-            $query->whereRaw('json_extract(custom_properties, ?) = ?', ['$.'.$property, $value]);
+            // The query grammar renders the JSON selector per database, so
+            // the filter stays portable across MySQL, SQLite, and PostgreSQL.
+            $baseQuery->where('custom_properties->'.$property, $value);
         }
 
         $media = $query->get();
