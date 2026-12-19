@@ -8,13 +8,13 @@ use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Media\Actions\GenerateModifierConversionAction;
 use Modules\Media\Enums\ImageFormat;
+use Modules\Media\Http\Requests\V1\MediaModifierRequest;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\ConversionModifierParser;
@@ -29,10 +29,8 @@ final readonly class MediaModifierController extends Controller
         private GenerateModifierConversionAction $conversionAction,
     ) {}
 
-    public function __invoke(Media $media, string $modifiers): HttpResponse|StreamedResponse
+    public function __invoke(MediaModifierRequest $request, Media $media, string $modifiers): HttpResponse|StreamedResponse
     {
-        Gate::authorize('view', $media);
-
         if (! str_starts_with($media->mime_type, 'image/')) {
             throw ValidationException::withMessages(['media' => __('validation.media_not_image')]);
         }

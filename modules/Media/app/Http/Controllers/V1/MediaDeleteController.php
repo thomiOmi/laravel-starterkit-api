@@ -6,8 +6,8 @@ namespace Modules\Media\Http\Controllers\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\SuccessResponse;
-use Illuminate\Support\Facades\Gate;
 use Modules\Media\Actions\DeleteMediaAction;
+use Modules\Media\Http\Requests\V1\MediaDeleteRequest;
 use Modules\Media\Models\Media;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,10 +22,8 @@ final readonly class MediaDeleteController extends Controller
      *
      * @return SuccessResponse<null>
      */
-    public function __invoke(Media $media): SuccessResponse
+    public function __invoke(MediaDeleteRequest $request, Media $media): SuccessResponse
     {
-        Gate::authorize('delete', $media);
-
         $this->deleteMedia->handle($media);
 
         return new SuccessResponse(
