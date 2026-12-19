@@ -260,6 +260,15 @@ class Media extends Model
      */
     public function conversionPath(string $name): ?string
     {
+        $candidate = $this->conversionPathCandidate($name);
+
+        // The recorded definition gives the exact output extension, so the
+        // common case needs no directory listing (a network LIST on remote
+        // disks). The listing stays as the fallback for legacy files.
+        if ($candidate !== null && Storage::disk($this->getConversionsDisk())->exists($candidate)) {
+            return $candidate;
+        }
+
         if (! $this->hasGeneratedConversion($name)) {
             return null;
         }
@@ -267,18 +276,6 @@ class Media extends Model
         $directory = $this->getConversionsDirectory();
         $disk = Storage::disk($this->getConversionsDisk());
         $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
-        $extension = $this->conversionExtension($name);
-
-        // The recorded definition gives the exact output extension, so the
-        // common case needs no directory listing (a network LIST on remote
-        // disks). The listing stays as the fallback for legacy files.
-        if ($extension !== null) {
-            $candidate = $directory.'/'.$stem.'.'.$extension;
-
-            if ($disk->exists($candidate)) {
-                return $candidate;
-            }
-        }
 
         // One directory listing per media instance: the resource resolves a
         // URL for every generated conversion, which would otherwise list the
@@ -292,6 +289,32 @@ class Media extends Model
         }
 
         return null;
+    }
+
+    /**
+     * Deterministic storage path of a generated conversion, without storage access.
+     *
+     * Null when the conversion was not generated or the owning model has no
+     * definition that fixes the output extension.
+     *
+     * @param  string  $name  Conversion name.
+     * @return string|null Storage-relative path or null when it cannot be predicted.
+     */
+    public function conversionPathCandidate(string $name): ?string
+    {
+        if (! $this->hasGeneratedConversion($name)) {
+            return null;
+        }
+
+        $extension = $this->conversionExtension($name);
+
+        if ($extension === null) {
+            return null;
+        }
+
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
+
+        return $this->getConversionsDirectory().'/'.$stem.'.'.$extension;
     }
 
     /**
