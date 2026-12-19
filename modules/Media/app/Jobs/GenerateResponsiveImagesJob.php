@@ -37,7 +37,7 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
         public readonly ?string $conversionName = null,
     ) {}
 
-    /** Generate responsive siblings for the target and refresh the aggregate media status. */
+    /** Generate responsive siblings for the target. */
     public function handle(GenerateResponsiveImagesAction $responsive, ConversionService $generator): void
     {
         $media = Media::query()->find($this->mediaId);
@@ -62,7 +62,6 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
                         'media_id' => $this->mediaId,
                         'conversion' => $this->conversionName,
                     ]);
-                    $generator->refreshStatus($media, $generator->configuredNames($media), awaitResponsive: true, responsiveCompleted: true, started: true);
 
                     return;
                 }
@@ -72,11 +71,8 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
             $disk = $conversion !== null ? ($media->conversions_disk ?? $media->disk) : $media->disk;
             throw_if(! is_string($path) || ! Storage::disk($disk)->exists($path), RuntimeException::class, 'The source media file is missing.');
 
-            $media->markProcessing();
             $responsive->handle($media, $conversion);
-            $generator->refreshStatus($media, $generator->configuredNames($media), awaitResponsive: true, responsiveCompleted: true, started: true);
         } catch (Throwable $throwable) {
-            $media->markProcessingFailed($throwable->getMessage());
             event(new MediaProcessingFailed($media, $throwable->getMessage()));
 
             Log::error('Responsive image generation job failed.', [

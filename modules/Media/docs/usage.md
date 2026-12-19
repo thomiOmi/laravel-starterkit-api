@@ -141,15 +141,23 @@ $media->getUrl();              // null for private media
 $media->getUrl('thumb');       // null when the conversion is not generated
 $media->getFullUrl('thumb');   // absolute URL, including the application domain
 $media->getAvailableUrl(['thumb', 'medium']); // first available, then original
-$media->getPath();             // original path
+$media->getPath();             // storage-relative path, unlike Spatie's absolute getPath()
 $media->getPath('thumb');      // conversion path (null when not generated)
+$media->getAbsolutePath();     // absolute filesystem path on a local disk
 $media->hasGeneratedConversion('thumb');
-$media->getSrcset();           // responsive widths of the original
-$media->getSrcset('thumb');    // responsive widths of a conversion
-$media->getResponsiveImageUrls('thumb');
-$media->getPlaceholder();      // tiny data URI when placeholders are enabled
-$media->getPlaceholderColor();
+$media->getGeneratedConversions(); // conversion flags by name
+$media->getMediaConversionNames(); // conversion names defined by the owner
+$media->hasResponsiveImages();     // responsive entries exist for the original
+resolve(MediaPresentationService::class)->srcset($media);        // responsive widths of the original
+resolve(MediaPresentationService::class)->srcset($media, 'thumb'); // responsive widths of a conversion
+resolve(MediaPresentationService::class)->responsiveUrls($media, 'thumb');
+resolve(MediaPresentationService::class)->placeholder($media);      // tiny data URI when placeholders are enabled
+resolve(MediaPresentationService::class)->placeholderColor($media);
 $media->width(); $media->height(); $media->dimensions(); // from metadata
+$media->getCustomProperty('alt', 'default');
+$media->setCustomProperty('alt', 'new');   // persist with save()
+$media->forgetCustomProperty('alt');        // persist with save()
+$media->hasCustomProperty('alt');
 $media->human_readable_size;
 $media->signedUrl(15);         // 15-minute signed URL for the original
 $media->signedUrl(15, 'thumb'); // signed URL for a conversion
@@ -198,9 +206,10 @@ Enable per collection with `->withResponsiveImages()` or per conversion. Widths 
 
 ## Processing state
 
-- `processing_status`: `pending` (async work planned, none started), `processing` (some unit started, not all conversions flagged), `processed` (all planned conversions true), `failed` (all flagged with at least one false, or a job failed).
 - `generated_conversions`: per-conversion flag. Key presence means the conversion was attempted; `true` means the file exists.
-- `processing_error`: short diagnostic of the last failure (failed conversion names or an exception message).
+- No aggregate status is stored. `ProcessingReportService::report()` derives a `MediaProcessingStatus` enum from the flags when needed.
+- Exception details live in the queue's `failed_jobs` table, not on the media row.
+- `MediaProcessingFailed` is dispatched when a conversion fails or a planned set completes with a false flag.
 
 ## Queue modes
 
@@ -239,7 +248,10 @@ $avatarUrl = $user->getFirstMediaUrl('avatars', 'thumb');
 ```php
 $this->addMediaCollection('gallery')->withResponsiveImages();
 $model->addMedia($file)->withCustomProperties(['alt' => $alt])->toMediaCollection('gallery');
-$srcset = $model->getFirstMedia('gallery')?->getSrcset();
+$media = $model->getFirstMedia('gallery');
+$srcset = $media instanceof \Modules\Media\Models\Media
+    ? resolve(\Modules\Media\Services\MediaPresentationService::class)->srcset($media)
+    : null;
 ```
 
 ### Documents

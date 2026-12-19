@@ -14,7 +14,7 @@ use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Resources\MediaResource;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 
 covers(MediaResource::class);
 
@@ -65,7 +65,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         ]);
 
         foreach (['thumbnail', 'medium'] as $name) {
-            $fileName = resolve(MediaFileNamer::class)->conversionFileName($media->file_name, new Conversion($name));
+            $fileName = resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, new Conversion($name));
             Storage::disk($media->conversions_disk ?? $media->disk)
                 ->put($media->getConversionsDirectory().'/'.basename($fileName), 'content');
         }
@@ -172,16 +172,14 @@ describe('MediaResource conversion and fallback mapping', function (): void {
             ->and($data['url'])->toBeNull();
     });
 
-    it('does not expose the internal processing error', function (): void {
-        $media = MediaFactory::new()->createOne([
-            'processing_status' => 'failed',
-            'processing_error' => 'SQLSTATE[HY000]: raw internal message',
-        ]);
+    it('does not expose processing state', function (): void {
+        $media = MediaFactory::new()->createOne();
 
         $data = new MediaResource($media)->resolve(new Request);
 
-        expect($data['processing_status'])->toBe('failed')
-            ->and($data)->not->toHaveKey('processing_error');
+        expect($data)->not->toHaveKey('processing_status')
+            ->and($data)->not->toHaveKey('processing_error')
+            ->and($data)->not->toHaveKey('processed_at');
     });
 
     it('exposes a type derived from the mime type for images and documents', function (string $mime, string $expected): void {

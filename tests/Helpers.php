@@ -37,6 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Anonymous test owner classes have a class name containing a NUL byte,
  * which PostgreSQL cannot store in a text column. Registering a morph alias
  * keeps model_type storable while MorphTo still resolves the real class.
+ * The map is merged, so every owner created in one test keeps its alias.
  *
  * @template TOwner of Model
  *
@@ -48,7 +49,7 @@ function registerMorphAlias(Model $owner): Model
     static $counter = 0;
 
     $alias = 'test_owner_'.(++$counter);
-    Relation::morphMap([$alias => $owner::class], false);
+    Relation::morphMap([$alias => $owner::class], true);
 
     return $owner;
 }

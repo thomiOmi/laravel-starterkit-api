@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator;
 
 covers(MediaCleanupCommand::class);
@@ -27,7 +27,7 @@ describe('media:cleanup', function (): void {
         ]);
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
         Storage::disk('public')->put('default/responsive-images/320-photo.webp', 'responsive');
-        $conversionFile = resolve(MediaFileNamer::class)
+        $conversionFile = resolve(MediaManager::class)->fileNamer()
             ->conversionFileName($media->file_name, new Conversion('thumbnail'));
         $conversionPath = $media->getConversionsDirectory().'/'.basename($conversionFile);
         Storage::disk('public')->put($conversionPath, 'conversion');

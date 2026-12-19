@@ -11,7 +11,9 @@ it('keeps the blocked mime list unique and non-empty', function (): void {
     expect(FileTypeRegistry::BLOCKED_MIMES)->not->toBeEmpty()
         ->and(FileTypeRegistry::BLOCKED_MIMES)->toBe(array_values(array_unique(FileTypeRegistry::BLOCKED_MIMES)))
         ->and(FileTypeRegistry::BLOCKED_MIMES)->toContain('image/svg+xml')
-        ->and(FileTypeRegistry::BLOCKED_MIMES)->toContain('text/html');
+        ->and(FileTypeRegistry::BLOCKED_MIMES)->toContain('text/html')
+        ->and(FileTypeRegistry::BLOCKED_MIMES)->toContain('application/xml')
+        ->and(FileTypeRegistry::BLOCKED_MIMES)->toContain('text/xml');
 });
 
 it('never classifies a blocked mime as a document', function (): void {

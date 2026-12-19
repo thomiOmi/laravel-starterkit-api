@@ -121,10 +121,6 @@ describe('generation jobs', function (): void {
             new GenerateConversionJob((string) $seeded->id, 'thumb')->handle(resolve(ConversionService::class));
         })->toThrow(RuntimeException::class);
 
-        $failed = $seeded->fresh();
-        expect($failed?->processing_status->value)->toBe('failed')
-            ->and($failed?->processing_error)->toBe('Media file could not be read.');
-
         Event::assertDispatched(fn (MediaProcessingFailed $event): bool => $event->media->is($seeded)
             && $event->reason === 'Media file could not be read.');
     });
@@ -154,7 +150,6 @@ describe('generation jobs', function (): void {
 
         expect($afterFirstRun)->not->toBeEmpty()
             ->and(array_keys($second->responsive_images))->toEqual($afterFirstRun)
-            ->and($second->processing_status->value)->toBe('processed')
             ->and($second->hasGeneratedConversion('thumb'))->toBeTrue();
     });
 
@@ -190,7 +185,6 @@ describe('generation jobs', function (): void {
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
         expect(DB::table('jobs')->count())->toBe(0)
-            ->and($processed->processing_status->value)->toBe('processed')
             ->and($processed->responsive_images)->not->toBe([])
             ->and($processed->hasGeneratedConversion('thumb'))->toBeTrue();
     });
@@ -221,12 +215,6 @@ describe('generation jobs', function (): void {
         artisanCommand($this, 'queue:work', ['--once' => true])->assertSuccessful();
         expect(DB::table('jobs')->count())->toBe(0)
             ->and(DB::table('failed_jobs')->count())->toBe(1);
-
-        $failed = $media->fresh();
-        throw_unless($failed instanceof Media, RuntimeException::class, 'Failed media was not found.');
-
-        expect($failed->processing_status->value)->toBe('failed')
-            ->and($failed->processing_error)->toBe('Media file could not be read.');
 
         Event::assertDispatched(fn (MediaProcessingFailed $event): bool => $event->media->is($media)
             && $event->reason === 'Media file could not be read.');

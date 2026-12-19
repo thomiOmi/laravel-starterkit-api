@@ -4,10 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Media\Http\Controllers\V1;
 
-use App\Contracts\Identity;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\SuccessResponse;
-use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Support\Facades\Gate;
 use Modules\Media\Http\Requests\V1\MediaShowRequest;
 use Modules\Media\Http\Resources\MediaResource;
@@ -24,7 +22,7 @@ final readonly class MediaShowController extends Controller
      *
      * @return SuccessResponse<MediaResource>
      */
-    public function __invoke(MediaShowRequest $showRequest, #[CurrentUser] Identity $currentUser, Media $media): SuccessResponse
+    public function __invoke(MediaShowRequest $showRequest, Media $media): SuccessResponse
     {
         Gate::authorize('view', $media);
 

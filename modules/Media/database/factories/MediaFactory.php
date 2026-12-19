@@ -6,8 +6,7 @@ namespace Modules\Media\Database\Factories;
 
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
-use Modules\Media\Enums\MediaProcessingStatus;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Models\Media;
 
 /**
@@ -38,7 +37,7 @@ class MediaFactory extends Factory
             'conversions_disk' => 'public',
             'mime_type' => 'image/png',
             'size' => fake()->numberBetween(1024, 512_000),
-            'visibility' => MediaVisibilityEnum::Private,
+            'visibility' => MediaVisibility::Private,
             'original_name' => $name.'.'.$ext,
             'sha256' => hash('sha256', (string) fake()->unique()->md5()),
             'manipulations' => [],
@@ -46,9 +45,6 @@ class MediaFactory extends Factory
             'generated_conversions' => [],
             'responsive_images' => [],
             'metadata' => null,
-            'processing_status' => MediaProcessingStatus::Processed,
-            'processing_error' => null,
-            'processed_at' => now(),
             'order_column' => 0,
             'uploaded_by_type' => null,
             'uploaded_by_id' => null,
@@ -91,6 +87,6 @@ class MediaFactory extends Factory
      */
     public function public(): static
     {
-        return $this->state(fn (): array => ['visibility' => MediaVisibilityEnum::Public]);
+        return $this->state(fn (): array => ['visibility' => MediaVisibility::Public]);
     }
 }

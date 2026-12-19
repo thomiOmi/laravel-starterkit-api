@@ -84,7 +84,6 @@ describe('formats with no decodable still image', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne([
             'mime_type' => $mime,
             'file_name' => 'probe.'.$extension,
-            'processing_status' => 'pending',
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', fixtureBytes($kind));
 
@@ -93,9 +92,7 @@ describe('formats with no decodable still image', function (): void {
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processed->processing_status->value)->toBe('processed')
-            ->and($processed->processing_error)->toBeNull()
-            ->and(collect(is_array($processed->generated_conversions) ? $processed->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe($expectedConversions);
+        expect(collect(is_array($processed->generated_conversions) ? $processed->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe($expectedConversions);
 
         Event::assertNotDispatched(MediaProcessingFailed::class);
     })->with([
@@ -110,7 +107,6 @@ describe('formats with no decodable still image', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne([
             'mime_type' => 'image/heic',
             'file_name' => 'probe.heic',
-            'processing_status' => 'pending',
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', 'heic fixture');
 
@@ -119,7 +115,6 @@ describe('formats with no decodable still image', function (): void {
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processed->processing_status->value)->toBe('failed')
-            ->and($processed->processing_error)->toBe('Conversion failed: thumb');
+        expect($processed->hasGeneratedConversion('thumb'))->toBeFalse();
     })->skip(! extension_loaded('imagick'), 'Imagick extension is not available.');
 });

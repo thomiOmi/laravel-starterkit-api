@@ -250,7 +250,7 @@ describe('Media hardening', function (): void {
                 'model_type' => 'App\\Models\\User',
                 'model_id' => 'someone-else',
                 'sha256' => str_repeat('a', 64),
-                'processing_status' => 'failed',
+                'generated_conversions' => ['thumb' => true],
             ]))->toThrow(MassAssignmentException::class, 'to allow mass assignment on [Modules\\Media\\Models\\Media]');
         });
     });

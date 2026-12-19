@@ -13,11 +13,12 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\WidthCalculator\FileSizeOptimizedWidthCalculator;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\Placeholders\DominantColorPlaceholder;
 use Modules\Media\Tests\Feature\Support\AlwaysPlaceholderGeneratorFake;
 
@@ -85,9 +86,9 @@ describe('media phase 5 responsive images', function (): void {
         throw_unless($fresh instanceof Media, RuntimeException::class, 'Media was not found.');
 
         expect(array_keys($fresh->responsive_images['thumb'] ?? []))->toBe([32, 64])
-            ->and($fresh->getResponsiveImageUrls('thumb'))->toHaveKeys([32, 64])
-            ->and($fresh->getSrcset('thumb'))->toContain('32w')
-            ->and($fresh->getSrcset('thumb'))->toContain('64w');
+            ->and(resolve(MediaPresentationService::class)->responsiveUrls($fresh, 'thumb'))->toHaveKeys([32, 64])
+            ->and(resolve(MediaPresentationService::class)->srcset($fresh, 'thumb'))->toContain('32w')
+            ->and(resolve(MediaPresentationService::class)->srcset($fresh, 'thumb'))->toContain('64w');
     });
 
     it('embeds a tiny placeholder when placeholders are enabled', function (): void {
@@ -99,7 +100,7 @@ describe('media phase 5 responsive images', function (): void {
 
         expect($entry)->toBeArray()
             ->and($entry['placeholder'] ?? '')->toStartWith('data:image')
-            ->and($media->fresh()?->getPlaceholder())->toStartWith('data:image');
+            ->and(resolve(MediaPresentationService::class)->placeholder($media->fresh() ?? $media))->toStartWith('data:image');
     });
 
     it('does not generate placeholders by default', function (): void {
@@ -110,7 +111,7 @@ describe('media phase 5 responsive images', function (): void {
 
         expect($entry)->toBeArray()
             ->and($entry)->not->toHaveKey('placeholder')
-            ->and($media->fresh()?->getPlaceholder())->toBeNull();
+            ->and(resolve(MediaPresentationService::class)->placeholder($media->fresh() ?? $media))->toBeNull();
     });
 
     it('uses a custom placeholder generator from config', function (): void {
@@ -121,10 +122,10 @@ describe('media phase 5 responsive images', function (): void {
         $owner = phase5Owner();
 
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
-        $fresh = $media->fresh();
+        $fresh = $media->fresh() ?? $media;
 
-        expect($fresh?->getPlaceholder())->toBe('data:image/png;base64,ZmFrZQ==')
-            ->and($fresh?->getPlaceholderColor())->toBe('#112233');
+        expect(resolve(MediaPresentationService::class)->placeholder($fresh))->toBe('data:image/png;base64,ZmFrZQ==')
+            ->and(resolve(MediaPresentationService::class)->placeholderColor($fresh))->toBe('#112233');
     });
 
     it('supports the dominant color placeholder strategy', function (): void {
@@ -136,7 +137,7 @@ describe('media phase 5 responsive images', function (): void {
 
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
 
-        expect($media->fresh()?->getPlaceholderColor())->toBeString();
+        expect(resolve(MediaPresentationService::class)->placeholderColor($media->fresh() ?? $media))->toBeString();
     });
 
     it('generates placeholders for conversion targets too', function (): void {
@@ -156,7 +157,7 @@ describe('media phase 5 responsive images', function (): void {
         $conversion->format('png')->quality(90)->withResponsiveImages();
 
         $conversionDisk = $media->conversions_disk ?? $media->disk;
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         Storage::disk($conversionDisk)->put(
             $media->getConversionsDirectory().'/'.$stem.'.png',
             (string) UploadedFile::fake()->image('seed.png', 300, 150)->getContent(),
@@ -174,9 +175,11 @@ describe('media phase 5 responsive images', function (): void {
     it('keeps private media responsive urls empty', function (): void {
         $owner = phase5Owner();
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
-        $media->forceFill(['visibility' => MediaVisibilityEnum::Private])->save();
+        $media->forceFill(['visibility' => MediaVisibility::Private])->save();
 
-        expect($media->fresh()?->getResponsiveImageUrls())->toBe([])
-            ->and($media->fresh()?->getSrcset())->toBeNull();
+        $fresh = $media->fresh() ?? $media;
+
+        expect(resolve(MediaPresentationService::class)->responsiveUrls($fresh))->toBeEmpty()
+            ->and(resolve(MediaPresentationService::class)->srcset($fresh))->toBeNull();
     });
 });

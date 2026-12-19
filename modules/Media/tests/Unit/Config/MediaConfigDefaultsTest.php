@@ -7,6 +7,7 @@ it('ships the documented media defaults', function (): void {
         ->and(config('media.storage.private_disk'))->toBe('local')
         ->and(config('media.storage.conversions_disk'))->toBeNull()
         ->and(config('media.limits.max_file_size'))->toBe(1024 * 1024 * 10)
+        ->and(config('media.limits.image.max_pixels'))->toBe(16000000)
         ->and(config('media.queue.conversions_by_default'))->toBeTrue()
         ->and(config('media.queue.after_commit'))->toBeTrue()
         ->and(config('media.downloader'))->toHaveKeys(['driver', 'ssl', 'timeout', 'allow_http'])

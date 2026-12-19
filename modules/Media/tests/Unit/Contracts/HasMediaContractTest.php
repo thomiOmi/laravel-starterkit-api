@@ -25,10 +25,27 @@ describe('HasMedia contract', function (): void {
         $contract = new ReflectionClass(HasMedia::class);
         $trait = new ReflectionClass(InteractsWithMedia::class);
 
+        // Public only because PHP has no friend classes: collaborating classes
+        // and the trait's own model hooks call these. They are internal, so
+        // they must stay out of the contract and keep their @internal marker.
+        $internalMethods = [
+            'queuePendingMedia',
+            'flushPendingMedia',
+            'handleMediaAfterModelDeleted',
+            'handleMediaAfterModelForceDeleted',
+        ];
+
         foreach ($trait->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
             $name = $method->getName();
 
             if ($method->getDeclaringClass()->getName() !== InteractsWithMedia::class) {
+                continue;
+            }
+
+            if (in_array($name, $internalMethods, true)) {
+                expect($contract->hasMethod($name))->toBeFalse("Internal method [{$name}] must not be declared by the contract.")
+                    ->and((string) $method->getDocComment())->toContain('@internal');
+
                 continue;
             }
 

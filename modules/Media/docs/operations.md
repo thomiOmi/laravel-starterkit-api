@@ -31,24 +31,21 @@ Useful filters:
 
 After a single-file replacement, a superseded job can leave derivative files behind. They are not referenced by the media row and `media:cleanup` reports them as orphans, so no manual tracking is needed.
 
-## Processing state machine
+## Processing state
 
-`media.processing_status` transitions:
+No aggregate status is stored. The state is derived when needed.
 
-```text
-pending -> processing -> processed
-                     \-> failed
-```
-
-- `pending`: asynchronous units (queued or deferred conversions/responsive jobs) are planned and none has started.
-- `processing`: at least one unit has started and not every planned conversion has a flag yet.
-- `processed`: every planned conversion has a true flag (and responsive targets, when awaited, completed); `processed_at` set.
-- `failed`: every planned conversion has a flag and at least one is false, or a job failed unexpectedly; names are recorded in `processing_error` and `MediaProcessingFailed` fires once on the transition. Responsive sibling failures alone never fail the media.
+- `generated_conversions`: per-conversion flag. Key presence means the conversion was attempted. `true` means the file exists.
+- Complete flag set with no false value: processed.
+- Complete flag set with a false value: failed. `MediaProcessingFailed` is dispatched.
+- Incomplete flag set: still in progress.
+- Exception details: the queue's `failed_jobs` table.
+- Derived report: `ProcessingReportService::report($media, $plannedNames)` returns the `MediaProcessingStatus` enum plus the failed names.
 
 Inspect a stuck item:
 
 ```bash
-php artisan tinker --execute 'echo \Modules\Media\Models\Media::query()->where("processing_status", "failed")->pluck("id")->implode("\n");'
+php artisan tinker --execute 'echo \Modules\Media\Models\Media::query()->where("generated_conversions", "like", "%false%")->pluck("id")->implode("\n");'
 ```
 
 Reprocess after fixing the root cause:
@@ -127,7 +124,7 @@ php artisan schedule:list
 | Schema | `php artisan migrate:status` | All migrations run |
 | Queue backlog | `php artisan queue:monitor default --max=1000` (the Media job uses the `default` queue unless the upload names another one) or jobs table depth | No sustained growth |
 | Failed jobs | `php artisan queue:failed` | Empty or triaged |
-| Failed media | `processing_status = failed` count | Empty or triaged |
+| Failed media | `generated_conversions` entries with a false flag | Empty or triaged |
 | Orphans | `php artisan media:cleanup --dry-run` | `No orphan files found.` |
 | Scheduler | `php artisan schedule:list` | `media:cleanup` present, daily 03:00 |
 | Storage link | `php artisan storage:link` | Public media URLs resolve |
@@ -139,7 +136,7 @@ php artisan schedule:list
 1. Confirm queue mode: `config('media.queue.conversions_by_default')` / `MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT`, plus the per-conversion mode in the owner's definition.
 2. Check worker is running for the configured queue name.
 3. Search logs for `Media conversion failed.` or the job error messages with the `media_id`.
-4. Check `media.processing_error` for the stored message.
+4. Check `failed_jobs` for the exception message.
 5. Fix root cause (disk credentials, missing source, image driver), then `media:reprocess`.
 
 ### Spike in `Media conversion failed.` warnings
@@ -161,6 +158,12 @@ php artisan schedule:list
 1. `timeout` (60s) should release the job; if the worker died hard, `retry_after` (90s) re-delivers.
 2. Check worker logs and `failed_jobs`.
 3. Force status back through reprocess after clearing the stuck worker.
+
+## Security and resource notes
+
+- Signed media URLs are bearer credentials until they expire. Never log them or share them outside the requesting client. The default lifetime is `media.urls.temporary_lifetime` (10 minutes), and `?expires=` is capped at 1440 minutes (`MediaShowRequest`).
+- The default malware scanner is a no-op (`NullScanner`). Production refuses uploads with it, so configure a real `MediaScanner` in every shared environment, including staging.
+- Image decoding is memory heavy. Keep the web and worker `memory_limit` above one maximum-size decode, watch `Media conversion failed.` warnings for decode limits, and keep `media.limits.image.max_pixels` (16000000 by default) aligned with that budget.
 
 ## Related docs
 

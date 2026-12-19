@@ -8,16 +8,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use InvalidArgumentException;
 use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\Conversions\WidthCalculator\FixedWidthCalculator;
 use Modules\Media\Support\Conversions\WidthCalculator\WidthCalculator;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\Placeholders\BlurredPlaceholder;
-use Modules\Media\Support\Placeholders\TinyPlaceholderGenerator;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\StorageOptions;
 use RuntimeException;
 use Throwable;
@@ -28,8 +24,8 @@ use Throwable;
  * Widths come from the configured WidthCalculator and never exceed the
  * source width. Results are persisted under the conversion key ('original'
  * or the conversion name) in the responsive_images JSON as
- * {width: {path, size, placeholder?}}; URLs are built on read via
- * Media::getSrcset() / Media::getResponsiveImageUrls().
+ * {width: {path, size, placeholder?}}. URLs are built on read by
+ * MediaPresentationService::srcset() / responsiveUrls().
  */
 final readonly class GenerateResponsiveImagesAction
 {
@@ -130,15 +126,7 @@ final readonly class GenerateResponsiveImagesAction
 
     private function widthCalculator(): WidthCalculator
     {
-        $configured = config()->string('media.responsive.generator', FixedWidthCalculator::class);
-
-        throw_unless(is_a($configured, WidthCalculator::class, true), InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.generator].");
-
-        $calculator = resolve($configured);
-
-        throw_unless($calculator instanceof WidthCalculator, InvalidArgumentException::class, "Invalid media width calculator class [{$configured}] configured for [media.responsive.generator].");
-
-        return $calculator;
+        return resolve(MediaManager::class)->widthCalculator();
     }
 
     /**
@@ -150,15 +138,7 @@ final readonly class GenerateResponsiveImagesAction
             return null;
         }
 
-        $configured = config()->string('media.placeholder.generator', BlurredPlaceholder::class);
-
-        throw_unless(is_a($configured, TinyPlaceholderGenerator::class, true), InvalidArgumentException::class, "Invalid media placeholder generator class [{$configured}] configured for [media.placeholder.generator].");
-
-        $generator = resolve($configured);
-
-        throw_unless($generator instanceof TinyPlaceholderGenerator, InvalidArgumentException::class, "Invalid media placeholder generator class [{$configured}] configured for [media.placeholder.generator].");
-
-        return $generator->generate($sourcePath, $sourceDisk);
+        return resolve(MediaManager::class)->placeholderGenerator()->generate($sourcePath, $sourceDisk);
     }
 
     /**
@@ -178,7 +158,7 @@ final readonly class GenerateResponsiveImagesAction
 
         $image = Image::fromStorage($path, $sourceDisk)->orient()->scale(width: $width)->toFormat($format)->quality($quality);
 
-        $fileName = pathinfo(resolve(MediaFileNamer::class)->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format;
+        $fileName = pathinfo(resolve(MediaManager::class)->fileNamer()->responsiveFileName($media->file_name, $width), PATHINFO_FILENAME).'.'.$format;
         $directory = $conversion instanceof Conversion
             ? $media->getResponsiveImagesDirectory().'/'.$conversion->name
             : $media->getResponsiveImagesDirectory();

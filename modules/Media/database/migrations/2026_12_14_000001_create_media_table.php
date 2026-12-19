@@ -40,18 +40,12 @@ return new class extends Migration
             $table->json('responsive_images')->nullable();
             $table->json('metadata')->nullable();
 
-            // Processing state.
-            $table->string('processing_status')->default('processed');
-            $table->text('processing_error')->nullable();
-            $table->timestamp('processed_at')->nullable();
-
             // Ordering within the owning collection.
             $table->unsignedInteger('order_column')->default(0);
 
             $table->timestamps();
 
             $table->index(['model_type', 'model_id', 'collection_name'], 'media_model_collection_index');
-            $table->index('processing_status', 'media_processing_status_index');
             $table->index('order_column', 'media_order_column_index');
         });
     }

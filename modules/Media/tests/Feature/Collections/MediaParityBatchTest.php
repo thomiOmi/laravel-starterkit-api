@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\DeleteMediaAction;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\FileRemover\DefaultFileRemover;
-use Modules\Media\Support\FileRemover\MediaFileRemover;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Tests\Feature\Support\RecordingFileRemoverSpy;
 
 covers(DefaultFileRemover::class);
@@ -26,7 +25,7 @@ describe('Media parity batch', function (): void {
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
         Storage::disk('public')->put('conversions/derived/'.$media->id.'/thumb.webp', 'variant');
 
-        resolve(MediaFileRemover::class)->removeAllFiles($media);
+        resolve(MediaManager::class)->fileRemover()->removeAllFiles($media);
 
         Storage::disk('public')->assertMissing($media->getPath() ?? '');
         Storage::disk('public')->assertMissing('conversions/derived/'.$media->id.'/thumb.webp');
@@ -37,7 +36,7 @@ describe('Media parity batch', function (): void {
         $media = MediaFactory::new()->createOne(['conversions_disk' => 'attachments']);
         Storage::disk('attachments')->put('conversions/derived/'.$media->id.'/thumb.webp', 'variant');
 
-        resolve(MediaFileRemover::class)->removeAllFiles($media);
+        resolve(MediaManager::class)->fileRemover()->removeAllFiles($media);
 
         Storage::disk('attachments')->assertMissing('conversions/derived/'.$media->id.'/thumb.webp');
     });
@@ -51,44 +50,6 @@ describe('Media parity batch', function (): void {
         resolve(DeleteMediaAction::class)->handle($media);
 
         expect(RecordingFileRemoverSpy::$removed)->toBe([(string) $media->id]);
-    });
-
-    it('resolves the first media path with and without conversion', function (): void {
-        $user = loginAsUser();
-
-        expect($user->getFirstMediaPath('avatars'))->toBeNull();
-
-        $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 50, 50))->toMediaCollection('avatars');
-
-        expect($user->getFirstMediaPath('avatars'))->toBe($media->getPath());
-    });
-
-    it('attaches every uploaded file key via addAllMediaFromRequest', function (): void {
-        $user = loginAsUser();
-
-        app()->instance(
-            'request',
-            Request::create('/media', 'POST', [], [], [
-                'one' => UploadedFile::fake()->image('one.jpg', 20, 20),
-                'two' => UploadedFile::fake()->image('two.jpg', 20, 20),
-            ])
-        );
-
-        $pending = $user->addAllMediaFromRequest();
-
-        expect($pending)->toHaveCount(2);
-
-        foreach ($pending as $item) {
-            $item->toMediaCollection('default');
-        }
-
-        expect($user->getMedia('default'))->toHaveCount(2);
-    });
-
-    it('exposes registered collections under the Spatie name', function (): void {
-        $user = loginAsUser();
-
-        expect($user->getRegisteredMediaCollections())->toHaveKey('avatars');
     });
 
     it('generates responsive images per call without a collection flag', function (): void {
@@ -127,4 +88,5 @@ describe('Media parity batch', function (): void {
     it('has no shared collection enum anymore', function (): void {
         expect(class_exists('App\Enums\MediaCollection'))->toBeFalse();
     });
+
 });
