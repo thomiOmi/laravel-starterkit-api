@@ -12,11 +12,17 @@ use Override;
  */
 final readonly class DefaultMediaPrefix implements MediaPrefix
 {
-    /** The configured prefix, trimmed. */
+    /** The configured prefix, trimmed, rejecting traversal segments. */
     #[Override]
     public function prefix(): string
     {
-        return trim(config()->string('media.storage.prefix', ''));
+        $prefix = trim(str_replace('\\', '/', config()->string('media.storage.prefix', '')), '/');
+
+        foreach (explode('/', $prefix) as $segment) {
+            throw_if($segment === '.' || $segment === '..', InvalidArgumentException::class, 'Invalid storage prefix segment.');
+        }
+
+        return $prefix;
     }
 
     /** Join segments under the prefix, rejecting traversal segments. */
@@ -32,7 +38,9 @@ final readonly class DefaultMediaPrefix implements MediaPrefix
                 continue;
             }
 
-            throw_if($trimmed === '.' || $trimmed === '..' || str_contains($trimmed, '../'), InvalidArgumentException::class, 'Invalid storage path segment.');
+            foreach (explode('/', $trimmed) as $part) {
+                throw_if($part === '.' || $part === '..', InvalidArgumentException::class, 'Invalid storage path segment.');
+            }
 
             $parts[] = $trimmed;
         }

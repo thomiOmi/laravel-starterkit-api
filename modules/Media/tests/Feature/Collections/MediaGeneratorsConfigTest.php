@@ -11,6 +11,7 @@ use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\Scanners\MediaScanner;
+use Modules\Media\Support\Scanners\NullScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
 use Modules\Media\Tests\Feature\Support\FlatCustomPathGenerator;
@@ -107,6 +108,23 @@ describe('Media generators config', function (): void {
 
         expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
+    });
+
+    it('fails when the no-op scanner is used in a shared non-production environment', function (): void {
+        config(['media.scanner.enabled' => true]);
+        $this->app->instance('env', 'staging');
+        $this->app->forgetInstance(MediaManager::class);
+
+        expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
+            ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
+    });
+
+    it('allows the no-op scanner in local', function (): void {
+        config(['media.scanner.enabled' => true]);
+        $this->app->instance('env', 'local');
+        $this->app->forgetInstance(MediaManager::class);
+
+        expect(resolve(MediaManager::class)->scanner())->toBeInstanceOf(NullScanner::class);
     });
 
     it('stores eager conversions inside the custom conversions directory', function (): void {

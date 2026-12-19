@@ -29,6 +29,19 @@ describe('Media storage prefix', function (): void {
             ->and($prefix->join('conversions/derived', 'abc', 'w32-hash.webp'))->toBe('conversions/derived/abc/w32-hash.webp');
     });
 
+    it('rejects traversal segments in the configured prefix', function (): void {
+        config(['media.storage.prefix' => 'tenant/../escape']);
+
+        expect(fn (): string => resolve(MediaPrefix::class)->prefix())->toThrow(InvalidArgumentException::class);
+    });
+
+    it('rejects a joined segment that ends in a traversal part', function (): void {
+        config(['media.storage.prefix' => '']);
+
+        expect(fn (): string => resolve(MediaPrefix::class)->join('avatars/..', 'photo.webp'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
     it('merges visibility and the default cache control for storage options', function (): void {
         expect(StorageOptions::forVisibility('public'))->toBe([
             'visibility' => 'public',

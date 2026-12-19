@@ -9,6 +9,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Modules\Media\Support\Limits\FileSizeLimit;
 use Modules\Media\Support\TemporaryFiles;
 use Throwable;
 
@@ -101,11 +102,20 @@ final readonly class MediaSourceFactory
     private function fromTempSource(string $content, ?string $filename = null, array $allowedMimeTypes = [], mixed $streamSource = null): FileAdder
     {
         $tempPath = TemporaryFiles::create('media-source');
+        // Cap the materialization at the largest configured limit: the
+        // per-type guard still rejects the file later, but the temporary
+        // disk never receives more bytes than any accepted upload could.
+        $maxBytes = FileSizeLimit::maxConfiguredBytes();
+        $tooLarge = fn (): InvalidArgumentException => new InvalidArgumentException(__('validation.max.file', [
+            'attribute' => 'file',
+            'max' => intdiv($maxBytes, 1024),
+        ]));
 
         try {
             if (is_resource($streamSource)) {
-                TemporaryFiles::writeStream($streamSource, $tempPath);
+                throw_if(TemporaryFiles::writeStream($streamSource, $tempPath, $maxBytes) > $maxBytes, $tooLarge);
             } else {
+                throw_if(strlen($content) > $maxBytes, $tooLarge);
                 file_put_contents($tempPath, $content);
             }
 

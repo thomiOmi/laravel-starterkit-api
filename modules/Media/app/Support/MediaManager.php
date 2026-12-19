@@ -83,16 +83,17 @@ final class MediaManager extends Manager
     /**
      * Scanner used before storing an upload.
      *
-     * Production never runs without malware scanning: a disabled or no-op
-     * scanner fails the upload instead of passing as protection.
+     * Only local and testing environments may run without malware scanning:
+     * a disabled or no-op scanner fails the upload everywhere else instead
+     * of passing as protection.
      *
-     * @throws RuntimeException When production would use the no-op scanner.
+     * @throws RuntimeException When a shared environment would use the no-op scanner.
      */
     public function scanner(): MediaScanner
     {
         $scanner = $this->resolveStrategy(MediaScanner::class, 'scanner');
 
-        throw_if($this->isProduction() && $scanner instanceof NullScanner, RuntimeException::class, 'Media malware scanning is disabled: NullScanner is bound. Configure media.scanner.driver with a real MediaScanner implementation; running production without malware scanning is not supported.');
+        throw_if(! $this->isLocalOrTesting() && $scanner instanceof NullScanner, RuntimeException::class, 'Media malware scanning is disabled: NullScanner is bound. Configure media.scanner.driver with a real MediaScanner implementation; running outside local and testing without malware scanning is not supported.');
 
         return $scanner;
     }
@@ -233,8 +234,14 @@ final class MediaManager extends Manager
         return $custom;
     }
 
-    private function isProduction(): bool
+    /**
+     * Whether the environment is one where the no-op scanner is allowed.
+     *
+     * An unbound environment counts as shared: the guard fails closed.
+     */
+    private function isLocalOrTesting(): bool
     {
-        return $this->container->bound('env') && $this->container->make('env') === 'production';
+        return $this->container->bound('env')
+            && in_array($this->container->make('env'), ['local', 'testing'], true);
     }
 }
