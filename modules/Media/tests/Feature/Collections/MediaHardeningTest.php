@@ -188,7 +188,7 @@ describe('Media hardening', function (): void {
                 'collection_name' => 'avatars',
             ]);
 
-            assertProblemResponse($response, 400);
+            assertProblemResponse($response, 422, 'validation');
             expect(Media::query()->count())->toBe(0)
                 ->and(Storage::disk('public')->allFiles())->toBeEmpty();
         });
@@ -234,7 +234,7 @@ describe('Media hardening', function (): void {
                 'file' => UploadedFile::fake()->createWithContent('notes.txt', 'hello world'),
             ]);
 
-            assertProblemResponse($response, 400);
+            assertProblemResponse($response, 422, 'validation');
             expect(Media::query()->count())->toBe(0);
             Storage::disk('local')->assertMissing('default/evil.php');
         });

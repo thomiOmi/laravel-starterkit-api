@@ -322,7 +322,8 @@ describe('POST /api/v1/media', function (): void {
             'file' => UploadedFile::fake()->createWithContent('photo.heic', heicUploadBytes()),
         ]);
 
-        assertProblemResponse($response, 400, 'invalid-request-payload');
+        assertProblemResponse($response, 422, 'validation');
+        $response->assertJsonValidationErrors(['file']);
         expect($response->json('detail'))->toBe(__('validation.media_dimensions_exceeded'))
             ->and(Media::query()->count())->toBe(0);
     });

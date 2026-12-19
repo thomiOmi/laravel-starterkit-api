@@ -50,7 +50,7 @@ final readonly class MediaPresentationService
             return [];
         }
 
-        $disk = Storage::disk($media->conversions_disk ?? $media->disk);
+        $disk = Storage::disk($media->getConversionsDisk());
         $urls = [];
 
         foreach ($this->responsiveEntries($media, $conversion) as $width => $info) {

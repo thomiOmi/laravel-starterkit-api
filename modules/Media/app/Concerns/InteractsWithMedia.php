@@ -23,6 +23,7 @@ use Modules\Media\MediaCollections\MediaSourceFactory;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
+use Throwable;
 
 /**
  * Provides media relationship and helper methods for owning models.
@@ -379,6 +380,10 @@ trait InteractsWithMedia
      */
     public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media
     {
+        if ($filters === []) {
+            return $this->mediaQuery($collection)->ordered()->first();
+        }
+
         return $this->getMedia($collection, $filters)->first();
     }
 
@@ -389,6 +394,10 @@ trait InteractsWithMedia
      */
     public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media
     {
+        if ($filters === []) {
+            return $this->mediaQuery($collection)->ordered()->reorder('order_column', 'desc')->latest()->first();
+        }
+
         return $this->getMedia($collection, $filters)->last();
     }
 
@@ -552,9 +561,20 @@ trait InteractsWithMedia
 
         $pending = $this->pendingMedia;
         $this->pendingMedia = [];
+        $failures = [];
 
         foreach ($pending as $item) {
-            $item['adder']->completePendingToMediaCollection($item['collection'], $item['disk']);
+            try {
+                $item['adder']->completePendingToMediaCollection($item['collection'], $item['disk']);
+            } catch (Throwable $throwable) {
+                // One rejected attachment must not drop the rest of the queue:
+                // every item is attempted and the first failure is rethrown.
+                $failures[] = $throwable;
+            }
+        }
+
+        if ($failures !== []) {
+            throw $failures[0];
         }
     }
 
@@ -651,6 +671,10 @@ trait InteractsWithMedia
      */
     public function hasMedia(string $collection = 'default', array|callable $filters = []): bool
     {
+        if ($filters === []) {
+            return $this->mediaQuery($collection)->exists();
+        }
+
         return $this->getMedia($collection, $filters)->isNotEmpty();
     }
 

@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 use League\Flysystem\FilesystemAdapter;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Contracts\MediaAdder;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\MediaCollections\FileAdder;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
@@ -398,7 +398,7 @@ describe('Media model', function (): void {
         $targetOwner = mediaModelOwner();
         $media = $sourceOwner->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('gallery');
 
-        $copied = $media->copy($targetOwner, 'avatars', null, null, function (FileAdder $adder): void {
+        $copied = $media->copy($targetOwner, 'avatars', null, null, function (MediaAdder $adder): void {
             $adder->withCustomProperties(['via' => 'callback']);
         });
 

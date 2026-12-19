@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Support\Conversions;
 
 use InvalidArgumentException;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
 
@@ -17,7 +18,7 @@ use Modules\Media\Enums\ImageFormat;
  * that ConversionService applies. The same class parses on-the-fly
  * modifier strings through fromModifiers().
  */
-final class Conversion
+final class Conversion implements ConversionDefinition
 {
     public ?int $width = null;
 
@@ -97,6 +98,21 @@ final class Conversion
         $this->format = ImageFormat::fromName($format);
 
         return $this;
+    }
+
+    /**
+     * Effective output format for a source mime type.
+     *
+     * Keeps the source format when keepOriginalImageFormat is set,
+     * otherwise uses the configured format.
+     */
+    public function outputFormat(string $mimeType): ImageFormat
+    {
+        if ($this->keepOriginalImageFormat) {
+            return ImageFormat::fromMime($mimeType) ?? ImageFormat::Jpeg;
+        }
+
+        return $this->format;
     }
 
     /** Set the output quality (1-100). */

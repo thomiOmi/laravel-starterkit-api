@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\ValidationException;
 use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Exceptions\MediaCollectionRejectsFile;
+use Modules\Media\Exceptions\MediaUploadRejected;
 use Modules\Media\Http\Requests\V1\MediaUploadRequest;
 use Modules\Media\Http\Resources\MediaResource;
 use Symfony\Component\HttpFoundation\Response;
@@ -33,8 +34,8 @@ final readonly class MediaUploadController extends Controller
 
         try {
             $result = $this->uploadMedia->handle($request->payload(), $currentUser, $currentUser);
-        } catch (MediaCollectionRejectsFile $mediaCollectionRejectsFile) {
-            throw ValidationException::withMessages(['file' => $mediaCollectionRejectsFile->getMessage()]);
+        } catch (MediaCollectionRejectsFile|MediaUploadRejected $rejected) {
+            throw ValidationException::withMessages(['file' => $rejected->getMessage()]);
         }
 
         $result['media']->loadMissing('model');

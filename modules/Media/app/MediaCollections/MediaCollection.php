@@ -6,6 +6,7 @@ namespace Modules\Media\MediaCollections;
 
 use Closure;
 use InvalidArgumentException;
+use Modules\Media\Contracts\MediaCollectionDefinition;
 use Modules\Media\Enums\MediaVisibility;
 
 /**
@@ -15,7 +16,7 @@ use Modules\Media\Enums\MediaVisibility;
  * extensions, a custom acceptance callback, disk overrides, fallbacks per
  * conversion, visibility, collection-level conversions, and responsive opt-in.
  */
-final class MediaCollection
+final class MediaCollection implements MediaCollectionDefinition
 {
     public bool $singleFile = false;
 

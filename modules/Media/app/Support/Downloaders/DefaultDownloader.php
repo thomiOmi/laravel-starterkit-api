@@ -220,6 +220,21 @@ final readonly class DefaultDownloader implements MediaDownloader
             }
         }
 
-        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return true;
+        }
+
+        // The deprecated IPv4-compatible form (::127.0.0.1, also written
+        // ::7f00:1) passes the IPv6 range flags on this PHP build, so its
+        // IPv4 tail is checked with the same flags as well.
+        $packed = @inet_pton($ip);
+
+        if (is_string($packed) && strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 12))) {
+            $ipv4 = inet_ntop(substr($packed, 12));
+
+            return is_string($ipv4) && filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        }
+
+        return false;
     }
 }

@@ -145,7 +145,7 @@ describe('Media extension guard', function (): void {
             'file' => UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'),
         ]);
 
-        assertProblemResponse($response, 400);
+        assertProblemResponse($response, 422, 'validation');
         Storage::disk('public')->assertMissing('default/evil.php');
     });
 });

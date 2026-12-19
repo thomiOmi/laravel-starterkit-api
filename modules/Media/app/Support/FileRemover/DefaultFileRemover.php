@@ -69,7 +69,7 @@ final readonly class DefaultFileRemover implements MediaFileRemover
                     continue;
                 }
 
-                $this->removeFile($info['path'], $media->conversions_disk ?? $media->disk);
+                $this->removeFile($info['path'], $media->getConversionsDisk());
             }
         }
     }

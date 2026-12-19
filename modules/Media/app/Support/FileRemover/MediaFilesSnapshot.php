@@ -35,7 +35,7 @@ final readonly class MediaFilesSnapshot
             $files[] = ['path' => $originalPath, 'disk' => $media->disk];
         }
 
-        $conversionDisk = $media->conversions_disk ?? $media->disk;
+        $conversionDisk = $media->getConversionsDisk();
         $responsive = $media->responsive_images;
 
         if (is_array($responsive)) {

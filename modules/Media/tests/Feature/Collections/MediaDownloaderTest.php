@@ -193,6 +193,8 @@ describe('Media downloader', function (): void {
     })->with([
         'ipv6 loopback' => ['https://[::1]/image.jpg'],
         'ipv4 mapped ipv6' => ['https://[::ffff:127.0.0.1]/image.jpg'],
+        'ipv4 compatible ipv6 loopback' => ['https://[::7f00:1]/image.jpg'],
+        'ipv4 compatible ipv6 link local' => ['https://[::a9fe:a9fe]/image.jpg'],
         'integer ipv4' => ['https://2130706433/image.jpg'],
         'hex ipv4' => ['https://0x7f000001/image.jpg'],
         'short ipv4' => ['https://127.1/image.jpg'],

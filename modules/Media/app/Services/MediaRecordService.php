@@ -74,7 +74,7 @@ final readonly class MediaRecordService
                     if ($existing !== null) {
                         $replacedFileName = $existing->file_name;
                         $replacedDisk = $existing->disk;
-                        $replacedConversionsDisk = $existing->conversions_disk ?? $existing->disk;
+                        $replacedConversionsDisk = $existing->getConversionsDisk();
                         $replacedResponsive = $existing->responsive_images;
                         $fileName = basename($fullPath);
                         $name = pathinfo($fileName, PATHINFO_FILENAME);
@@ -175,15 +175,25 @@ final readonly class MediaRecordService
         }
 
         if ($isSingle && $media->wasChanged('file_name') && is_string($replacedFileName) && $replacedFileName !== $media->file_name) {
-            $this->cleanupReplacedFiles(
-                model: $model,
-                media: $media,
-                replacedFileName: $replacedFileName,
-                replacedDisk: $replacedDisk,
-                replacedConversionsDisk: $replacedConversionsDisk,
-                replacedResponsive: $replacedResponsive,
-                fallbackDisk: $disk,
-            );
+            $cleanup = function () use ($model, $media, $replacedFileName, $replacedDisk, $replacedConversionsDisk, $replacedResponsive, $disk): void {
+                $this->cleanupReplacedFiles(
+                    model: $model,
+                    media: $media,
+                    replacedFileName: $replacedFileName,
+                    replacedDisk: $replacedDisk,
+                    replacedConversionsDisk: $replacedConversionsDisk,
+                    replacedResponsive: $replacedResponsive,
+                    fallbackDisk: $disk,
+                );
+            };
+
+            // Inside an outer transaction the row change is not durable yet:
+            // deleting the replaced files now would lose them on rollback.
+            if (DB::transactionLevel() > 0) {
+                DB::afterCommit($cleanup);
+            } else {
+                $cleanup();
+            }
         }
 
         try {

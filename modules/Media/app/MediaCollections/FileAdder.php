@@ -12,6 +12,7 @@ use LogicException;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Contracts\MediaAdder;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\MediaStorageService;
@@ -28,7 +29,7 @@ use Throwable;
  * Usage:
  * $post->addMedia($file)->usingName('cover')->withCustomProperties(['alt' => '...'])->toMediaCollection('images');
  */
-final class FileAdder
+final class FileAdder implements MediaAdder
 {
     private ?string $name = null;
 
@@ -364,6 +365,10 @@ final class FileAdder
             $this->cleanupOwnedTempFile();
 
             throw $throwable;
+        }
+
+        if ($this->copyConversionsFrom instanceof Media) {
+            $media = $this->copyDerivedFiles($media, $this->copyConversionsFrom);
         }
 
         $this->cleanupAfterStore();

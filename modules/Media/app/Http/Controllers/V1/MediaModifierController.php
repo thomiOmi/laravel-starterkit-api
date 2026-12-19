@@ -57,7 +57,7 @@ final readonly class MediaModifierController extends Controller
         }
 
         $conversionPath = $media->getDerivedConversionsDirectory().'/'.Conversion::derivedFileName($parsed, $cacheKey, $format);
-        $disk = Storage::disk($media->conversions_disk ?? $media->disk);
+        $disk = Storage::disk($media->getConversionsDisk());
         $isPublic = $media->isPublic();
 
         if ($this->conversionExists($media, $conversionPath)) {
@@ -95,7 +95,7 @@ final readonly class MediaModifierController extends Controller
             $lock->release();
         }
 
-        $response = Image::fromStorage($conversionPath, $media->conversions_disk ?? $media->disk)->toResponse(request())->setEtag($etag);
+        $response = Image::fromStorage($conversionPath, $media->getConversionsDisk())->toResponse(request())->setEtag($etag);
 
         if ($isPublic) {
             return $response->setMaxAge(self::MAX_AGE)->setPublic();
@@ -110,6 +110,6 @@ final readonly class MediaModifierController extends Controller
     /** @phpstan-impure */
     private function conversionExists(Media $media, string $path): bool
     {
-        return Storage::disk($media->conversions_disk ?? $media->disk)->exists($path);
+        return Storage::disk($media->getConversionsDisk())->exists($path);
     }
 }
