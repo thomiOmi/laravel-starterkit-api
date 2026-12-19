@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 final class TakenNameFileNamerFake implements MediaFileNamer
@@ -14,7 +14,7 @@ final class TakenNameFileNamerFake implements MediaFileNamer
         return 'taken.webp';
     }
 
-    public function conversionFileName(string $fileName, Conversion $conversion): string
+    public function conversionFileName(string $fileName, ConversionDefinition $conversion): string
     {
         return 'taken-'.$conversion->name.'.webp';
     }

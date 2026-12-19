@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
 
 /**
@@ -22,7 +22,7 @@ final readonly class SupportingImageGeneratorFake implements ImageGenerator
         return in_array($mimeType, $this->mimeTypes, true);
     }
 
-    public function convert(string $sourcePath, Conversion $conversion): string
+    public function convert(string $sourcePath, ConversionDefinition $conversion): string
     {
         return $sourcePath;
     }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Support\Conversions\ImageGenerators;
 
-use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Contracts\ConversionDefinition;
 use Override;
 
 /**
@@ -39,7 +39,7 @@ final readonly class RasterImageGenerator implements ImageGenerator
     }
 
     #[Override]
-    public function convert(string $sourcePath, Conversion $conversion): string
+    public function convert(string $sourcePath, ConversionDefinition $conversion): string
     {
         return $sourcePath;
     }

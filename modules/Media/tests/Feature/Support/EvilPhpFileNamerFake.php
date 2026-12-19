@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Support\FileNamer\MediaFileNamer;
 
 final class EvilPhpFileNamerFake implements MediaFileNamer
@@ -14,7 +14,7 @@ final class EvilPhpFileNamerFake implements MediaFileNamer
         return 'evil.php';
     }
 
-    public function conversionFileName(string $fileName, Conversion $conversion): string
+    public function conversionFileName(string $fileName, ConversionDefinition $conversion): string
     {
         return 'evil-'.$conversion->name.'.php';
     }

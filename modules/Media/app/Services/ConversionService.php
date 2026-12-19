@@ -14,6 +14,7 @@ use Intervention\Image\ImageManager;
 use Intervention\Image\Interfaces\ImageInterface;
 use InvalidArgumentException;
 use Modules\Media\Actions\GenerateResponsiveImagesAction;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Enums\Fit;
 use Modules\Media\Enums\ImageFormat;
@@ -531,9 +532,9 @@ final readonly class ConversionService
         };
     }
 
-    private function outputExtension(Media $media, Conversion $conversion): string
+    private function outputExtension(Media $media, ConversionDefinition $conversion): string
     {
-        return $this->outputImageFormat($media, $conversion)->extension();
+        return $conversion->outputExtension($media->mime_type);
     }
 
     private function outputImageFormat(Media $media, Conversion $conversion): ImageFormat
@@ -592,7 +593,7 @@ final readonly class ConversionService
         }
     }
 
-    private function setFlag(Media $media, Conversion $conversion, bool $generated, ?string $expectedFileName = null): bool
+    private function setFlag(Media $media, ConversionDefinition $conversion, bool $generated, ?string $expectedFileName = null): bool
     {
         if ($conversion->cacheOnly) {
             return true;

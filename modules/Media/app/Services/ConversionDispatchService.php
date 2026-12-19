@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Modules\Media\Services;
 
 use InvalidArgumentException;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\GeneratesConversion;
 use Modules\Media\Contracts\GeneratesResponsiveImages;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\Conversions\Conversion;
 use RuntimeException;
 
 /**
@@ -27,7 +27,7 @@ final readonly class ConversionDispatchService
      *
      * @return 'queued'|'nonQueued'|'deferred'
      */
-    public function resolveMode(?Conversion $definition, ?bool $forceQueued, ?string $queueName = null): string
+    public function resolveMode(?ConversionDefinition $definition, ?bool $forceQueued, ?string $queueName = null): string
     {
         if ($forceQueued === true) {
             return 'queued';
@@ -37,9 +37,11 @@ final readonly class ConversionDispatchService
             return 'nonQueued';
         }
 
-        if ($definition instanceof Conversion && $definition->queueMode !== 'default') {
-            return match ($definition->queueMode) {
-                'queued', 'nonQueued', 'deferred' => $definition->queueMode,
+        $mode = $definition?->queueMode;
+
+        if ($mode !== null && $mode !== 'default') {
+            return match ($mode) {
+                'queued', 'nonQueued', 'deferred' => $mode,
                 default => 'queued',
             };
         }
