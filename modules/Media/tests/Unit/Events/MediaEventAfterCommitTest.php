@@ -11,8 +11,8 @@ use Modules\Media\Events\MediaHasBeenAdded;
 use Modules\Media\Events\MediaProcessingFailed;
 use Modules\Media\Events\ResponsiveImagesGenerated;
 
-// Ordering is framework-owned and not observable under RefreshDatabase,
-// which keeps every test inside a root transaction. This guards the contract.
+// Ordering is framework-owned and not observable while every test runs
+// inside a root transaction. This guards the contract that produces it.
 describe('media state events', function (): void {
     it('dispatches after the database commit', function (string $eventClass): void {
         expect(is_subclass_of($eventClass, ShouldDispatchAfterCommit::class))->toBeTrue();
