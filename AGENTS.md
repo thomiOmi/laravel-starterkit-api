@@ -1,87 +1,4 @@
 <laravel-boost-guidelines>
-=== .ai/creating-skills rules ===
-
-# Creating Custom AI Skills & Rules
-
-This project uses the [Agent Skills](https://agentskills.io) format for domain-specific AI knowledge. Skills are loaded on-demand; guidelines are loaded upfront.
-
-## Guidelines vs Skills
-
-| | Guidelines | Skills |
-|---|---|---|
-| Location | `.ai/guidelines/*.md` | `.ai/skills/{name}/SKILL.md` |
-| Loaded | Upfront, always present | On-demand, when task matches description |
-| Scope | Broad conventions (e.g, coding standards, architecture) | Focused domain knowledge (e.g, testing, permissions, social auth) |
-
-## Creating a Skill
-
-### 1. Directory structure
-
-```text
-.ai/skills/{skill-name}/
-├── SKILL.md          # Required: YAML frontmatter + metadata + instructions
-├── scripts/          # Optional: executable code
-├── references/       # Optional: documentation
-├── assets/           # Optional: templates, resources
-└── ...               # Any additional files or directories
-```
-
-### 2. SKILL.md format
-
-```yaml
----
-name: skill-name
-description: Clear description of what this skill does and when to use it. Include keywords for matching.
-metadata:
-  version: "1.0"
----
-```
-
-Name rules:
-- Lowercase letters, numbers, and hyphens only
-- Max 64 characters
-- Must match the parent directory name
-
-Description rules:
-- Max 1024 characters
-- Describe both what and when
-
-### 3. Progressive disclosure
-
-Keep SKILL.md under 500 lines. Move detailed reference material to `references/`.
-
-```markdown
-See [the reference guide](references/detail.md) for full documentation.
-```
-
-More details. See [specification](https://agentskills.io/specification), [best practices](https://agentskills.io/skill-creation/best-practices), [optimizing descriptions](https://agentskills.io/skill-creation/optimizing-descriptions), [using scripts](https://agentskills.io/skill-creation/using-scripts)
-
-## Creating a Guideline
-
-Add `.md` files to `.ai/guidelines/`. Guidelines are loaded upfront, so keep them concise (under 100 lines).
-
-```text
-.ai/guidelines/
-├── general.md           # Project conventions (tech stack, API, testing, code quality)
-├── creating-skills.md   # This file
-└── ...                  # Any additional guidelines
-```
-
-## Managing with Boost
-
-Run `php artisan boost:update --discover` to install Boost-provided guidelines and skills. All custom files in `.ai/` are preserved.
-
-## Existing Skills
-
-| Skill | Location | Description |
-|---|---|---|
-| `laravel-attributes` | `.ai/skills/laravel-attributes/` | PHP 8 attributes for Laravel models, jobs, commands, form requests |
-| `modular-architecture` | `.ai/skills/modular-architecture/` | Module DDD structure: Actions, Builders, Controllers, Payloads, Requests, Resources |
-| `create-prd` | `.ai/skills/create-prd/` | PRD creation from `docs/prd/template.md` with clarifying questions |
-| `manage-adr` | `.ai/skills/manage-adr/` | Architecture Decision Records lifecycle (create, index, supersede) with frontmatter, via `adr:*` artisan commands |
-
-Use the `skill` tool to load a skill when the task matches its description. List all available skills with the `available_skills` list in the system prompt.
-
 === .ai/general rules ===
 
 # Laravel Standard Coding Guidelines
@@ -177,12 +94,6 @@ Area-specific conventions (testing, controllers, actions, models, routes, respon
 | `.ai/rules/` | Boost `record-rule` + you | Record via `record-rule`; hand-edits allowed but keep `index.md` in sync |
 | `.ai/skills/` | You (survives `boost:update`) | Edit directly — Boost-managed agent skills |
 | `.agents/` | AI agent's skill/rules system | **DO NOT** edit directly — let the AI agent manage it |
-
-=== .ai/modules-kit rules ===
-
-# Modules Kit Conventions
-
-Kit conventions override the generic nwidart Boost guideline when they differ. Use the lowercase `modules/` directory and keep generated modules backend-only, with routes in `routes/V1.php`. The kit ships no listener directories and adds no `withEvents` discovery paths in `bootstrap/app.php`; module `EventServiceProvider` overrides keep the framework email verification listener. For the anatomy and layer rules, follow `.ai/rules/modules-structure.md`.
 
 === foundation rules ===
 
@@ -334,19 +245,6 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 - Run the narrowest set of tests that covers the change. Pass a file path or `--filter=testName` to `php artisan test --compact`.
 - Rerun a test after each change to it.
 - Run `vendor/bin/pest` to call the test runner directly. It accepts the same file path and `--filter=testName` arguments.
-
-=== nwidart/laravel-modules/core rules ===
-
-# Laravel Modules
-
-- Laravel Modules is a package for managing large Laravel applications using a modular architecture.
-- Each module is an independent unit with its own controllers, models, views, routes, migrations, and configuration.
-- Use `module:make ModuleName` to scaffold a new module. Modules live in the `Modules/` directory by default.
-- Module namespaces follow the pattern `Modules\ModuleName` (e.g. `Modules\Blog\Http\Controllers\BlogController`).
-- Always place module-specific logic inside the module directory, not in the application's `app/` folder.
-- With `nwidart/laravel-actuator` installed, a module registers health indicators in the `$healthIndicators` property of its service provider. They appear as `module:{lowercase module}:{key}`. Generate one with `module:make-health-indicator`.
-- With `nwidart/laravel-actuator` 1.1.0+ installed, the package also registers the read-only `modules` actuator endpoint (`GET /actuator/modules`, `GET /actuator/modules/{name}`); add `modules` to `actuator.exposure.include` to expose it.
-- With `nwidart/laravel-actuator` 1.5+ installed, tasks a module schedules carry a `module` tag on the `scheduledtasks` endpoint.
 
 === pestphp/pest-plugin-agent/core rules ===
 

@@ -1,3 +1,10 @@
+---
+name: create-skills
+description: "Create, edit, or review custom AI agent skills and guidelines in this project using the Agent Skills format. Use when the user asks to create a skill, add a guideline, convert a guideline into a skill, update an existing skill, or follow this project's conventions for SKILL.md frontmatter, progressive disclosure, and the .ai/skills/ and .ai/guidelines/ layout. Also use when deciding whether knowledge belongs in a guideline (always loaded) or a skill (loaded on demand)."
+metadata:
+  version: "1.0"
+---
+
 # Creating Custom AI Skills & Rules
 
 This project uses the [Agent Skills](https://agentskills.io) format for domain-specific AI knowledge. Skills are loaded on-demand; guidelines are loaded upfront.
@@ -60,21 +67,23 @@ Add `.md` files to `.ai/guidelines/`. Guidelines are loaded upfront, so keep the
 ```text
 .ai/guidelines/
 ├── general.md           # Project conventions (tech stack, API, testing, code quality)
-├── creating-skills.md   # This file
 └── ...                  # Any additional guidelines
 ```
 
 ## Managing with Boost
 
-Run `php artisan boost:update --discover` to install Boost-provided guidelines and skills. All custom files in `.ai/` are preserved.
+Run `php artisan boost:update --discover` to install Boost-provided guidelines and skills and to sync custom `.ai/` skills and guidelines into `AGENTS.md` and `.agents/`. All custom files in `.ai/` are preserved. Keep the `skills` list in `boost.json` in sync with the skills in `.ai/skills/` so the generated copies do not drift.
 
 ## Existing Skills
 
 | Skill | Location | Description |
 |---|---|---|
 | `laravel-attributes` | `.ai/skills/laravel-attributes/` | PHP 8 attributes for Laravel models, jobs, commands, form requests |
-| `modular-architecture` | `.ai/skills/modular-architecture/` | Module DDD structure: Actions, Builders, Controllers, Payloads, Requests, Resources |
 | `create-prd` | `.ai/skills/create-prd/` | PRD creation from `docs/prd/template.md` with clarifying questions |
 | `manage-adr` | `.ai/skills/manage-adr/` | Architecture Decision Records lifecycle (create, index, supersede) with frontmatter, via `adr:*` artisan commands |
+| `create-skills` | `.ai/skills/create-skills/` | Create, edit, or review `.ai/skills/` skills and `.ai/guidelines/` guidelines (this skill) |
+| `using-laravel-modules` | `.ai/skills/using-laravel-modules/` | Build features in a module: `module:make`, generators, routes, config, migrations, tests (verbatim from nwidart/laravel-modules) |
+| `architecting-laravel-modules` | `.ai/skills/architecting-laravel-modules/` | Module boundaries, contracts and events between modules, breaking cycles (verbatim from nwidart/laravel-modules) |
+| `upgrading-laravel-modules` | `.ai/skills/upgrading-laravel-modules/` | Upgrading nwidart/laravel-modules or Laravel, and checking the result (verbatim from nwidart/laravel-modules) |
 
 Use the `skill` tool to load a skill when the task matches its description. List all available skills with the `available_skills` list in the system prompt.
