@@ -55,7 +55,7 @@ return [
         'image' => [
             'max_width' => 8000,
             'max_height' => 8000,
-            'max_pixels' => 25000000,
+            'max_pixels' => 16000000,
             'animated_scan_bytes' => 10 * 1024 * 1024, // 10MB, at least max_file_size
         ],
     ],

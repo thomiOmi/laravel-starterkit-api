@@ -47,6 +47,8 @@ final class FileTypeRegistry
         'application/x-phar',
         'text/html',
         'application/xhtml+xml',
+        'application/xml',
+        'text/xml',
         'application/javascript',
         'text/javascript',
         'application/x-javascript',

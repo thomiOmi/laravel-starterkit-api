@@ -159,6 +159,12 @@ php artisan schedule:list
 2. Check worker logs and `failed_jobs`.
 3. Force status back through reprocess after clearing the stuck worker.
 
+## Security and resource notes
+
+- Signed media URLs are bearer credentials until they expire. Never log them or share them outside the requesting client. The default lifetime is `media.urls.temporary_lifetime` (10 minutes), and `?expires=` is capped at 1440 minutes (`MediaShowRequest`).
+- The default malware scanner is a no-op (`NullScanner`). Production refuses uploads with it, so configure a real `MediaScanner` in every shared environment, including staging.
+- Image decoding is memory heavy. Keep the web and worker `memory_limit` above one maximum-size decode, watch `Media conversion failed.` warnings for decode limits, and keep `media.limits.image.max_pixels` (16000000 by default) aligned with that budget.
+
 ## Related docs
 
 - [Media Module README](../README.md)
