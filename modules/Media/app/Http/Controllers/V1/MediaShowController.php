@@ -6,7 +6,6 @@ namespace Modules\Media\Http\Controllers\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\SuccessResponse;
-use Illuminate\Support\Facades\Gate;
 use Modules\Media\Http\Requests\V1\MediaShowRequest;
 use Modules\Media\Http\Resources\MediaResource;
 use Modules\Media\Models\Media;
@@ -24,8 +23,6 @@ final readonly class MediaShowController extends Controller
      */
     public function __invoke(MediaShowRequest $showRequest, Media $media): SuccessResponse
     {
-        Gate::authorize('view', $media);
-
         $media->loadMissing('model');
 
         $expires = $showRequest->expiresMinutes();
