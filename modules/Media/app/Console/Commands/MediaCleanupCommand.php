@@ -9,6 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\DirectoryAttributes;
 use League\Flysystem\FileAttributes;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Prefix\MediaPrefix;
@@ -39,26 +40,29 @@ final class MediaCleanupCommand extends Command
 
         $disks = $this->scanDisks();
 
-        $known = $this->knownPathsAndDirectories();
+        // One listing per disk feeds every later step: orphan detection,
+        // missing-file checks, derived pruning, and empty directory pruning.
+        $scanned = $this->scanStorage($disks);
+        $known = $this->knownPathsAndDirectories($scanned['files']);
         $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
         $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
 
-        $this->reportOrphans($disks, $known, $scanDirectories, $derivedPrefix, $destructive);
+        $this->reportOrphans($disks, $known, $scanDirectories, $derivedPrefix, $destructive, $scanned['files']);
 
         if ($pruneDerived) {
             $this->pruneExpiredDerivedFiles(
-                $disks,
                 array_values(array_unique([...$known['derived'], $derivedPrefix])),
                 $derivedMaxAgeDays,
                 ($destructive || (bool) $this->option('force-prune-derived')) && ! (bool) $this->option('dry-run'),
+                $scanned['files'],
             );
         }
 
         if ($destructive && (bool) $this->option('prune-empty-directories')) {
-            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($disks, $scanDirectories)));
+            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($scanDirectories, $scanned)));
         }
 
-        $this->reportMissingFiles($disks);
+        $this->reportMissingFiles($known['missing']);
 
         return self::SUCCESS;
     }
@@ -84,24 +88,24 @@ final class MediaCleanupCommand extends Command
     }
 
     /**
-     * Scan the media roots, then report or delete files without a DB record.
+     * Report or delete files without a DB record from the scanned lists.
      *
      * @param  array<int, string>  $disks
-     * @param  array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>}  $known
+     * @param  array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, missing: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>}  $known
      * @param  array<int, string>  $scanDirectories
+     * @param  array<string, array<string, int|null>>  $scannedFiles  Listed files per disk with their last modified time.
      */
-    private function reportOrphans(array $disks, array $known, array $scanDirectories, string $derivedPrefix, bool $destructive): void
+    private function reportOrphans(array $disks, array $known, array $scanDirectories, string $derivedPrefix, bool $destructive, array $scannedFiles): void
     {
         $dbSet = $known['paths'];
 
         $orphans = [];
         $ignored = [];
-        $scanRoot = $this->mediaPrefix->prefix();
 
-        // Scan both configured disks once; an orphan is kept with its disk so
-        // deletion never touches the wrong storage.
+        // An orphan is kept with its disk so deletion never touches the
+        // wrong storage. The file lists come from the single scan.
         foreach ($disks as $disk) {
-            foreach ($this->iterateDiskFiles($disk, $scanRoot) as $file) {
+            foreach (array_keys($scannedFiles[$disk] ?? []) as $file) {
                 // Skip .gitignore and hidden files.
                 if (basename($file) === '.gitignore' || str_starts_with(basename($file), '.')) {
                     continue;
@@ -189,36 +193,29 @@ final class MediaCleanupCommand extends Command
     /**
      * Warn about media rows whose stored file is missing.
      *
-     * @param  array<int, string>  $disks
+     * The rows were collected during the single database cursor and checked
+     * against the scanned file lists, so no storage is queried here.
+     *
+     * @param  array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>  $missingItems
      */
-    private function reportMissingFiles(array $disks): void
+    private function reportMissingFiles(array $missingItems): void
     {
-        $missing = 0;
         $missingIds = [];
 
-        foreach (Media::query()->select(['id', 'model_type', 'model_id', 'collection_name', 'file_name', 'disk'])->cursor() as $media) {
-            $path = $media->getPath();
-            $recordDisk = $media->disk !== '' ? $media->disk : ($disks[0] ?? 'public');
-
-            try {
-                $fileExists = is_string($path) && Storage::disk($recordDisk)->exists($path);
-            } catch (Throwable $throwable) {
-                $fileExists = false;
-                $this->warn(sprintf('Unreadable disk [%s] for media %s: %s', $recordDisk, $media->id, $throwable->getMessage()));
+        foreach ($missingItems as $item) {
+            if ($item['unreadable']) {
+                $this->warn(sprintf('Unreadable disk [%s] for media %s: %s', $item['disk'], $item['id'], 'disk is not available'));
             }
 
-            if (! $fileExists) {
-                $missing++;
-                $missingIds[] = (string) $media->id;
-                $this->warn(sprintf('Missing file for media %s: %s', $media->id, $path ?? 'null'));
-            }
+            $missingIds[] = $item['id'];
+            $this->warn(sprintf('Missing file for media %s: %s', $item['id'], $item['path'] ?? 'null'));
         }
 
-        if ($missing > 0) {
-            $this->warn(sprintf('Found %d DB records with missing files.', $missing));
+        if ($missingIds !== []) {
+            $this->warn(sprintf('Found %d DB records with missing files.', count($missingIds)));
 
             Log::warning('Media records with missing files.', [
-                'count' => $missing,
+                'count' => count($missingIds),
                 'media_ids' => $missingIds,
             ]);
         }
@@ -302,31 +299,22 @@ final class MediaCleanupCommand extends Command
      * Derived files are regenerable cache, so expiring them is safe: the
      * next request for the same modifiers simply regenerates the file.
      * Deletion follows the same dry-run/--force contract as orphan cleanup.
+     * Modification times come from the single scan, not extra storage calls.
      *
-     * @param  array<int, string>  $disks
      * @param  array<int, string>  $directories
+     * @param  array<string, array<string, int|null>>  $scannedFiles  Listed files per disk with their last modified time.
      */
-    private function pruneExpiredDerivedFiles(array $disks, array $directories, int $maxAgeDays, bool $destructive): int
+    private function pruneExpiredDerivedFiles(array $directories, int $maxAgeDays, bool $destructive, array $scannedFiles): int
     {
         $cutoff = now()->subDays($maxAgeDays)->timestamp;
         $expired = [];
 
-        foreach ($disks as $disk) {
-            $storage = Storage::disk($disk);
-
-            foreach ($directories as $directory) {
-                if ($directory === '' || ! $storage->directoryExists($directory)) {
-                    continue;
-                }
-
-                foreach ($storage->allFiles($directory) as $file) {
-                    $modifiedAt = $storage->lastModified($file);
-
-                    // Per-media derived directories nest inside the fixed
-                    // derived root, so the same file can be listed twice.
-                    if ($modifiedAt <= $cutoff) {
-                        $expired[$disk.'|'.$file] = ['disk' => $disk, 'path' => $file];
-                    }
+        foreach ($scannedFiles as $disk => $files) {
+            foreach ($files as $file => $modifiedAt) {
+                // Per-media derived directories nest inside the fixed
+                // derived root, so the same file can match twice.
+                if (is_int($modifiedAt) && $modifiedAt <= $cutoff && $this->isUnderScannedDirectories($file, $directories)) {
+                    $expired[$disk.'|'.$file] = ['disk' => $disk, 'path' => $file];
                 }
             }
         }
@@ -364,32 +352,46 @@ final class MediaCleanupCommand extends Command
     /**
      * Remove empty directories under the scanned media roots.
      *
-     * Directories are visited deepest first so a parent that only contained
-     * empty children is removed in the same pass.
+     * Emptiness is derived from the single scan: a directory is kept when it
+     * is an ancestor of any listed file. Directories are deleted deepest
+     * first so a parent that only contained empty children goes too.
      *
-     * @param  array<int, string>  $disks
      * @param  array<int, string>  $scanDirectories
+     * @param  array{files: array<string, array<string, int|null>>, directories: array<string, array<string, true>>}  $scanned
      */
-    private function pruneEmptyDirectories(array $disks, array $scanDirectories): int
+    private function pruneEmptyDirectories(array $scanDirectories, array $scanned): int
     {
+        $nonEmpty = [];
+
+        foreach (array_keys($scanned['files']) as $disk) {
+            foreach (array_keys($scanned['files'][$disk]) as $file) {
+                $directory = dirname($file);
+
+                while (! in_array($directory, ['.', '', '/'], true) && ! isset($nonEmpty[$disk][$directory])) {
+                    $nonEmpty[$disk][$directory] = true;
+                    $parent = dirname($directory);
+
+                    if ($parent === $directory) {
+                        break;
+                    }
+
+                    $directory = $parent;
+                }
+            }
+        }
+
         $removed = 0;
 
-        foreach ($disks as $disk) {
-            $storage = Storage::disk($disk);
+        foreach ($scanned['directories'] as $disk => $directories) {
+            $candidates = array_filter(
+                array_keys($directories),
+                fn (string $path): bool => ! isset($nonEmpty[$disk][$path]) && $this->isUnderScannedDirectories($path, $scanDirectories),
+            );
+            usort($candidates, static fn (string $left, string $right): int => substr_count($right, '/') <=> substr_count($left, '/'));
 
-            foreach ($scanDirectories as $directory) {
-                $directories = collect($storage->allDirectories($directory))
-                    ->sortByDesc(static fn (string $path): int => substr_count($path, '/'))
-                    ->values();
-
-                foreach ($directories as $path) {
-                    if ($storage->allFiles($path) !== [] || $storage->allDirectories($path) !== []) {
-                        continue;
-                    }
-
-                    if ($storage->deleteDirectory($path)) {
-                        $removed++;
-                    }
+            foreach ($candidates as $path) {
+                if (Storage::disk($disk)->deleteDirectory($path)) {
+                    $removed++;
                 }
             }
         }
@@ -398,21 +400,36 @@ final class MediaCleanupCommand extends Command
     }
 
     /**
-     * Stream every file path under the scan root through the Flysystem
-     * adapter listing instead of materializing allFiles() into one array,
-     * so cleanup memory stays bounded on large disks.
+     * List every disk under the scan root exactly once.
      *
-     * @return iterable<int, string>
+     * File entries keep the modification time the listing already reports,
+     * so derived pruning never stats a file again. Directory entries let the
+     * empty-directory pass work without listing subtrees.
+     *
+     * @param  array<int, string>  $disks
+     * @return array{files: array<string, array<string, int|null>>, directories: array<string, array<string, true>>}
      */
-    private function iterateDiskFiles(string $disk, string $root): iterable
+    private function scanStorage(array $disks): array
     {
-        $adapter = Storage::disk($disk)->getAdapter();
+        $files = [];
+        $directories = [];
+        $scanRoot = $this->mediaPrefix->prefix();
 
-        foreach ($adapter->listContents($root, true) as $item) {
-            if ($item instanceof FileAttributes) {
-                yield $item->path();
+        foreach ($disks as $disk) {
+            $files[$disk] ??= [];
+            $directories[$disk] ??= [];
+            $adapter = Storage::disk($disk)->getAdapter();
+
+            foreach ($adapter->listContents($scanRoot, true) as $item) {
+                if ($item instanceof FileAttributes) {
+                    $files[$disk][$item->path()] = $item->lastModified();
+                } elseif ($item instanceof DirectoryAttributes) {
+                    $directories[$disk][$item->path()] = true;
+                }
             }
         }
+
+        return ['files' => $files, 'directories' => $directories];
     }
 
     /**
@@ -430,28 +447,38 @@ final class MediaCleanupCommand extends Command
      * so cleanup reads and deletes exactly what they wrote.
      *
      * Known paths are keyed `disk|path`; directories and derived roots are
-     * plain paths applied per scanned disk.
+     * plain paths applied per scanned disk. Missing originals are collected
+     * here against the scanned file lists, so the table is read once.
      *
-     * @return array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>}
+     * @param  array<string, array<string, int|null>>  $scannedFiles  Listed files per disk with their last modified time.
+     * @return array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, missing: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>}
      */
-    private function knownPathsAndDirectories(): array
+    private function knownPathsAndDirectories(array $scannedFiles): array
     {
         $known = [];
         $directories = [];
         $derived = [];
+        $missing = [];
 
         // Only the columns the path generators and derivative bookkeeping
         // read are selected, keeping per-row memory low on large tables.
-        foreach (Media::query()->select(['id', 'model_type', 'model_id', 'collection_name', 'file_name', 'disk', 'conversions_disk', 'generated_conversions', 'responsive_images'])->cursor() as $media) {
+        foreach (Media::query()->select(['id', 'model_type', 'model_id', 'collection_name', 'file_name', 'mime_type', 'disk', 'conversions_disk', 'generated_conversions', 'responsive_images'])->cursor() as $media) {
             // Known paths are keyed by disk and path: the same path on a
             // different disk is a different file and must not be kept just
             // because another disk holds a known file at that path.
             $conversionDisk = $media->getConversionsDisk();
 
             $path = $media->getPath();
+            $recordDisk = $media->disk;
 
-            if (is_string($path) && $media->disk !== '') {
-                $known[$media->disk.'|'.$path] = true;
+            if (is_string($path) && $recordDisk !== '') {
+                $known[$recordDisk.'|'.$path] = true;
+
+                if (! isset($scannedFiles[$recordDisk])) {
+                    $missing[] = ['id' => (string) $media->id, 'path' => $path, 'disk' => $recordDisk, 'unreadable' => true];
+                } elseif (! isset($scannedFiles[$recordDisk][$path])) {
+                    $missing[] = ['id' => (string) $media->id, 'path' => $path, 'disk' => $recordDisk, 'unreadable' => false];
+                }
             }
 
             $directories[] = $media->getConversionsDirectory();
@@ -465,7 +492,14 @@ final class MediaCleanupCommand extends Command
                     continue;
                 }
 
-                $conversionPath = $media->conversionPath((string) $name);
+                // The definition predicts the exact path, so the scanned file
+                // list answers it without a per-media directory listing. The
+                // listing stays as the fallback for legacy or custom names.
+                $conversionPath = $media->conversionPathCandidate((string) $name);
+
+                if (! is_string($conversionPath) || ! isset($scannedFiles[$conversionDisk][$conversionPath])) {
+                    $conversionPath = $media->conversionPath((string) $name);
+                }
 
                 if (is_string($conversionPath) && $conversionPath !== '' && $conversionDisk !== '') {
                     $known[$conversionDisk.'|'.$conversionPath] = true;
@@ -491,6 +525,7 @@ final class MediaCleanupCommand extends Command
             'paths' => $known,
             'directories' => array_values(array_unique($directories)),
             'derived' => array_values(array_unique($derived)),
+            'missing' => $missing,
         ];
     }
 }
