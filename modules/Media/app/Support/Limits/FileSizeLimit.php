@@ -29,4 +29,27 @@ final class FileSizeLimit
 
         return config()->integer('media.limits.max_file_size');
     }
+
+    /**
+     * Largest upload limit configured across every media type.
+     *
+     * Materialized sources are capped with this value before the per-type
+     * guard runs, so a stream cannot fill the temporary disk ahead of
+     * validation. The per-type guard still rejects the file afterwards.
+     */
+    public static function maxConfiguredBytes(): int
+    {
+        $max = config()->integer('media.limits.max_file_size');
+        $byType = config('media.limits.max_file_size_by_type');
+
+        if (is_array($byType)) {
+            foreach ($byType as $configured) {
+                if (is_numeric($configured) && (int) $configured > $max) {
+                    $max = (int) $configured;
+                }
+            }
+        }
+
+        return max(1, $max);
+    }
 }

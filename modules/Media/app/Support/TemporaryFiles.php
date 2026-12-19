@@ -70,9 +70,12 @@ final class TemporaryFiles
     /**
      * Copy a readable stream into the given path, closing only the destination.
      *
-     * The caller keeps ownership of the source stream.
+     * The caller keeps ownership of the source stream. With a byte cap, at
+     * most cap plus one byte is copied so the caller can detect overflow.
+     *
+     * @return int Number of bytes copied.
      */
-    public static function writeStream(mixed $stream, string $path): void
+    public static function writeStream(mixed $stream, string $path, ?int $maxBytes = null): int
     {
         throw_unless(is_resource($stream), RuntimeException::class, 'Expected a readable stream.');
 
@@ -81,7 +84,9 @@ final class TemporaryFiles
         throw_unless(is_resource($out), RuntimeException::class, 'Could not open the temporary file for writing.');
 
         try {
-            stream_copy_to_stream($stream, $out);
+            $copied = stream_copy_to_stream($stream, $out, $maxBytes === null ? null : $maxBytes + 1);
+
+            return is_int($copied) ? $copied : 0;
         } finally {
             fclose($out);
         }

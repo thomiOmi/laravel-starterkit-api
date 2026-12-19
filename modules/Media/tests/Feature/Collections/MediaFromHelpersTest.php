@@ -43,6 +43,41 @@ describe('Media from helpers', function (): void {
             ->and(Storage::disk($media->disk)->exists($media->getPath() ?? ''))->toBeTrue();
     });
 
+    it('rejects string content larger than every configured limit before writing it', function (): void {
+        config(['media.limits.max_file_size' => 1024, 'media.limits.max_file_size_by_type' => []]);
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        expect(fn (): mixed => $owner->addMediaFromString(str_repeat('a', 4096), 'large.txt'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('stops copying an oversized stream at the configured cap', function (): void {
+        config(['media.limits.max_file_size' => 1024, 'media.limits.max_file_size_by_type' => []]);
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        $stream = fopen('php://temp', 'r+b');
+        throw_unless(is_resource($stream), RuntimeException::class, 'Could not open a temp stream.');
+        fwrite($stream, str_repeat('a', 64 * 1024));
+        rewind($stream);
+
+        try {
+            expect(fn (): mixed => $owner->addMediaFromStream($stream, 'large.txt'))
+                ->toThrow(InvalidArgumentException::class);
+        } finally {
+            fclose($stream);
+        }
+    });
+
     it('uses usingFileName and sanitizingFileName', function (): void {
         $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
         {
