@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Support\Conversions\ImageGenerators;
 
-use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Contracts\ConversionDefinition;
 
 /**
  * Extracts a decodable still image from a media file for conversion.
@@ -19,5 +19,5 @@ interface ImageGenerator
     /**
      * Return the local path the engine should decode for this conversion.
      */
-    public function convert(string $sourcePath, Conversion $conversion): string;
+    public function convert(string $sourcePath, ConversionDefinition $conversion): string;
 }

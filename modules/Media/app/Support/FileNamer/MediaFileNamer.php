@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Support\FileNamer;
 
-use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Contracts\ConversionDefinition;
 
 /**
  * Strategy for naming stored media files.
@@ -18,7 +18,7 @@ interface MediaFileNamer
     public function originalFileName(string $fileName): string;
 
     /** Name a generated conversion file. */
-    public function conversionFileName(string $fileName, Conversion $conversion): string;
+    public function conversionFileName(string $fileName, ConversionDefinition $conversion): string;
 
     /** Name a responsive sibling file for the given width. */
     public function responsiveFileName(string $fileName, int $width): string;
