@@ -26,6 +26,7 @@ use Illuminate\Support\Number;
 use InvalidArgumentException;
 use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
+use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Contracts\MediaAdder;
 use Modules\Media\Database\Factories\MediaFactory;
@@ -95,7 +96,7 @@ class Media extends Model
     /** @var Model|false|null Cached owner resolution; false means "resolved to none". */
     private Model|false|null $resolvedOwnerCache = null;
 
-    /** @var array<string, Conversion>|null Conversion definitions from the owner, cached per instance. */
+    /** @var array<string, ConversionDefinition>|null Conversion definitions from the owner, cached per instance. */
     private ?array $resolvedConversionDefinitions = null;
 
     /**
@@ -308,8 +309,8 @@ class Media extends Model
 
         $definition = $this->resolvedConversionDefinitions[$name] ?? null;
 
-        return $definition instanceof Conversion
-            ? $definition->outputFormat($this->mime_type)->extension()
+        return $definition instanceof ConversionDefinition
+            ? $definition->outputExtension($this->mime_type)
             : null;
     }
 

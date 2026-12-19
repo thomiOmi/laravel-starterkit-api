@@ -14,6 +14,36 @@ use Closure;
  */
 interface MediaCollectionDefinition
 {
+    public string $name { get; }
+
+    public bool $singleFile { get; }
+
+    public ?int $collectionSizeLimit { get; }
+
+    /** @var array<int, string> */
+    public array $acceptsMimeTypes { get; }
+
+    /** @var array<int, string> */
+    public array $acceptsExtensions { get; }
+
+    public ?string $fallbackUrl { get; }
+
+    public ?string $fallbackPath { get; }
+
+    /** @var array<string, string> */
+    public array $fallbackUrls { get; }
+
+    /** @var array<string, string> */
+    public array $fallbackPaths { get; }
+
+    public ?string $visibility { get; }
+
+    public ?string $disk { get; }
+
+    public ?string $conversionsDisk { get; }
+
+    public bool $generateResponsiveImages { get; }
+
     public function singleFile(): self;
 
     public function onlyKeepLatest(int $limit): self;

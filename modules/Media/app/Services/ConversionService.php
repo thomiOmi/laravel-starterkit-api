@@ -454,7 +454,18 @@ final readonly class ConversionService
             ? $owner
             : new $modelClass;
 
-        return $definitionsOwner instanceof HasMedia ? $definitionsOwner->getMediaConversions($media) : [];
+        $definitions = $definitionsOwner instanceof HasMedia ? $definitionsOwner->getMediaConversions($media) : [];
+        $resolved = [];
+
+        // The engine works on the concrete definition: a custom implementation
+        // of the contract is not something it can generate.
+        foreach ($definitions as $name => $definition) {
+            if ($definition instanceof Conversion) {
+                $resolved[$name] = $definition;
+            }
+        }
+
+        return $resolved;
     }
 
     private function resolveGenerator(string $mimeType): ?ImageGenerator

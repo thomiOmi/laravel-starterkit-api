@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Contracts\MediaCollectionDefinition;
 
 covers(HasMedia::class);
 covers(InteractsWithMedia::class);
@@ -52,6 +53,21 @@ describe('HasMedia contract', function (): void {
             expect($contract->hasMethod($name))
                 ->toBeTrue("Public trait method [{$name}] is not declared by the contract.");
         }
+    });
+
+    it('exposes only contract types from the media getters', function (): void {
+        $contract = new ReflectionClass(HasMedia::class);
+        $source = (string) file_get_contents((string) $contract->getFileName());
+        $collectionReturn = $contract->getMethod('getMediaCollection')->getReturnType();
+        $collectionsDoc = (string) $contract->getMethod('getRegisteredMediaCollections')->getDocComment();
+        $conversionsDoc = (string) $contract->getMethod('getMediaConversions')->getDocComment();
+
+        expect($collectionReturn)->toBeInstanceOf(ReflectionNamedType::class)
+            ->and($collectionReturn instanceof ReflectionNamedType ? $collectionReturn->getName() : null)->toBe(MediaCollectionDefinition::class)
+            ->and($collectionsDoc)->toContain('array<string, MediaCollectionDefinition>')
+            ->and($conversionsDoc)->toContain('array<string, ConversionDefinition>')
+            ->and($source)->not->toContain('Modules\Media\MediaCollections')
+            ->and($source)->not->toContain('Modules\Media\Support\Conversions');
     });
 
     it('does not keep the removed collection alias', function (): void {

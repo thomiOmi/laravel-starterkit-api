@@ -4,16 +4,47 @@ declare(strict_types=1);
 
 namespace Modules\Media\Contracts;
 
-use Modules\Media\Enums\ImageFormat;
-
 /**
  * Stable cross-module surface of a registered conversion definition.
  *
  * Other modules configure conversions through HasMedia and receive this
- * interface, so the concrete Conversion stays internal.
+ * interface, so the concrete Conversion stays internal. The hook properties
+ * expose the definition state for reading.
  */
 interface ConversionDefinition
 {
+    public string $name { get; }
+
+    public ?int $width { get; }
+
+    public ?int $height { get; }
+
+    public int $quality { get; }
+
+    /** @var array<int, string> */
+    public array $performOnCollections { get; }
+
+    public bool $nonQueued { get; }
+
+    public bool $deferred { get; }
+
+    public string $queueMode { get; }
+
+    public bool $keepOriginalImageFormat { get; }
+
+    public bool $allowAnimated { get; }
+
+    public bool $generateResponsiveImages { get; }
+
+    public bool $cacheOnly { get; }
+
+    public ?string $background { get; }
+
+    public string $position { get; }
+
+    /** @var list<array{method: string, args: array<int, mixed>}> */
+    public array $manipulationPipeline { get; }
+
     public function width(int $width): self;
 
     public function height(int $height): self;
@@ -22,7 +53,7 @@ interface ConversionDefinition
 
     public function format(string $format): self;
 
-    public function outputFormat(string $mimeType): ImageFormat;
+    public function outputExtension(string $mimeType): string;
 
     public function quality(int $quality): self;
 

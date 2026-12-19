@@ -38,7 +38,10 @@ final readonly class ConversionDispatchService
         }
 
         if ($definition instanceof Conversion && $definition->queueMode !== 'default') {
-            return $definition->queueMode;
+            return match ($definition->queueMode) {
+                'queued', 'nonQueued', 'deferred' => $definition->queueMode,
+                default => 'queued',
+            };
         }
 
         // An explicit per-call queue name (FileAdder::onQueue) forces queued

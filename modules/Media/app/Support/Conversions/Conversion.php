@@ -20,48 +20,175 @@ use Modules\Media\Enums\ImageFormat;
  */
 final class Conversion implements ConversionDefinition
 {
-    public ?int $width = null;
+    public string $name {
+        get => $this->nameValue;
+        set {
+            $this->nameValue = $value;
+        }
+    }
 
-    public ?int $height = null;
+    private ?int $widthValue = null;
 
-    public Fit $fit = Fit::Contain;
+    public ?int $width {
+        get => $this->widthValue;
+        set {
+            $this->widthValue = $value;
+        }
+    }
 
-    public bool $fitExplicit = false;
+    private ?int $heightValue = null;
 
-    public ImageFormat $format = ImageFormat::Webp;
+    public ?int $height {
+        get => $this->heightValue;
+        set {
+            $this->heightValue = $value;
+        }
+    }
 
-    public int $quality = 80;
+    private Fit $fitValue = Fit::Contain;
+
+    public Fit $fit {
+        get => $this->fitValue;
+        set {
+            $this->fitValue = $value;
+        }
+    }
+
+    private bool $fitExplicitValue = false;
+
+    public bool $fitExplicit {
+        get => $this->fitExplicitValue;
+        set {
+            $this->fitExplicitValue = $value;
+        }
+    }
+
+    private ImageFormat $formatValue = ImageFormat::Webp;
+
+    public ImageFormat $format {
+        get => $this->formatValue;
+        set {
+            $this->formatValue = $value;
+        }
+    }
+
+    private int $qualityValue = 80;
+
+    public int $quality {
+        get => $this->qualityValue;
+        set {
+            $this->qualityValue = $value;
+        }
+    }
 
     /** @var array<int, string> */
-    public array $performOnCollections = [];
+    private array $performOnCollectionsValue = [];
 
-    public bool $nonQueued = false;
+    /** @var array<int, string> */
+    public array $performOnCollections {
+        get => $this->performOnCollectionsValue;
+        set {
+            $this->performOnCollectionsValue = $value;
+        }
+    }
 
-    public bool $deferred = false;
+    private bool $nonQueuedValue = false;
 
-    /** @var 'default'|'queued'|'nonQueued'|'deferred' */
-    public string $queueMode = 'default';
+    public bool $nonQueued {
+        get => $this->nonQueuedValue;
+        set {
+            $this->nonQueuedValue = $value;
+        }
+    }
 
-    public bool $keepOriginalImageFormat = false;
+    private bool $deferredValue = false;
 
-    public bool $allowAnimated = false;
+    public bool $deferred {
+        get => $this->deferredValue;
+        set {
+            $this->deferredValue = $value;
+        }
+    }
 
-    public bool $generateResponsiveImages = false;
+    private string $queueModeValue = 'default';
+
+    public string $queueMode {
+        get => $this->queueModeValue;
+        set {
+            $this->queueModeValue = $value;
+        }
+    }
+
+    private bool $keepOriginalImageFormatValue = false;
+
+    public bool $keepOriginalImageFormat {
+        get => $this->keepOriginalImageFormatValue;
+        set {
+            $this->keepOriginalImageFormatValue = $value;
+        }
+    }
+
+    private bool $allowAnimatedValue = false;
+
+    public bool $allowAnimated {
+        get => $this->allowAnimatedValue;
+        set {
+            $this->allowAnimatedValue = $value;
+        }
+    }
+
+    private bool $generateResponsiveImagesValue = false;
+
+    public bool $generateResponsiveImages {
+        get => $this->generateResponsiveImagesValue;
+        set {
+            $this->generateResponsiveImagesValue = $value;
+        }
+    }
 
     /**
      * Whether this conversion is regenerable cache (on-demand modifiers) and
      * must not be recorded on the media row.
      */
-    public bool $cacheOnly = false;
+    private bool $cacheOnlyValue = false;
 
-    public ?string $background = null;
+    public bool $cacheOnly {
+        get => $this->cacheOnlyValue;
+        set {
+            $this->cacheOnlyValue = $value;
+        }
+    }
 
-    public string $position = 'center';
+    private ?string $backgroundValue = null;
+
+    public ?string $background {
+        get => $this->backgroundValue;
+        set {
+            $this->backgroundValue = $value;
+        }
+    }
+
+    private string $positionValue = 'center';
+
+    public string $position {
+        get => $this->positionValue;
+        set {
+            $this->positionValue = $value;
+        }
+    }
 
     /** @var list<array{method: string, args: array<int, mixed>}> */
-    public array $manipulationPipeline = [];
+    private array $manipulationPipelineValue = [];
 
-    public function __construct(public string $name) {}
+    /** @var list<array{method: string, args: array<int, mixed>}> */
+    public array $manipulationPipeline {
+        get => $this->manipulationPipelineValue;
+        set {
+            $this->manipulationPipelineValue = $value;
+        }
+    }
+
+    public function __construct(private string $nameValue) {}
 
     /** Set the target width in pixels (at least 1). */
     public function width(int $width): self
@@ -113,6 +240,11 @@ final class Conversion implements ConversionDefinition
         }
 
         return $this->format;
+    }
+
+    public function outputExtension(string $mimeType): string
+    {
+        return $this->outputFormat($mimeType)->extension();
     }
 
     /** Set the output quality (1-100). */
@@ -334,7 +466,11 @@ final class Conversion implements ConversionDefinition
      */
     private function recordManipulation(string $method, array $args): self
     {
-        $this->manipulationPipeline[] = ['method' => $method, 'args' => $args];
+        // Hooked properties reject indirect modification, so the pipeline is
+        // read, appended, and written back as a whole.
+        $pipeline = $this->manipulationPipeline;
+        $pipeline[] = ['method' => $method, 'args' => $args];
+        $this->manipulationPipeline = $pipeline;
 
         return $this;
     }

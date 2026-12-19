@@ -18,41 +18,136 @@ use Modules\Media\Enums\MediaVisibility;
  */
 final class MediaCollection implements MediaCollectionDefinition
 {
-    public bool $singleFile = false;
+    private bool $singleFileValue = false;
 
-    public ?int $collectionSizeLimit = null;
+    public bool $singleFile {
+        get => $this->singleFileValue;
+        set {
+            $this->singleFileValue = $value;
+        }
+    }
+
+    private ?int $collectionSizeLimitValue = null;
+
+    public ?int $collectionSizeLimit {
+        get => $this->collectionSizeLimitValue;
+        set {
+            $this->collectionSizeLimitValue = $value;
+        }
+    }
 
     /** @var array<int, string> */
-    public array $acceptsMimeTypes = [];
+    private array $acceptsMimeTypesValue = [];
 
     /** @var array<int, string> */
-    public array $acceptsExtensions = [];
+    public array $acceptsMimeTypes {
+        get => $this->acceptsMimeTypesValue;
+        set {
+            $this->acceptsMimeTypesValue = $value;
+        }
+    }
+
+    /** @var array<int, string> */
+    private array $acceptsExtensionsValue = [];
+
+    /** @var array<int, string> */
+    public array $acceptsExtensions {
+        get => $this->acceptsExtensionsValue;
+        set {
+            $this->acceptsExtensionsValue = $value;
+        }
+    }
 
     /** @var callable|null */
     public $acceptsFile;
 
-    public ?string $fallbackUrl = null;
+    private ?string $fallbackUrlValue = null;
 
-    public ?string $fallbackPath = null;
+    public ?string $fallbackUrl {
+        get => $this->fallbackUrlValue;
+        set {
+            $this->fallbackUrlValue = $value;
+        }
+    }
+
+    private ?string $fallbackPathValue = null;
+
+    public ?string $fallbackPath {
+        get => $this->fallbackPathValue;
+        set {
+            $this->fallbackPathValue = $value;
+        }
+    }
 
     /** @var array<string, string> Fallback URLs keyed by conversion name (empty key is the original). */
-    public array $fallbackUrls = [];
+    private array $fallbackUrlsValue = [];
+
+    /** @var array<string, string> Fallback URLs keyed by conversion name (empty key is the original). */
+    public array $fallbackUrls {
+        get => $this->fallbackUrlsValue;
+        set {
+            $this->fallbackUrlsValue = $value;
+        }
+    }
 
     /** @var array<string, string> Fallback paths keyed by conversion name (empty key is the original). */
-    public array $fallbackPaths = [];
+    private array $fallbackPathsValue = [];
 
-    public ?string $visibility = null;
+    /** @var array<string, string> Fallback paths keyed by conversion name (empty key is the original). */
+    public array $fallbackPaths {
+        get => $this->fallbackPathsValue;
+        set {
+            $this->fallbackPathsValue = $value;
+        }
+    }
 
-    public ?string $disk = null;
+    private ?string $visibilityValue = null;
 
-    public ?string $conversionsDisk = null;
+    public ?string $visibility {
+        get => $this->visibilityValue;
+        set {
+            $this->visibilityValue = $value;
+        }
+    }
+
+    private ?string $diskValue = null;
+
+    public ?string $disk {
+        get => $this->diskValue;
+        set {
+            $this->diskValue = $value;
+        }
+    }
+
+    private ?string $conversionsDiskValue = null;
+
+    public ?string $conversionsDisk {
+        get => $this->conversionsDiskValue;
+        set {
+            $this->conversionsDiskValue = $value;
+        }
+    }
 
     /** @var Closure|null */
     public $mediaConversionsCallback;
 
-    public bool $generateResponsiveImages = false;
+    private bool $generateResponsiveImagesValue = false;
 
-    public function __construct(public string $name) {}
+    public bool $generateResponsiveImages {
+        get => $this->generateResponsiveImagesValue;
+        set {
+            $this->generateResponsiveImagesValue = $value;
+        }
+    }
+
+    public string $name {
+        get => $this->nameValue;
+        set {
+            $this->nameValue = $value;
+        }
+    }
+
+    public function __construct(private string $nameValue) {}
 
     /** Keep only one file: a new upload replaces the previous one. */
     public function singleFile(): self
@@ -169,24 +264,34 @@ final class MediaCollection implements MediaCollectionDefinition
 
     public function useFallbackUrl(string $url, ?string $conversion = null): self
     {
+        // Hooked properties reject indirect modification, so the map is read,
+        // changed, and written back as a whole.
+        $fallbackUrls = $this->fallbackUrls;
+
         if ($conversion === null) {
             $this->fallbackUrl = $url;
-            $this->fallbackUrls[''] = $url;
+            $fallbackUrls[''] = $url;
         } else {
-            $this->fallbackUrls[$conversion] = $url;
+            $fallbackUrls[$conversion] = $url;
         }
+
+        $this->fallbackUrls = $fallbackUrls;
 
         return $this;
     }
 
     public function useFallbackPath(string $path, ?string $conversion = null): self
     {
+        $fallbackPaths = $this->fallbackPaths;
+
         if ($conversion === null) {
             $this->fallbackPath = $path;
-            $this->fallbackPaths[''] = $path;
+            $fallbackPaths[''] = $path;
         } else {
-            $this->fallbackPaths[$conversion] = $path;
+            $fallbackPaths[$conversion] = $path;
         }
+
+        $this->fallbackPaths = $fallbackPaths;
 
         return $this;
     }

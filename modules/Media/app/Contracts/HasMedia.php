@@ -9,9 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Http\UploadedFile;
 use InvalidArgumentException;
-use Modules\Media\MediaCollections\MediaCollection;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\Conversions\Conversion;
 
 /**
  * Contract for models that own media.
@@ -70,14 +68,14 @@ interface HasMedia
      * Get a registered collection definition by name.
      *
      * @param  string  $name  Collection name.
-     * @return MediaCollection|null The definition or null when not registered.
+     * @return MediaCollectionDefinition|null The definition or null when not registered.
      */
-    public function getMediaCollection(string $name): ?MediaCollection;
+    public function getMediaCollection(string $name): ?MediaCollectionDefinition;
 
     /**
      * All registered collection definitions by name.
      *
-     * @return array<string, MediaCollection>
+     * @return array<string, MediaCollectionDefinition>
      */
     public function getRegisteredMediaCollections(): array;
 
@@ -85,7 +83,7 @@ interface HasMedia
      * All registered conversion definitions by name.
      *
      * @param  Media|null  $media  Media item the definitions are built for.
-     * @return array<string, Conversion>
+     * @return array<string, ConversionDefinition>
      */
     public function getMediaConversions(?Media $media = null): array;
 
