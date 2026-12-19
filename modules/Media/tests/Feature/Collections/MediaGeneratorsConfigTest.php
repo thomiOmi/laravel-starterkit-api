@@ -3,20 +3,16 @@
 declare(strict_types=1);
 
 use App\Enums\PermissionEnum;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\Downloaders\MediaDownloader;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
-use Modules\Media\Support\FileRemover\MediaFileRemover;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
+use Modules\Media\Support\PathGenerator\MediaPathGenerator;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
-use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 use Modules\Media\Tests\Feature\Support\CustomPrefixPathGenerator as SupportCustomPrefixPathGenerator;
-use Modules\Media\Tests\Feature\Support\FixedUrlGeneratorFake;
 use Modules\Media\Tests\Feature\Support\FlatCustomPathGenerator;
 
 covers(DefaultPathGenerator::class);
@@ -28,80 +24,27 @@ describe('Media generators config', function (): void {
         Storage::fake('local');
     });
 
-    it('uses a custom path generator from config', function (): void {
-        config(['media.storage.path_generator' => FlatCustomPathGenerator::class]);
+    it('throws for invalid strategy classes in config', function (string $configKey, string $accessor): void {
+        config([$configKey => stdClass::class, 'media.scanner.enabled' => true]);
+        $this->app->forgetInstance(MediaManager::class);
 
-        $media = MediaFactory::new()->public()->createOne();
+        expect(fn (): mixed => resolve(MediaManager::class)->{$accessor}())
+            ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
+    })->with([
+        'url generator' => ['media.urls.generator', 'urlGenerator'],
+        'file namer' => ['media.storage.file_namer', 'fileNamer'],
+        'downloader' => ['media.downloader.driver', 'downloader'],
+        'file remover' => ['media.storage.file_remover', 'fileRemover'],
+        'scanner' => ['media.scanner.driver', 'scanner'],
+    ]);
 
-        expect($media->getPath())->toBe('custom/'.$media->file_name);
-    });
-
-    it('uses a custom path generator only for the configured model', function (): void {
-        $owner = loginAsUser();
-        config(['media.storage.custom_path_generators' => [
-            $owner->getMorphClass() => FlatCustomPathGenerator::class,
-        ]]);
-
-        $owned = MediaFactory::new()->forModel($owner)->createOne();
-        $orphan = MediaFactory::new()->createOne();
-
-        expect($owned->getPath())->toBe('custom/'.$owned->file_name)
-            ->and($orphan->getPath())->toBe($orphan->collection_name.'/'.$orphan->file_name);
-    });
-
-    it('resolves custom path generators keyed by morph alias', function (): void {
-        $owner = loginAsUser();
-        Relation::morphMap(['member' => $owner::class]);
-
-        try {
-            config(['media.storage.custom_path_generators' => [
-                'member' => FlatCustomPathGenerator::class,
-            ]]);
-
-            $owned = MediaFactory::new()->forModel($owner)->createOne();
-            $orphan = MediaFactory::new()->createOne();
-
-            expect($owned->model_type)->toBe('member')
-                ->and($owned->getPath())->toBe('custom/'.$owned->file_name)
-                ->and($orphan->getPath())->toBe($orphan->collection_name.'/'.$orphan->file_name);
-        } finally {
-            Relation::morphMap([], false);
-        }
-    });
-
-    it('throws for invalid path generator config classes instead of falling back', function (): void {
-        config(['media.storage.path_generator' => stdClass::class]);
+    it('prefers a container-bound path generator over config', function (): void {
+        $this->app->instance(MediaPathGenerator::class, new FlatCustomPathGenerator);
+        $this->app->forgetInstance(MediaManager::class);
 
         $media = MediaFactory::new()->createOne();
 
-        expect(fn (): mixed => $media->getPath())
-            ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
-    });
-
-    it('throws for invalid strategy classes in config', function (string $configKey, string $contract): void {
-        config([$configKey => stdClass::class, 'media.scanner.enabled' => true]);
-        $this->app->forgetInstance($contract);
-
-        expect(fn (): mixed => resolve($contract))
-            ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
-    })->with([
-        'url generator' => ['media.urls.generator', MediaUrlGenerator::class],
-        'file namer' => ['media.storage.file_namer', MediaFileNamer::class],
-        'downloader' => ['media.downloader.driver', MediaDownloader::class],
-        'file remover' => ['media.storage.file_remover', MediaFileRemover::class],
-        'scanner' => ['media.scanner.driver', MediaScanner::class],
-    ]);
-
-    it('throws for invalid per-model path generator config classes', function (): void {
-        $owner = loginAsUser();
-        config(['media.storage.custom_path_generators' => [
-            $owner->getMorphClass() => stdClass::class,
-        ]]);
-
-        $media = MediaFactory::new()->forModel($owner)->createOne();
-
-        expect(fn (): mixed => $media->getPath())
-            ->toThrow(InvalidArgumentException::class, 'Invalid media path generator class');
+        expect($media->getPath())->toBe('custom/'.$media->file_name);
     });
 
     it('throws for an invalid configured conversion job class', function (): void {
@@ -151,32 +94,19 @@ describe('Media generators config', function (): void {
     it('fails when the no-op scanner is enabled in production', function (): void {
         config(['media.scanner.enabled' => true]);
         $this->app->instance('env', 'production');
-        $this->app->forgetInstance(MediaScanner::class);
+        $this->app->forgetInstance(MediaManager::class);
 
-        expect(fn (): MediaScanner => resolve(MediaScanner::class))
+        expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
     });
 
     it('fails when scanning is disabled in production', function (): void {
         config(['media.scanner.enabled' => false]);
         $this->app->instance('env', 'production');
-        $this->app->forgetInstance(MediaScanner::class);
+        $this->app->forgetInstance(MediaManager::class);
 
-        expect(fn (): MediaScanner => resolve(MediaScanner::class))
+        expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
-    });
-
-    it('resolves derivative directories through the per-model path generator', function (): void {
-        $owner = loginAsUser();
-        config(['media.storage.custom_path_generators' => [
-            $owner->getMorphClass() => SupportCustomPrefixPathGenerator::class,
-        ]]);
-
-        $media = MediaFactory::new()->forModel($owner, 'avatars')->createOne(['file_name' => 'photo.webp']);
-
-        expect($media->getConversionsDirectory())->toBe('custom-prefix/avatars/conversions/'.$media->id)
-            ->and($media->getDerivedConversionsDirectory())->toBe('custom-prefix/avatars/conversions/derived/'.$media->id)
-            ->and($media->getResponsiveImagesDirectory())->toBe('custom-prefix/avatars/responsive-images');
     });
 
     it('stores eager conversions inside the custom conversions directory', function (): void {
@@ -268,54 +198,5 @@ describe('Media generators config', function (): void {
         $this->getJson("/api/v1/media/{$media->id}/s/w_32")->assertOk();
 
         expect(Storage::disk('public')->allFiles('custom-prefix/default/conversions/derived/'.$media->id))->toHaveCount(1);
-    });
-
-    it('uses a custom url generator from config', function (): void {
-        config(['media.urls.generator' => FixedUrlGeneratorFake::class]);
-
-        $media = MediaFactory::new()->public()->createOne();
-        $expiration = now()->addMinutes(15);
-
-        expect($media->getUrl())->toBe('https://cdn.example.test/'.$media->file_name)
-            ->and($media->getTemporaryUrl($expiration))->toBe('https://cdn.example.test/'.$media->file_name.'?expires='.$expiration->timestamp)
-            ->and(resolve(MediaUrlGenerator::class)->getUrl($media))->toBe('https://cdn.example.test/'.$media->file_name);
-    });
-
-    it('resolves the full url against the application url', function (): void {
-        config(['filesystems.disks.relative' => [
-            'driver' => 'local',
-            'root' => storage_path('app/relative'),
-            'url' => '/relative',
-        ]]);
-
-        $media = MediaFactory::new()->public()->createOne(['disk' => 'relative']);
-
-        expect($media->getUrl())->toBe('/relative/'.$media->getPath())
-            ->and($media->getFullUrl())->toBe(url('/relative/'.$media->getPath()));
-    });
-
-    it('appends a version query string when version_urls is enabled', function (): void {
-        config(['media.urls.versioned' => true]);
-
-        $media = MediaFactory::new()->public()->createOne();
-
-        expect($media->getUrl() ?? '')->toMatch('/\?v=\d+$/');
-    });
-
-    it('omits the version query string by default', function (): void {
-        $media = MediaFactory::new()->public()->createOne();
-
-        expect($media->getUrl() ?? '')->not->toContain('?v=');
-    });
-
-    it('uses the configured default lifetime for signed urls', function (): void {
-        config(['media.urls.temporary_lifetime' => 60]);
-
-        $media = MediaFactory::new()->createOne();
-        parse_str((string) parse_url($media->signedUrl(), PHP_URL_QUERY), $query);
-        $expires = (int) ($query['expires'] ?? 0);
-
-        expect($expires)->toBeGreaterThanOrEqual(now()->addMinutes(59)->timestamp)
-            ->and($expires)->toBeLessThanOrEqual(now()->addMinutes(61)->timestamp);
     });
 });

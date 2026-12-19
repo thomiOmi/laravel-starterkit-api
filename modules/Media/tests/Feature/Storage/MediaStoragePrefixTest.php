@@ -6,6 +6,7 @@ use App\Enums\PermissionEnum;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\Prefix\DefaultMediaPrefix;
 use Modules\Media\Support\Prefix\MediaPrefix;
 use Modules\Media\Support\StorageOptions;
@@ -82,6 +83,38 @@ describe('Media storage prefix', function (): void {
             ->and($conversionPath)->toStartWith('tenant-a/conversions/')
             ->and($media->conversions_disk)->toBe($media->disk);
         Storage::disk('public')->assertExists($conversionPath ?? '');
+    });
+
+    it('honours an adopter prefix implementation bound in the container', function (): void {
+        $custom = new class implements MediaPrefix
+        {
+            public function prefix(): string
+            {
+                return 'tenant-x';
+            }
+
+            public function join(string ...$segments): string
+            {
+                return 'tenant-x/'.implode('/', $segments);
+            }
+
+            public function basePath(string $collectionName, string $fileName): string
+            {
+                return 'tenant-x/'.$collectionName.'/'.$fileName;
+            }
+
+            public function directory(string $collectionName): string
+            {
+                return 'tenant-x/'.$collectionName;
+            }
+        };
+
+        app()->instance(MediaPrefix::class, $custom);
+
+        $media = (new Media)->forceFill(['collection_name' => 'avatars', 'file_name' => 'photo.webp']);
+
+        expect(resolve(MediaPrefix::class))->toBe($custom)
+            ->and(resolve(DefaultPathGenerator::class)->getPath($media))->toBe('tenant-x/avatars/photo.webp');
     });
 
     it('uses the configured conversions disk for public media', function (): void {

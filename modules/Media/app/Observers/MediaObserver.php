@@ -7,8 +7,8 @@ namespace Modules\Media\Observers;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 use Illuminate\Support\Facades\Log;
 use Modules\Media\Models\Media;
-use Modules\Media\Support\FileRemover\MediaFileRemover;
 use Modules\Media\Support\FileRemover\MediaFilesSnapshot;
+use Modules\Media\Support\MediaManager;
 use Throwable;
 use WeakMap;
 
@@ -49,7 +49,7 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
         unset(self::$snapshots[$media]);
 
         try {
-            resolve(MediaFileRemover::class)->removeCapturedFiles($snapshot);
+            resolve(MediaManager::class)->fileRemover()->removeCapturedFiles($snapshot);
         } catch (Throwable $throwable) {
             Log::warning('Media file deletion failed.', [
                 'media_id' => $snapshot->mediaId,

@@ -31,11 +31,10 @@ describe('media:reprocess', function (): void {
     it('fails when the named conversion is not defined', function (): void {
         $user = loginAsUser();
 
-        $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 100))->toMediaCollection('avatars');
+        $user->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 100))->toMediaCollection('avatars');
 
-        artisanCommand($this, 'media:reprocess', ['--conversion' => 'missing'])->assertFailed();
-
-        expect($media->fresh()?->processing_status->value)->toBe('failed')
-            ->and($media->fresh()?->processing_error)->toContain('Conversion [missing] is not defined');
+        artisanCommand($this, 'media:reprocess', ['--conversion' => 'missing'])
+            ->expectsOutputToContain('Conversion [missing] is not defined')
+            ->assertFailed();
     });
 });

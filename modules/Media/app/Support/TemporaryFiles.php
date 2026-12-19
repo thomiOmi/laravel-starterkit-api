@@ -23,7 +23,7 @@ final class TemporaryFiles
     private const string DIRECTORY = 'media-temp';
 
     /** Temporary files older than this are leftovers from a crashed process. */
-    private const int MAX_AGE_SECONDS = 86400;
+    private const int MAX_AGE_SECONDS = 3600;
 
     /**
      * Create a unique temp file path on the local disk.

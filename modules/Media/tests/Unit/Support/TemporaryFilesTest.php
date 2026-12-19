@@ -18,7 +18,7 @@ describe('TemporaryFiles', function (): void {
         $disk->put('media-temp/stale.bin', 'old');
         $disk->put('media-temp/fresh.bin', 'new');
 
-        touch($disk->path('media-temp/stale.bin'), time() - 86401);
+        touch($disk->path('media-temp/stale.bin'), time() - 3601);
         touch($disk->path('media-temp/fresh.bin'), time());
 
         $path = TemporaryFiles::create('media-test');

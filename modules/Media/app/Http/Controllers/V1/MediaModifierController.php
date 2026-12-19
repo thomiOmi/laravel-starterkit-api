@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Http\Controllers\V1;
 
-use App\Contracts\Identity;
 use App\Http\Controllers\Controller;
-use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Cache;
@@ -31,7 +29,7 @@ final readonly class MediaModifierController extends Controller
         private GenerateModifierConversionAction $conversionAction,
     ) {}
 
-    public function __invoke(#[CurrentUser] Identity $currentUser, Media $media, string $modifiers): HttpResponse|StreamedResponse
+    public function __invoke(Media $media, string $modifiers): HttpResponse|StreamedResponse
     {
         Gate::authorize('view', $media);
 

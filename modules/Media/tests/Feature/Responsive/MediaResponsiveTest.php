@@ -14,12 +14,13 @@ use Modules\Media\Actions\GenerateResponsiveImagesAction;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
-use Modules\Media\Enums\MediaVisibilityEnum;
+use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\Jobs\GenerateResponsiveImagesJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
+use Modules\Media\Services\MediaPresentationService;
 use Modules\Media\Support\Conversions\Conversion;
-use Modules\Media\Support\FileNamer\MediaFileNamer;
+use Modules\Media\Support\MediaManager;
 
 covers(GenerateResponsiveImagesAction::class);
 
@@ -131,9 +132,9 @@ describe('Media responsive images', function (): void {
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
             ->toMediaCollection('gallery');
 
-        $media->forceFill(['visibility' => MediaVisibilityEnum::Public])->save();
+        $media->forceFill(['visibility' => MediaVisibility::Public])->save();
 
-        $srcset = $media->fresh()?->getSrcset();
+        $srcset = resolve(MediaPresentationService::class)->srcset($media->fresh() ?? $media);
 
         expect($srcset)->toBeString()
             ->and($srcset ?? '')->toContain('32w')
@@ -146,7 +147,7 @@ describe('Media responsive images', function (): void {
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 100, 80))
             ->toMediaCollection('gallery');
 
-        expect($media->fresh()?->getSrcset())->toBeNull();
+        expect(resolve(MediaPresentationService::class)->srcset($media->fresh() ?? $media))->toBeNull();
     });
 
     it('dispatches the job instead of generating inline when queued', function (): void {
@@ -161,7 +162,6 @@ describe('Media responsive images', function (): void {
         $queuedMedia = Media::query()->where('collection_name', 'gallery')->sole();
 
         Bus::assertDispatched(fn (GenerateResponsiveImagesJob $job): bool => $job->mediaId === $queuedMedia->id);
-        expect($queuedMedia->processing_status->value)->toBe('pending');
     });
 
     it('generates responsive images when the queued job runs', function (): void {
@@ -175,9 +175,7 @@ describe('Media responsive images', function (): void {
         $processedMedia = $media->fresh();
         throw_unless($processedMedia instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processedMedia->responsive_images)->not->toBe([])
-            ->and($processedMedia->processing_status->value)->toBe('processed')
-            ->and($processedMedia->processed_at)->not->toBeNull();
+        expect($processedMedia->responsive_images)->not->toBe([]);
     });
 
     it('marks queued processing as failed when the source file is missing', function (): void {
@@ -188,11 +186,6 @@ describe('Media responsive images', function (): void {
             new GenerateResponsiveImagesJob((string) $media->id)->handle(resolve(GenerateResponsiveImagesAction::class), resolve(ConversionService::class));
         })
             ->toThrow(RuntimeException::class);
-
-        $failed = $media->fresh();
-        expect($failed?->processing_status->value)->toBe('failed')
-            ->and($failed?->processing_error)->toBe('The source media file is missing.')
-            ->and($failed?->processed_at)->toBeNull();
     });
 
     it('keeps entries written by a parallel responsive job', function (): void {
@@ -210,7 +203,7 @@ describe('Media responsive images', function (): void {
         $conversion->format('png');
 
         $conversionDisk = $media->conversions_disk ?? $media->disk;
-        $stem = pathinfo(resolve(MediaFileNamer::class)->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
         Storage::disk($conversionDisk)->put(
             $media->getConversionsDirectory().'/'.$stem.'.png',
             (string) UploadedFile::fake()->image('conversion.png', 200, 100)->getContent(),

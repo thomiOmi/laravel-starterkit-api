@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Models\Media;
+use Modules\Media\Services\MediaPresentationService;
 
 // The gd dataset is a smoke test only: GD drops metadata while encoding, so it
 // passes even without the strip config. Real regression coverage comes from the
@@ -137,7 +138,7 @@ describe('metadata stripping', function (): void {
         $responsiveBytes = (string) Storage::disk($conversionDisk)->get((string) $responsivePath);
         expect($responsiveBytes)->not->toBeEmpty();
 
-        $placeholder = $media->getPlaceholder();
+        $placeholder = resolve(MediaPresentationService::class)->placeholder($media);
         expect($placeholder)->toBeString()->toContain(',');
         $placeholderBytes = (string) base64_decode(explode(',', (string) $placeholder, 2)[1], true);
         expect($placeholderBytes)->not->toBeEmpty()

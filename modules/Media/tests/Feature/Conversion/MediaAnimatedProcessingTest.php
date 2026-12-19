@@ -86,7 +86,6 @@ describe('animated media in a converting collection', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne([
             'mime_type' => $mime,
             'file_name' => 'probe.'.$extension,
-            'processing_status' => 'pending',
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', $bytes);
 
@@ -95,9 +94,7 @@ describe('animated media in a converting collection', function (): void {
         $processed = $media->fresh();
         throw_unless($processed instanceof Media, RuntimeException::class, 'Processed media was not found.');
 
-        expect($processed->processing_status->value)->toBe('processed')
-            ->and($processed->processing_error)->toBeNull()
-            ->and(collect(is_array($processed->generated_conversions) ? $processed->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0);
+        expect(collect(is_array($processed->generated_conversions) ? $processed->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0);
 
         Event::assertNotDispatched(MediaProcessingFailed::class);
     })->with([
@@ -112,7 +109,6 @@ describe('animated media in a converting collection', function (): void {
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne([
             'mime_type' => 'image/png',
             'file_name' => 'broken.png',
-            'processing_status' => 'pending',
         ]);
         Storage::disk($media->disk)->put($media->getPath() ?? '', substr($valid, 0, 40));
 
@@ -121,7 +117,6 @@ describe('animated media in a converting collection', function (): void {
         $failed = $media->fresh();
         throw_unless($failed instanceof Media, RuntimeException::class, 'Failed media was not found.');
 
-        expect($failed->processing_status->value)->toBe('failed')
-            ->and($failed->processing_error)->toContain('thumb');
+        expect($failed->hasGeneratedConversion('thumb'))->toBeFalse();
     });
 });

@@ -47,7 +47,7 @@ return [
         'media_delete' => 'Hapus media',
     ],
 
-    'MediaVisibilityEnum' => [
+    'MediaVisibility' => [
         'public' => 'Publik',
         'private' => 'Pribadi',
     ],

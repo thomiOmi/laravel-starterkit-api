@@ -35,7 +35,7 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
         public readonly string $conversionName,
     ) {}
 
-    /** Generate the configured conversion and refresh the aggregate media status. */
+    /** Generate the configured conversion and report a completed failure set. */
     public function handle(ConversionService $generator): void
     {
         $media = Media::query()->find($this->mediaId);
@@ -52,7 +52,6 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
         $version = (string) $media->file_name;
 
         try {
-            $media->markProcessing();
             $generator->generateNamed($media, $this->conversionName, $version);
 
             $fresh = $media->fresh();
@@ -68,15 +67,8 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
 
             $definitions = $generator->definitionsFor($fresh);
 
-            $generator->refreshStatus(
-                $fresh,
-                $generator->configuredNames($fresh, $definitions),
-                awaitResponsive: $generator->responsiveTargetNames($fresh, $definitions) !== [],
-                responsiveCompleted: false,
-                started: true,
-            );
+            $generator->reportProcessingFailure($fresh, $generator->configuredNames($fresh, $definitions));
         } catch (Throwable $throwable) {
-            $media->markProcessingFailed($throwable->getMessage());
             event(new MediaProcessingFailed($media, $throwable->getMessage()));
 
             Log::error('Media conversion job failed.', [

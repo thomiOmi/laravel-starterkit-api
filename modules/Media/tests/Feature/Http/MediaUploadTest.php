@@ -44,8 +44,6 @@ describe('POST /api/v1/media', function (): void {
         expect($media->isOwnedBy($user->id))->toBeTrue()
             ->and($media->mime_type)->toBe('image/png')
             ->and($media->original_name)->toBe('photo.png')
-            ->and($media->processing_status->value)->toBe('processed')
-            ->and($media->processed_at)->not->toBeNull()
             ->and($meta)->not->toHaveKey('original_name')
             ->and($meta['width'] ?? null)->toBeInt()
             ->and($meta['width'] ?? 0)->toBeGreaterThan(0)
@@ -379,8 +377,7 @@ describe('non-image uploads', function (): void {
         $media = Media::query()->sole();
         $path = $media->getPath();
 
-        expect($media->processing_status->value)->toBe('processed')
-            ->and(collect(is_array($media->generated_conversions) ? $media->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0)
+        expect(collect(is_array($media->generated_conversions) ? $media->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0)
             ->and($path)->toBeString();
 
         Storage::disk($media->disk)->assertExists($path ?? '');
@@ -405,8 +402,7 @@ describe('non-image uploads', function (): void {
         $media = Media::query()->sole();
         $path = $media->getPath();
 
-        expect($media->processing_status->value)->toBe('processed')
-            ->and(collect(is_array($media->generated_conversions) ? $media->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0)
+        expect(collect(is_array($media->generated_conversions) ? $media->generated_conversions : [])->filter(fn ($g): bool => (bool) $g)->count())->toBe(0)
             ->and($path)->toBeString();
 
         Storage::disk($media->disk)->assertExists($path ?? '');
