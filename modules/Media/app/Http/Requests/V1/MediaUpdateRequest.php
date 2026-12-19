@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Modules\Media\Http\Requests\V1;
 
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
-use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUpdatePayload;
 
 class MediaUpdateRequest extends FormRequest
@@ -18,7 +18,7 @@ class MediaUpdateRequest extends FormRequest
     {
         $media = $this->route('media');
 
-        return $media instanceof Media && ($this->user()?->can('update', $media) ?? false);
+        return $media instanceof Model && ($this->user()?->can('update', $media) ?? false);
     }
 
     /**

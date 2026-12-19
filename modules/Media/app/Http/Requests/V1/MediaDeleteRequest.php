@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Modules\Media\Http\Requests\V1;
 
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Http\FormRequest;
-use Modules\Media\Models\Media;
 
 final class MediaDeleteRequest extends FormRequest
 {
@@ -16,7 +16,7 @@ final class MediaDeleteRequest extends FormRequest
     {
         $media = $this->route('media');
 
-        return $media instanceof Media && ($this->user()?->can('delete', $media) ?? false);
+        return $media instanceof Model && ($this->user()?->can('delete', $media) ?? false);
     }
 
     /**
