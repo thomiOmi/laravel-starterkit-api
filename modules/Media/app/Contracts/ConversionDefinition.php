@@ -9,7 +9,9 @@ namespace Modules\Media\Contracts;
  *
  * Other modules configure conversions through HasMedia and receive this
  * interface, so the concrete Conversion stays internal. The hook properties
- * expose the definition state for reading.
+ * expose the definition state for reading. The generation engine currently
+ * runs only concrete Conversion instances and rejects other implementations
+ * with an exception naming the conversion.
  */
 interface ConversionDefinition
 {

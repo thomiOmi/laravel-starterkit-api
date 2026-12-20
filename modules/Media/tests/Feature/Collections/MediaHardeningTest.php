@@ -8,6 +8,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Actions\UploadMediaAction;
 use Modules\Media\Models\Media;
+use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\StorageOptions;
 use Modules\Media\Tests\Feature\Support\EvilPhpFileNamerFake;
@@ -178,6 +179,22 @@ describe('Media hardening', function (): void {
     });
 
     describe('malware scanning hook', function (): void {
+        it('answers 503 instead of a generic error when the scanner is unavailable outside local', function (): void {
+            $this->app->instance('env', 'staging');
+            $this->app->forgetInstance(MediaManager::class);
+
+            $user = loginAsUser();
+            $user->givePermissionTo(PermissionEnum::MediaCreate->value);
+
+            $response = $this->post('/api/v1/media', [
+                'file' => UploadedFile::fake()->image('photo.jpg', 20, 20),
+                'collection_name' => 'avatars',
+            ]);
+
+            assertProblemResponse($response, 503);
+            expect(Media::query()->count())->toBe(0);
+        });
+
         it('rejects uploads flagged by the configured scanner without storing anything', function (): void {
             app()->instance(MediaScanner::class, new RejectingMediaScannerStub);
             $user = loginAsUser();
@@ -206,7 +223,7 @@ describe('Media hardening', function (): void {
                 'collection_name' => 'avatars',
             ]);
 
-            assertProblemResponse($response, 400);
+            assertProblemResponse($response, 422, 'validation');
             expect(Media::query()->count())->toBe(0)
                 ->and(Storage::disk('public')->allFiles('avatars'))->toBe(['avatars/taken.webp']);
         });

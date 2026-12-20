@@ -297,7 +297,7 @@ describe('POST /api/v1/media', function (): void {
             'file' => UploadedFile::fake()->createWithContent('two.pdf', "%PDF-1.4\nfake pdf body\n%%EOF"),
         ]);
 
-        assertProblemResponse($second, 400);
+        assertProblemResponse($second, 422, 'validation');
     });
 
     it('rejects files above the size limit', function (): void {

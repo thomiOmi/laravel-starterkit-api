@@ -18,6 +18,9 @@ use Modules\Media\Support\Detection\MediaMimeType;
 use Modules\Media\Support\Guards\DisallowedExtensions;
 use Modules\Media\Support\Limits\FileSizeLimit;
 use Modules\Media\Support\MediaManager;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Guards that run before an upload is stored.
@@ -161,6 +164,10 @@ final readonly class UploadGuardService
             resolve(MediaManager::class)->scanner()->scan($realPath);
         } catch (InvalidArgumentException $invalidArgumentException) {
             throw new MediaUploadRejected($invalidArgumentException->getMessage() !== '' ? $invalidArgumentException->getMessage() : __('validation.media_malware_detected'), $invalidArgumentException->getCode(), $invalidArgumentException);
+        } catch (RuntimeException $runtimeException) {
+            // A missing or invalid scanner is a service outage, not a bad
+            // upload: answer 503 so the client learns what happened.
+            throw new HttpException(Response::HTTP_SERVICE_UNAVAILABLE, __('validation.media_unavailable'), $runtimeException);
         }
     }
 

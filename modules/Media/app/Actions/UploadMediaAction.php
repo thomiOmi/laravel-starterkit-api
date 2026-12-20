@@ -8,9 +8,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Image\ImageException;
 use Illuminate\Support\Facades\Image;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
-use InvalidArgumentException;
 use Modules\Media\Events\MediaHasBeenAdded;
+use Modules\Media\Events\MediaProcessingFailed;
+use Modules\Media\Exceptions\MediaConversionDefinitionRejected;
+use Modules\Media\Exceptions\MediaUploadRejected;
 use Modules\Media\Models\Media;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Modules\Media\Services\ConversionService;
@@ -103,7 +106,18 @@ final readonly class UploadMediaAction
     {
         event(new MediaHasBeenAdded($result['media']));
 
-        $this->dispatchConversions($result['media'], $payload->onQueue);
+        try {
+            $this->dispatchConversions($result['media'], $payload->onQueue);
+        } catch (MediaConversionDefinitionRejected $mediaConversionDefinitionRejected) {
+            // The row and the file are already stored: a rejected custom
+            // definition must not turn the upload into a 500 afterwards.
+            // Other configuration failures still surface loudly.
+            Log::error('Media conversion dispatch failed after upload.', [
+                'media_id' => $result['media']->id,
+                'error' => $mediaConversionDefinitionRejected->getMessage(),
+            ]);
+            event(new MediaProcessingFailed($result['media'], $mediaConversionDefinitionRejected->getMessage()));
+        }
 
         return $result;
     }
@@ -197,7 +211,7 @@ final readonly class UploadMediaAction
         $fullPath = $this->diskResolver->originalUploadPath($model, $payload->collectionName, $filename);
 
         if (Storage::disk($disk)->exists($fullPath)) {
-            throw new InvalidArgumentException(__('validation.media_name_collision'));
+            throw new MediaUploadRejected(__('validation.media_name_collision'));
         }
 
         $stored = Storage::disk($disk)->putFileAs(dirname($fullPath), $file, basename($fullPath), StorageOptions::forVisibility($visibility->value, $payload->customHeaders));
@@ -245,7 +259,7 @@ final readonly class UploadMediaAction
         $target = dirname($storedPath).'/'.$candidate;
 
         if (Storage::disk($disk)->exists($target)) {
-            throw new InvalidArgumentException(__('validation.media_name_collision'));
+            throw new MediaUploadRejected(__('validation.media_name_collision'));
         }
 
         if (! Storage::disk($disk)->move($storedPath, $target)) {

@@ -22,6 +22,7 @@ use Modules\Media\Enums\MediaProcessingStatus;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Events\ConversionWillStart;
 use Modules\Media\Events\MediaProcessingFailed;
+use Modules\Media\Exceptions\MediaConversionDefinitionRejected;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
@@ -462,7 +463,7 @@ final readonly class ConversionService
         // of the contract is not something it can generate, and silently
         // dropping it would lose the conversion without any signal.
         foreach ($definitions as $name => $definition) {
-            throw_unless($definition instanceof Conversion, RuntimeException::class, "The conversion definition [{$name}] must be an instance of ".Conversion::class.'.');
+            throw_unless($definition instanceof Conversion, MediaConversionDefinitionRejected::class, "The conversion definition [{$name}] must be an instance of ".Conversion::class.'.');
 
             $resolved[$name] = $definition;
         }

@@ -114,6 +114,22 @@ describe('media:cleanup', function (): void {
             ->and(Storage::disk('public')->directoryExists('conversions/derived/'.$media->id))->toBeFalse();
     });
 
+    it('keeps a derived file when deletion fails and does not prune its directory', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+        $derivedPath = 'conversions/derived/'.$media->id.'/w32-expired0.webp';
+        Storage::disk('public')->put($derivedPath, 'expired');
+        touch(Storage::disk('public')->path($derivedPath), now()->subDays(40)->getTimestamp());
+
+        $disk = Mockery::mock(Storage::disk('public'))->makePartial();
+        $disk->shouldReceive('delete')->once()->with($derivedPath)->andReturn(false);
+        Storage::set('public', $disk);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true, '--prune-empty-directories' => true])->assertSuccessful();
+
+        expect(Storage::disk('public')->exists($derivedPath))->toBeTrue();
+    });
+
     it('prunes expired derived files only with force and prune-derived', function (): void {
         $media = MediaFactory::new()->public()->createOne();
         Storage::disk('public')->put($media->getPath() ?? '', 'original');
