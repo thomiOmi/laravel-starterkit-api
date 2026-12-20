@@ -213,6 +213,12 @@ return [
     'scanner' => [
         'driver' => NullScanner::class,
         'enabled' => true,
+        // ClamAV daemon connection used by ClamAvScanner.
+        'clamav' => [
+            'host' => env('MEDIA_CLAMAV_HOST', '127.0.0.1'),
+            'port' => env('MEDIA_CLAMAV_PORT', 3310),
+            'timeout' => env('MEDIA_CLAMAV_TIMEOUT', 10),
+        ],
     ],
 
     /*
