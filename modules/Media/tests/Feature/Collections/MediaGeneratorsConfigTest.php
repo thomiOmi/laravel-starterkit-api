@@ -10,6 +10,7 @@ use Modules\Media\Models\Media;
 use Modules\Media\Support\MediaManager;
 use Modules\Media\Support\PathGenerator\DefaultPathGenerator;
 use Modules\Media\Support\PathGenerator\MediaPathGenerator;
+use Modules\Media\Support\Scanners\ClamAvScanner;
 use Modules\Media\Support\Scanners\MediaScanner;
 use Modules\Media\Support\Scanners\NullScanner;
 use Modules\Media\Support\UrlGenerator\DefaultUrlGenerator;
@@ -117,6 +118,13 @@ describe('Media generators config', function (): void {
 
         expect(fn (): MediaScanner => resolve(MediaManager::class)->scanner())
             ->toThrow(RuntimeException::class, 'Media malware scanning is disabled');
+    });
+
+    it('resolves the configured ClamAV scanner driver', function (): void {
+        config(['media.scanner.driver' => ClamAvScanner::class]);
+        $this->app->forgetInstance(MediaManager::class);
+
+        expect(resolve(MediaManager::class)->scanner())->toBeInstanceOf(ClamAvScanner::class);
     });
 
     it('allows the no-op scanner in local', function (): void {

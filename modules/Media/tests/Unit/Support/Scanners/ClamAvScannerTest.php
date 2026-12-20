@@ -53,10 +53,8 @@ describe('ClamAV scanner protocol', function (): void {
     ]);
 
     it('fails closed when the daemon is unreachable', function (): void {
-        config(['media.scanner.clamav.port' => 1]);
-
         expect(function (): string {
-            (new ClamAvScanner)->scan(__FILE__);
+            (new ClamAvScanner(port: 1))->scan(__FILE__);
 
             return '';
         })->toThrow(RuntimeException::class, 'ClamAV daemon is unreachable');

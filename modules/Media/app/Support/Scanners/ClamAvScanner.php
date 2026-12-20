@@ -21,16 +21,25 @@ final readonly class ClamAvScanner implements MediaScanner
     /** Bytes per INSTREAM chunk. ClamAV accepts up to its stream limit. */
     private const int CHUNK_BYTES = 8192;
 
+    /**
+     * @param  string  $host  ClamAV daemon host.
+     * @param  int  $port  ClamAV daemon TCP port.
+     * @param  int  $timeoutSeconds  Connect and read timeout in seconds.
+     */
+    public function __construct(
+        private string $host = '127.0.0.1',
+        private int $port = 3310,
+        private int $timeoutSeconds = 10,
+    ) {}
+
     #[Override]
     public function scan(string $realPath): void
     {
-        $host = config()->string('media.scanner.clamav.host', '127.0.0.1');
-        $port = config()->integer('media.scanner.clamav.port', 3310);
-        $timeout = max(1, config()->integer('media.scanner.clamav.timeout', 10));
+        $timeout = max(1, $this->timeoutSeconds);
 
-        $stream = @stream_socket_client("tcp://{$host}:{$port}", $errorCode, $errorMessage, $timeout);
+        $stream = @stream_socket_client("tcp://{$this->host}:{$this->port}", $errorCode, $errorMessage, $timeout);
 
-        throw_unless(is_resource($stream), RuntimeException::class, "ClamAV daemon is unreachable at {$host}:{$port}.");
+        throw_unless(is_resource($stream), RuntimeException::class, "ClamAV daemon is unreachable at {$this->host}:{$this->port}.");
 
         stream_set_timeout($stream, $timeout);
 
