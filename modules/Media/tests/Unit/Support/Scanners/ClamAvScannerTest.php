@@ -51,4 +51,14 @@ describe('ClamAV scanner protocol', function (): void {
         'size limit' => ['INSTREAM size limit exceeded. ERROR'],
         'empty response' => [''],
     ]);
+
+    it('fails closed when the daemon is unreachable', function (): void {
+        config(['media.scanner.clamav.port' => 1]);
+
+        expect(function (): string {
+            (new ClamAvScanner)->scan(__FILE__);
+
+            return '';
+        })->toThrow(RuntimeException::class, 'ClamAV daemon is unreachable');
+    });
 });
