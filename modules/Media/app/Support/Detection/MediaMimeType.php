@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Support\Detection;
 
-use InvalidArgumentException;
+use Modules\Media\Exceptions\MediaUploadRejected;
 use Symfony\Component\Mime\MimeTypes;
 use Throwable;
 
@@ -66,21 +66,21 @@ final class MediaMimeType
      * Single policy shared by the HTTP validation rule and the programmatic
      * upload guard, so both reject the same files with the same messages.
      *
-     * @throws InvalidArgumentException When the file cannot be accepted.
+     * @throws MediaUploadRejected When the file cannot be accepted.
      */
     public static function detectOrFail(string $realPath, string $clientFileName): string
     {
         $detected = self::detect($realPath);
 
-        throw_if($detected === null, InvalidArgumentException::class, __('validation.media_mime_mismatch'));
+        throw_if($detected === null, MediaUploadRejected::class, __('validation.media_mime_mismatch'));
 
-        throw_if(self::isBlocked($detected), InvalidArgumentException::class, __('validation.media_disallowed_extension'));
+        throw_if(self::isBlocked($detected), MediaUploadRejected::class, __('validation.media_disallowed_extension'));
 
         $extension = strtolower(pathinfo($clientFileName, PATHINFO_EXTENSION));
 
         throw_if(
             $extension !== '' && ! self::extensionMatchesMime($extension, $detected),
-            InvalidArgumentException::class,
+            MediaUploadRejected::class,
             __('validation.media_mime_mismatch')
         );
 

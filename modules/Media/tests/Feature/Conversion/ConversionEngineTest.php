@@ -16,11 +16,13 @@ use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
+use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\ConversionHasBeenCompleted;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Conversion;
+use Modules\Media\Tests\Feature\Support\CustomConversionDefinitionFake;
 use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
 
 covers(ConversionService::class);
@@ -137,6 +139,31 @@ describe('media phase 4 conversion engine', function (): void {
         $decoded = $manager->decodePath(Storage::disk($media->disk)->path($animatedPath ?? ''));
 
         expect($decoded->count())->toBeGreaterThan(1);
+    });
+
+    it('rejects a conversion definition that is not the concrete class', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('gallery');
+            }
+
+            /** @return array<string, CustomConversionDefinitionFake> */
+            public function getMediaConversions(?Media $media = null): array
+            {
+                return ['custom' => new CustomConversionDefinitionFake];
+            }
+        });
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne();
+
+        expect(fn (): array => resolve(ConversionService::class)->generate($media))
+            ->toThrow(RuntimeException::class, 'The conversion definition [custom] must be an instance of');
     });
 
     it('honours an explicit queued mode against the sync default', function (): void {

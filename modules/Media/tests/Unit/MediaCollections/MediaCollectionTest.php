@@ -17,6 +17,18 @@ describe('MediaCollection visibility', function (): void {
         expect(fn (): MediaCollection => new MediaCollection('cover')->visibility('publik'))
             ->toThrow(InvalidArgumentException::class);
     });
+
+    it('rejects indirect modification of hooked array properties', function (): void {
+        $collection = new MediaCollection('cover');
+
+        expect(function () use ($collection): void {
+            $collection->fallbackUrls['thumb'] = 'https://example.test/thumb.webp';
+        })->toThrow(Error::class);
+
+        $collection->useFallbackUrl('https://example.test/thumb.webp', 'thumb');
+
+        expect($collection->fallbackUrls['thumb'])->toBe('https://example.test/thumb.webp');
+    });
 });
 
 describe('MediaCollection responsive images', function (): void {

@@ -47,19 +47,21 @@ final class MediaCleanupCommand extends Command
         $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
         $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
 
-        $this->reportOrphans($disks, $known, $scanDirectories, $derivedPrefix, $destructive, $scanned['files']);
+        $deletedPaths = $this->reportOrphans($disks, $known, $scanDirectories, $derivedPrefix, $destructive, $scanned['files']);
 
         if ($pruneDerived) {
-            $this->pruneExpiredDerivedFiles(
+            $deletedPaths = [...$deletedPaths, ...$this->pruneExpiredDerivedFiles(
                 array_values(array_unique([...$known['derived'], $derivedPrefix])),
                 $derivedMaxAgeDays,
                 ($destructive || (bool) $this->option('force-prune-derived')) && ! (bool) $this->option('dry-run'),
                 $scanned['files'],
-            );
+            )];
         }
 
         if ($destructive && (bool) $this->option('prune-empty-directories')) {
-            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($scanDirectories, $scanned)));
+            // Deletions from this run no longer occupy their directories, so
+            // they must not keep those directories alive in the prune pass.
+            $this->info(sprintf('Removed %d empty director(ies).', $this->pruneEmptyDirectories($scanDirectories, $scanned, $deletedPaths)));
         }
 
         $this->reportMissingFiles($known['missing']);
@@ -94,8 +96,9 @@ final class MediaCleanupCommand extends Command
      * @param  array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, missing: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>}  $known
      * @param  array<int, string>  $scanDirectories
      * @param  array<string, array<string, int|null>>  $scannedFiles  Listed files per disk with their last modified time.
+     * @return array<int, array{disk: string, path: string}> Files actually deleted by this run.
      */
-    private function reportOrphans(array $disks, array $known, array $scanDirectories, string $derivedPrefix, bool $destructive, array $scannedFiles): void
+    private function reportOrphans(array $disks, array $known, array $scanDirectories, string $derivedPrefix, bool $destructive, array $scannedFiles): array
     {
         $dbSet = $known['paths'];
 
@@ -138,12 +141,12 @@ final class MediaCleanupCommand extends Command
         if ($orphans === []) {
             $this->info('No orphan files found.');
 
-            return;
+            return [];
         }
 
         $this->info(sprintf('Found %d orphan file(s):', count($orphans)));
 
-        $deleted = 0;
+        $deletedOrphans = [];
         $failed = [];
 
         foreach ($orphans as $orphan) {
@@ -160,14 +163,14 @@ final class MediaCleanupCommand extends Command
             }
 
             if ($removed) {
-                $deleted++;
+                $deletedOrphans[] = $orphan;
             } else {
                 $failed[] = $orphan;
             }
         }
 
         if ($destructive) {
-            $this->info(sprintf('Deleted %d orphan file(s).', $deleted));
+            $this->info(sprintf('Deleted %d orphan file(s).', count($deletedOrphans)));
 
             if ($failed !== []) {
                 $this->warn(sprintf('Failed to delete %d orphan file(s).', count($failed)));
@@ -188,6 +191,8 @@ final class MediaCleanupCommand extends Command
             'files' => array_column($orphans, 'path'),
             'disks' => array_values(array_unique(array_column($orphans, 'disk'))),
         ]);
+
+        return $deletedOrphans;
     }
 
     /**
@@ -303,8 +308,9 @@ final class MediaCleanupCommand extends Command
      *
      * @param  array<int, string>  $directories
      * @param  array<string, array<string, int|null>>  $scannedFiles  Listed files per disk with their last modified time.
+     * @return array<int, array{disk: string, path: string}> Files actually deleted by this run.
      */
-    private function pruneExpiredDerivedFiles(array $directories, int $maxAgeDays, bool $destructive, array $scannedFiles): int
+    private function pruneExpiredDerivedFiles(array $directories, int $maxAgeDays, bool $destructive, array $scannedFiles): array
     {
         $cutoff = now()->subDays($maxAgeDays)->timestamp;
         $expired = [];
@@ -322,16 +328,19 @@ final class MediaCleanupCommand extends Command
         if ($expired === []) {
             $this->info('No expired derived files found.');
 
-            return 0;
+            return [];
         }
 
         $this->info(sprintf('Found %d expired derived file(s):', count($expired)));
+
+        $deletedExpired = [];
 
         foreach ($expired as $expiredFile) {
             $this->line(' - '.$expiredFile['path'].' ('.$expiredFile['disk'].')');
 
             if ($destructive) {
                 Storage::disk($expiredFile['disk'])->delete($expiredFile['path']);
+                $deletedExpired[] = $expiredFile;
             }
         }
 
@@ -346,7 +355,7 @@ final class MediaCleanupCommand extends Command
             'disks' => array_values(array_unique(array_column($expired, 'disk'))),
         ]);
 
-        return count($expired);
+        return $deletedExpired;
     }
 
     /**
@@ -358,13 +367,24 @@ final class MediaCleanupCommand extends Command
      *
      * @param  array<int, string>  $scanDirectories
      * @param  array{files: array<string, array<string, int|null>>, directories: array<string, array<string, true>>}  $scanned
+     * @param  array<int, array{disk: string, path: string}>  $deletedPaths  Files removed earlier in this run.
      */
-    private function pruneEmptyDirectories(array $scanDirectories, array $scanned): int
+    private function pruneEmptyDirectories(array $scanDirectories, array $scanned, array $deletedPaths = []): int
     {
         $nonEmpty = [];
+        $deletedSet = [];
+
+        foreach ($deletedPaths as $deletedPath) {
+            $deletedSet[$deletedPath['disk'].'|'.$deletedPath['path']] = true;
+        }
 
         foreach (array_keys($scanned['files']) as $disk) {
             foreach (array_keys($scanned['files'][$disk]) as $file) {
+                // A file deleted during this run no longer keeps its directory.
+                if (isset($deletedSet[$disk.'|'.$file])) {
+                    continue;
+                }
+
                 $directory = dirname($file);
 
                 while (! in_array($directory, ['.', '', '/'], true) && ! isset($nonEmpty[$disk][$directory])) {
