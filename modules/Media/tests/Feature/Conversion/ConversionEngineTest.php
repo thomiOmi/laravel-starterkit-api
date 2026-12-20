@@ -166,6 +166,40 @@ describe('media phase 4 conversion engine', function (): void {
             ->toThrow(RuntimeException::class, 'The conversion definition [custom] must be an instance of');
     });
 
+    it('keeps a stored upload when conversion dispatch rejects a custom definition', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('gallery');
+            }
+
+            /** @return array<string, CustomConversionDefinitionFake> */
+            public function getMediaConversions(?Media $media = null): array
+            {
+                return ['custom' => new CustomConversionDefinitionFake];
+            }
+        });
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'Custom',
+            'email' => 'custom-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 20, 20))->toMediaCollection('gallery');
+
+        expect($media->exists)->toBeTrue()
+            ->and(Media::query()->whereKey($media->id)->exists())->toBeTrue();
+    });
+
     it('honours an explicit queued mode against the sync default', function (): void {
         Bus::fake([GenerateConversionJob::class]);
 

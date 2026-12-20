@@ -104,6 +104,9 @@ final class MediaCleanupCommand extends Command
 
         $orphans = [];
         $ignored = [];
+        // Sets keyed by path: the per-file checks below become hash lookups.
+        $derivedSet = array_fill_keys($known['derived'], true);
+        $scanDirectorySet = array_fill_keys($scanDirectories, true);
 
         // An orphan is kept with its disk so deletion never touches the
         // wrong storage. The file lists come from the single scan.
@@ -122,11 +125,11 @@ final class MediaCleanupCommand extends Command
                 // The fixed root covers the default layout (including stray
                 // files without an id level); per-media directories cover
                 // custom path generators.
-                if (str_starts_with($file, $derivedPrefix.'/') || $this->isUnderScannedDirectories($file, $known['derived'])) {
+                if (str_starts_with($file, $derivedPrefix.'/') || $this->isUnderScannedDirectories($file, $derivedSet)) {
                     continue;
                 }
 
-                if ($this->isUnderScannedDirectories($file, $scanDirectories)) {
+                if ($this->isUnderScannedDirectories($file, $scanDirectorySet)) {
                     $orphans[] = ['disk' => $disk, 'path' => $file];
                 } else {
                     $ignored[] = $file;
@@ -314,12 +317,13 @@ final class MediaCleanupCommand extends Command
     {
         $cutoff = now()->subDays($maxAgeDays)->timestamp;
         $expired = [];
+        $directorySet = array_fill_keys($directories, true);
 
         foreach ($scannedFiles as $disk => $files) {
             foreach ($files as $file => $modifiedAt) {
                 // Per-media derived directories nest inside the fixed
                 // derived root, so the same file can match twice.
-                if (is_int($modifiedAt) && $modifiedAt <= $cutoff && $this->isUnderScannedDirectories($file, $directories)) {
+                if (is_int($modifiedAt) && $modifiedAt <= $cutoff && $this->isUnderScannedDirectories($file, $directorySet)) {
                     $expired[$disk.'|'.$file] = ['disk' => $disk, 'path' => $file];
                 }
             }
@@ -338,14 +342,24 @@ final class MediaCleanupCommand extends Command
         foreach ($expired as $expiredFile) {
             $this->line(' - '.$expiredFile['path'].' ('.$expiredFile['disk'].')');
 
-            if ($destructive) {
-                Storage::disk($expiredFile['disk'])->delete($expiredFile['path']);
+            if (! $destructive) {
+                continue;
+            }
+
+            // Only a successful delete may keep the path out of the
+            // emptiness check: a failed delete still occupies its directory.
+            if (Storage::disk($expiredFile['disk'])->delete($expiredFile['path'])) {
                 $deletedExpired[] = $expiredFile;
+            } else {
+                Log::warning('Media derived cache deletion failed.', [
+                    'disk' => $expiredFile['disk'],
+                    'path' => $expiredFile['path'],
+                ]);
             }
         }
 
         $this->info($destructive
-            ? sprintf('Deleted %d expired derived file(s).', count($expired))
+            ? sprintf('Deleted %d expired derived file(s).', count($deletedExpired))
             : 'Dry run: no derived files deleted. Pass --force-prune-derived (with --prune-derived) to delete.');
 
         Log::warning('Media expired derived files detected.', [
@@ -401,11 +415,12 @@ final class MediaCleanupCommand extends Command
         }
 
         $removed = 0;
+        $scanDirectorySet = array_fill_keys($scanDirectories, true);
 
         foreach ($scanned['directories'] as $disk => $directories) {
             $candidates = array_filter(
                 array_keys($directories),
-                fn (string $path): bool => ! isset($nonEmpty[$disk][$path]) && $this->isUnderScannedDirectories($path, $scanDirectories),
+                fn (string $path): bool => ! isset($nonEmpty[$disk][$path]) && $this->isUnderScannedDirectories($path, $scanDirectorySet),
             );
             usort($candidates, static fn (string $left, string $right): int => substr_count($right, '/') <=> substr_count($left, '/'));
 
@@ -453,11 +468,30 @@ final class MediaCleanupCommand extends Command
     }
 
     /**
-     * @param  array<int, string>  $scanDirectories
+     * Whether the path is one of the directories or sits below one.
+     *
+     * The directories are keyed by path so each check costs one hash lookup
+     * per ancestor level instead of a scan over every directory.
+     *
+     * @param  array<string, true>  $scanDirectories  Directory set keyed by path.
      */
     private function isUnderScannedDirectories(string $file, array $scanDirectories): bool
     {
-        return array_any($scanDirectories, fn (string $directory): bool => $file === $directory || str_starts_with($file, $directory.'/'));
+        $candidate = $file;
+
+        while (true) {
+            if (isset($scanDirectories[$candidate])) {
+                return true;
+            }
+
+            $parent = dirname($candidate);
+
+            if ($parent === $candidate || $parent === '.') {
+                return false;
+            }
+
+            $candidate = $parent;
+        }
     }
 
     /**
