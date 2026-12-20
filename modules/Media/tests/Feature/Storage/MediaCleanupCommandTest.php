@@ -99,6 +99,21 @@ describe('media:cleanup', function (): void {
             ->and(Storage::disk('public')->directoryExists('conversions/01orphanid'))->toBeFalse();
     });
 
+    it('prunes directories emptied by orphan and derived deletion in the same run', function (): void {
+        $media = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+        Storage::disk('public')->put('avatars/tmp/only-orphan.webp', 'orphan');
+
+        $derivedPath = 'conversions/derived/'.$media->id.'/w32-expired0.webp';
+        Storage::disk('public')->put($derivedPath, 'expired');
+        touch(Storage::disk('public')->path($derivedPath), now()->subDays(40)->getTimestamp());
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true, '--prune-empty-directories' => true])->assertSuccessful();
+
+        expect(Storage::disk('public')->directoryExists('avatars/tmp'))->toBeFalse()
+            ->and(Storage::disk('public')->directoryExists('conversions/derived/'.$media->id))->toBeFalse();
+    });
+
     it('prunes expired derived files only with force and prune-derived', function (): void {
         $media = MediaFactory::new()->public()->createOne();
         Storage::disk('public')->put($media->getPath() ?? '', 'original');

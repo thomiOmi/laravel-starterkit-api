@@ -459,11 +459,12 @@ final readonly class ConversionService
         $resolved = [];
 
         // The engine works on the concrete definition: a custom implementation
-        // of the contract is not something it can generate.
+        // of the contract is not something it can generate, and silently
+        // dropping it would lose the conversion without any signal.
         foreach ($definitions as $name => $definition) {
-            if ($definition instanceof Conversion) {
-                $resolved[$name] = $definition;
-            }
+            throw_unless($definition instanceof Conversion, RuntimeException::class, "The conversion definition [{$name}] must be an instance of ".Conversion::class.'.');
+
+            $resolved[$name] = $definition;
         }
 
         return $resolved;

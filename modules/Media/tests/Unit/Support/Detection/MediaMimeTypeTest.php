@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\UploadedFile;
+use Modules\Media\Exceptions\MediaUploadRejected;
 use Modules\Media\Support\Detection\MediaMimeType;
 
 covers(MediaMimeType::class);
@@ -26,6 +27,17 @@ describe('MediaMimeType support', function (): void {
             ->and(MediaMimeType::isBlocked('image/svg+xml'))->toBeTrue()
             ->and(MediaMimeType::isBlocked('image/jpeg'))->toBeFalse()
             ->and(MediaMimeType::isBlocked('application/pdf'))->toBeFalse();
+    });
+
+    it('rejects unacceptable files with the upload rejection exception', function (): void {
+        // Keep the fake instances alive: the temp files are removed with them.
+        $blocked = UploadedFile::fake()->createWithContent('page.jpg', '<html><body>hi</body></html>');
+        $mismatch = UploadedFile::fake()->createWithContent('photo.png', 'hello world');
+
+        expect(fn (): string => MediaMimeType::detectOrFail($blocked->getPathname(), 'page.jpg'))
+            ->toThrow(MediaUploadRejected::class)
+            ->and(fn (): string => MediaMimeType::detectOrFail($mismatch->getPathname(), 'photo.png'))
+            ->toThrow(MediaUploadRejected::class);
     });
 
     it('matches extensions against sniffed mimes and fails open on unknowns', function (): void {

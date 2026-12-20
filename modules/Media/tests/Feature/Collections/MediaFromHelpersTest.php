@@ -56,6 +56,20 @@ describe('Media from helpers', function (): void {
             ->toThrow(InvalidArgumentException::class);
     });
 
+    it('stops copying an oversized disk source at the configured cap', function (): void {
+        config(['media.limits.max_file_size' => 1024, 'media.limits.max_file_size_by_type' => []]);
+        Storage::disk('local')->put('large.bin', str_repeat('a', 64 * 1024));
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model
+        {
+            use InteractsWithMedia;
+        });
+        $owner->setAttribute('id', (string) Str::ulid());
+        $owner->exists = true;
+
+        expect(fn (): mixed => $owner->addMediaFromDisk('large.bin', 'local'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
     it('stops copying an oversized stream at the configured cap', function (): void {
         config(['media.limits.max_file_size' => 1024, 'media.limits.max_file_size_by_type' => []]);
         $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model

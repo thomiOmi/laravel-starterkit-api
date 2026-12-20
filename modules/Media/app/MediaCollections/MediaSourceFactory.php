@@ -39,12 +39,14 @@ final readonly class MediaSourceFactory
 
         throw_unless(is_resource($stream), InvalidArgumentException::class, "File not found at {$key} on disk {$disk}.");
 
-        $tempPath = $this->tempPathFromStream($stream);
-        fclose($stream);
-
-        return ($this->adder)(new UploadedFile($tempPath, basename($key), self::mimeTypeOfPath($tempPath), null, true))
-            ->markOwnedTempPath($tempPath)
-            ->markDiskSource($disk, $key);
+        try {
+            // Same capped materialization as every other source: a huge object
+            // must not fill the temporary disk before the size guard runs.
+            return $this->fromTempSource('', basename($key), [], $stream)
+                ->markDiskSource($disk, $key);
+        } finally {
+            fclose($stream);
+        }
     }
 
     /**
@@ -141,13 +143,5 @@ final readonly class MediaSourceFactory
         $mime = @mime_content_type($path);
 
         return is_string($mime) && $mime !== '' ? $mime : 'application/octet-stream';
-    }
-
-    /**
-     * @param  resource  $stream
-     */
-    private function tempPathFromStream(mixed $stream): string
-    {
-        return TemporaryFiles::fromStream($stream, 'media-source');
     }
 }
