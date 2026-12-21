@@ -204,4 +204,4 @@ jobs:
       run: |
         vendor/bin/pest --parallel modules/Media/tests/Feature/Conversion
         vendor/bin/pest --parallel modules/Media/tests/Feature/Responsive
-        vendor/bin/pest --parallel modules/Media/tests/Feature/Http/MediaModifierTest.php
+        vendor/bin/pest --parallel modules/Media/tests/Feature/Modifier
