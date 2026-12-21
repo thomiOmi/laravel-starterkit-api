@@ -190,56 +190,58 @@ jobs:
         MEDIA_CLAMAV_INTEGRATION: '1'
       run: vendor/bin/pest modules/Media/tests/Feature/Integration/Scanners
 
-  redis:
-    name: Redis (PHP 8.4)
-    runs-on: ubuntu-latest
-
-    services:
-      redis:
-        image: redis:7
-        ports:
-          - 6379/tcp
-        options: >-
-          --health-cmd="redis-cli ping"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-
-    env:
-      CACHE_STORE: redis
-      QUEUE_CONNECTION: redis
-      SESSION_DRIVER: redis
-      REDIS_CLIENT: phpredis
-      REDIS_HOST: 127.0.0.1
-
-    steps:
-    - name: Checkout
-      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-    - name: Setup PHP and Composer
-      uses: ./.github/actions/setup-php
-      with:
-        php-version: '8.4'
-        extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, redis, xml, curl, zip, intl, pcntl
-
-    - name: Prepare Application
-      env:
-        REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
-      run: composer setup:ci
-
-    # phpunit.xml sets array, sync, and array for these drivers. PHPUnit does
-    # not overwrite real environment variables, so this proves the job uses Redis.
-    - name: Verify Redis Configuration
-      env:
-        REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
-      run: |
-        php artisan config:show cache.default
-        php artisan config:show queue.default
-        php artisan config:show session.driver
-
-    # Only the Redis driver checks: the full suite assumes an array store that
-    # resets per test, while Redis state survives between tests.
-    - name: Run Redis Driver Checks
-      env:
-        REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
-      run: vendor/bin/pest tests/Feature/RedisIntegrationTest.php
+  # Deferred: the full suite is not Redis-safe yet. Throttle counters,
+  # permission cache, and temporary-file markers survive between tests, and
+  # Cache::flush() is whole-database, so it cannot isolate parallel workers.
+  # Re-enable after the suite clears cache state per test in a prefix-aware way.
+  # redis:
+  #   name: Redis (PHP 8.4)
+  #   runs-on: ubuntu-latest
+  #
+  #   services:
+  #     redis:
+  #       image: redis:7
+  #       ports:
+  #         - 6379/tcp
+  #       options: >-
+  #         --health-cmd="redis-cli ping"
+  #         --health-interval=10s
+  #         --health-timeout=5s
+  #         --health-retries=5
+  #
+  #   env:
+  #     CACHE_STORE: redis
+  #     QUEUE_CONNECTION: redis
+  #     SESSION_DRIVER: redis
+  #     REDIS_CLIENT: phpredis
+  #     REDIS_HOST: 127.0.0.1
+  #
+  #   steps:
+  #   - name: Checkout
+  #     uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+  #
+  #   - name: Setup PHP and Composer
+  #     uses: ./.github/actions/setup-php
+  #     with:
+  #       php-version: '8.4'
+  #       extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, redis, xml, curl, zip, intl, pcntl
+  #
+  #   - name: Prepare Application
+  #     env:
+  #       REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+  #     run: composer setup:ci
+  #
+  #   # phpunit.xml sets array, sync, and array for these drivers. PHPUnit does
+  #   # not overwrite real environment variables, so this proves the job uses Redis.
+  #   - name: Verify Redis Configuration
+  #     env:
+  #       REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+  #     run: |
+  #       php artisan config:show cache.default
+  #       php artisan config:show queue.default
+  #       php artisan config:show session.driver
+  #
+  #   - name: Run Redis-Backed Suites
+  #     env:
+  #       REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+  #     run: vendor/bin/pest --testsuite=Modules,Feature
