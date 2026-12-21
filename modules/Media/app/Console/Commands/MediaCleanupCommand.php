@@ -424,8 +424,17 @@ final class MediaCleanupCommand extends Command
             );
             usort($candidates, static fn (string $left, string $right): int => substr_count($right, '/') <=> substr_count($left, '/'));
 
+            $storage = Storage::disk($disk);
+
             foreach ($candidates as $path) {
-                if (Storage::disk($disk)->deleteDirectory($path)) {
+                // A writer may store a file after the scan. deleteDirectory
+                // removes the whole subtree, so the directory is re-checked
+                // right before deleting instead of trusting the snapshot.
+                if ($storage->allFiles($path) !== []) {
+                    continue;
+                }
+
+                if ($storage->deleteDirectory($path)) {
                     $removed++;
                 }
             }
