@@ -395,6 +395,7 @@ describe('media:cleanup', function (): void {
 
         $disk = Storage::disk('public');
         $disk->makeDirectory('avatars/late');
+
         $adapter = $disk->getAdapter();
 
         $racingAdapter = Mockery::mock($adapter)->makePartial();
@@ -449,8 +450,7 @@ describe('media:cleanup', function (): void {
         Storage::set('public', $disk);
 
         expect(fn (): int => artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true])->run())
-            ->toThrow(RuntimeException::class, 'storage unavailable');
-
-        expect(Storage::disk('local')->allFiles('media-temp'))->toBeEmpty();
+            ->toThrow(RuntimeException::class, 'storage unavailable')
+            ->and(Storage::disk('local')->allFiles('media-temp'))->toBeEmpty();
     });
 });

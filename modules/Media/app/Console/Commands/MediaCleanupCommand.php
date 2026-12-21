@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\Media\Console\Commands;
 
+use Generator;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -533,9 +534,9 @@ final class MediaCleanupCommand extends Command
      * Stream the entries of a scan dataset file.
      *
      * @param  string  $spoolPath  Spool file written by scanStorage.
-     * @return \Generator<int, array{disk: string, path: string, modifiedAt: int|null}>
+     * @return Generator<int, array{disk: string, path: string, modifiedAt: int|null}>
      */
-    private function readScanSpool(string $spoolPath): \Generator
+    private function readScanSpool(string $spoolPath): Generator
     {
         $handle = fopen($spoolPath, 'rb');
 

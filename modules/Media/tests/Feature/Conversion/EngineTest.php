@@ -246,8 +246,9 @@ describe('media phase 4 conversion engine', function (): void {
 
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne();
 
-        expect(fn (): mixed => (new GenerateConversionJob((string) $media->id, 'custom'))->handle(resolve(ConversionService::class)))
-            ->not->toThrow(MediaConversionDefinitionRejected::class);
+        expect(function () use ($media): void {
+            new GenerateConversionJob((string) $media->id, 'custom')->handle(resolve(ConversionService::class));
+        })->not->toThrow(MediaConversionDefinitionRejected::class);
     });
 
     it('isolates the shared source copy between definitions in one batch', function (): void {

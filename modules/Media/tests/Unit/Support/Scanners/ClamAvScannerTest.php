@@ -87,8 +87,9 @@ describe('ClamAV scanner protocol', function (): void {
         throw_unless(is_resource($stream), RuntimeException::class, 'Could not open the wrapper stream.');
 
         try {
-            expect(fn (): mixed => ClamAvScanner::writeAll($stream, 'payload'))
-                ->toThrow(RuntimeException::class, 'The ClamAV connection was lost while sending the file.');
+            expect(function () use ($stream): void {
+                ClamAvScanner::writeAll($stream, 'payload');
+            })->toThrow(RuntimeException::class, 'The ClamAV connection was lost while sending the file.');
         } finally {
             fclose($stream);
         }
@@ -115,12 +116,12 @@ final class FailingReadStream
 
     private int $reads = 0;
 
-    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    public function stream_open(): bool
     {
         return true;
     }
 
-    public function stream_read(int $count): string|false
+    public function stream_read(): string|false
     {
         $this->reads++;
 
@@ -131,8 +132,6 @@ final class FailingReadStream
     {
         return false;
     }
-
-    public function stream_close(): void {}
 }
 
 /** Stream that accepts at most three bytes per write. */
@@ -144,7 +143,7 @@ final class PartialWriteStream
     /** @var resource|null */
     public $context;
 
-    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    public function stream_open(): bool
     {
         self::$written = [];
 
@@ -158,8 +157,6 @@ final class PartialWriteStream
 
         return strlen($chunk);
     }
-
-    public function stream_close(): void {}
 }
 
 /** Stream that accepts no bytes at all. */
@@ -168,15 +165,13 @@ final class StalledWriteStream
     /** @var resource|null */
     public $context;
 
-    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    public function stream_open(): bool
     {
         return true;
     }
 
-    public function stream_write(string $data): int
+    public function stream_write(): int
     {
         return 0;
     }
-
-    public function stream_close(): void {}
 }
