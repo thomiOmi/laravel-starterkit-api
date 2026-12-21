@@ -24,6 +24,7 @@ use Modules\Media\Services\ConversionService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Tests\Feature\Support\CustomConversionDefinitionFake;
 use Modules\Media\Tests\Feature\Support\CustomGenerateConversionJob;
+use Modules\Media\Tests\Feature\Support\MutatingImageGeneratorFake;
 
 covers(ConversionService::class);
 
@@ -198,6 +199,51 @@ describe('media phase 4 conversion engine', function (): void {
 
         expect($media->exists)->toBeTrue()
             ->and(Media::query()->whereKey($media->id)->exists())->toBeTrue();
+    });
+
+    it('fails when the source cannot be copied completely', function (): void {
+        $owner = phase4Owner();
+        $media = MediaFactory::new()->forModel($owner)->createOne(['mime_type' => 'image/jpeg']);
+        Storage::disk($media->disk)->put($media->getPath() ?? '', '0123456789');
+
+        $disk = Mockery::mock(Storage::disk('public'))->makePartial();
+        $disk->shouldReceive('size')->andReturn(100);
+        Storage::set('public', $disk);
+
+        expect(fn (): array => resolve(ConversionService::class)->generate($media))
+            ->toThrow(RuntimeException::class, 'Media file could not be read completely.');
+    });
+
+    it('isolates the shared source copy between definitions in one batch', function (): void {
+        config(['media.image_generators' => [MutatingImageGeneratorFake::class]]);
+        MutatingImageGeneratorFake::$seen = [];
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('default');
+            }
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('first')->performOnCollections('default');
+                $this->addMediaConversion('second')->performOnCollections('default');
+            }
+        });
+        $owner->setAttribute('id', (string) Str::ulid());
+
+        $media = MediaFactory::new()->forModel($owner)->createOne(['mime_type' => 'image/jpeg']);
+        Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('photo.jpg', 20, 20)->getContent());
+
+        resolve(ConversionService::class)->generate($media);
+
+        $seen = MutatingImageGeneratorFake::$seen;
+
+        // Both definitions must have received identical, unmutated contents.
+        expect($seen)->toHaveCount(2)
+            ->and(array_unique($seen))->toHaveCount(1);
     });
 
     it('honours an explicit queued mode against the sync default', function (): void {

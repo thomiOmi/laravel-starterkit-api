@@ -30,6 +30,17 @@ describe('GET /api/v1/media/{media}/file', function (): void {
         Storage::disk($media->disk)->assertExists($media->getPath() ?? '');
     });
 
+    it('marks streamed files as no-sniff and no-store', function (): void {
+        $media = MediaFactory::new()->createOne(['mime_type' => 'image/png']);
+        Storage::disk($media->disk)->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('private.png')->getContent());
+
+        $response = $this->get($media->signedUrl(15));
+
+        $response->assertOk();
+        expect($response->headers->get('X-Content-Type-Options'))->toBe('nosniff')
+            ->and($response->headers->get('Cache-Control'))->toContain('no-store');
+    });
+
     it('streams non-image files with their stored mime type', function (): void {
         $media = MediaFactory::new()->createOne([
             'file_name' => 'document.pdf',

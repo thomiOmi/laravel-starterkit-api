@@ -15,6 +15,10 @@ it('ships the documented media defaults', function (): void {
         ->and(config('media.downloader.timeout', 10))->toBe(10)
         ->and(config('media.downloader.allow_http', false))->toBeFalse()
         ->and(config('media.scanner.enabled'))->toBeTrue()
+        ->and(config('media.derived.max_files_per_media'))->toBe(20)
+        ->and(config('media.responsive.widths'))->toBe([320, 640, 1024, 1600])
+        ->and(config('media.urls.temporary_lifetime'))->toBe(10)
+        ->and(config('media.placeholder.enabled'))->toBeFalse()
         ->and(config('media.limits.image.animated_scan_bytes', 0))
         ->toBeGreaterThanOrEqual(config('media.limits.max_file_size', 1024 * 1024 * 10));
 });
