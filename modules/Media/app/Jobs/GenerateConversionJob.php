@@ -12,6 +12,7 @@ use Illuminate\Queue\Attributes\Tries;
 use Illuminate\Support\Facades\Log;
 use Modules\Media\Contracts\GeneratesConversion;
 use Modules\Media\Events\MediaProcessingFailed;
+use Modules\Media\Exceptions\MediaConversionDefinitionRejected;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
 use Throwable;
@@ -68,6 +69,16 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
             $definitions = $generator->definitionsFor($fresh);
 
             $generator->reportProcessingFailure($fresh, $generator->configuredNames($fresh, $definitions));
+        } catch (MediaConversionDefinitionRejected $mediaConversionDefinitionRejected) {
+            // A rejected definition is deterministic: a retry cannot change
+            // it. The failure is reported and the job ends without one.
+            event(new MediaProcessingFailed($media, $mediaConversionDefinitionRejected->getMessage()));
+
+            Log::error('Media conversion job failed: definition rejected.', [
+                'media_id' => $this->mediaId,
+                'conversion' => $this->conversionName,
+                'error' => $mediaConversionDefinitionRejected->getMessage(),
+            ]);
         } catch (Throwable $throwable) {
             event(new MediaProcessingFailed($media, $throwable->getMessage()));
 
