@@ -9,7 +9,7 @@
     ],
     "license": "MIT",
     "require": {
-        "php": ">=8.4.1",
+        "php": "^8.4 || ^8.5",
         "ext-intl": "*",
         "ext-pdo": "*",
         "intervention/image": "^4.4.3",
@@ -88,6 +88,9 @@
         "lint:check": [
             "@php vendor/bin/pint --parallel --test"
         ],
+        "lint:autoload": [
+            "@composer dump-autoload --optimize --strict-psr --strict-ambiguous"
+        ],
         "types:check": [
             "@php vendor/bin/phpstan analyse --memory-limit=512M"
         ],
@@ -162,6 +165,7 @@
         "lint": "Automatically fix code style using Laravel Pint",
         "lint:staged": "Auto-fix code style for staged files (pre-commit)",
         "lint:check": "Check code style without modifications",
+        "lint:autoload": "Check that every class maps to its PSR-4 path and no class is ambiguous",
         "types:check": "Run PHPStan static analysis",
         "test": "Run the test suite (unit and feature tests)",
         "test:coverage": "Run the test suite with Xdebug coverage enabled",
@@ -197,9 +201,6 @@
             "php-http/discovery": true,
             "phpstan/extension-installer": true,
             "wikimedia/composer-merge-plugin": true
-        },
-        "platform": {
-            "php": "8.4.1"
         }
     },
     "minimum-stability": "stable",

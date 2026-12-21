@@ -33,13 +33,22 @@ body:
     validations:
       required: true
   - type: textarea
+    id: logs
+    attributes:
+      label: Error output or logs
+      description: Paste the relevant error output. Remove secrets, tokens, and personal data first.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
     id: environment
     attributes:
       label: Environment
-      description: PHP version, database, web server, and any relevant configuration.
+      description: PHP version, database, web server, and any relevant configuration. Add the OS only when the issue depends on the filesystem or terminal, and list service versions (database, Redis, ClamAV, Imagick) only when they are involved.
       placeholder: |
         PHP 8.4
         MySQL 8.0
+        Redis 7 (only when relevant)
     validations:
       required: true
   - type: checkboxes
@@ -49,4 +58,4 @@ body:
       options:
         - label: I checked existing issues for a duplicate
           required: true
-        - label: I am using the latest release
+        - label: I checked this on the latest release or on main
