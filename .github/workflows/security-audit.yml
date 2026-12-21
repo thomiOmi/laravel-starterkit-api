@@ -30,4 +30,4 @@ jobs:
         coverage: none
 
     - name: Check for Known Vulnerabilities
-      run: composer audit --abandoned=report
+      run: composer audit --locked --abandoned=report

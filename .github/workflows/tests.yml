@@ -237,7 +237,9 @@ jobs:
         php artisan config:show queue.default
         php artisan config:show session.driver
 
-    - name: Run Redis-Backed Suites
+    # Only the Redis driver checks: the full suite assumes an array store that
+    # resets per test, while Redis state survives between tests.
+    - name: Run Redis Driver Checks
       env:
         REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
-      run: vendor/bin/pest --parallel --testsuite=Modules,Feature
+      run: vendor/bin/pest tests/Feature/RedisIntegrationTest.php
