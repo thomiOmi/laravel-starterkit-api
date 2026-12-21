@@ -19,7 +19,7 @@ body:
       label: Proposed solution
       description: How should the kit address the problem? Keep the kit minimal and Laravel-native in mind.
     validations:
-      required: true
+      required: false
   - type: textarea
     id: alternatives
     attributes:

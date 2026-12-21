@@ -29,35 +29,14 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
-      with:
-        php-version: ${{ matrix.php-versions }}
-        extensions: mbstring, dom, fileinfo, pdo_sqlite, xml, curl, zip, intl, pcntl
-        coverage: none
-        ini-values: |
-          memory_limit=-1
-
-    - name: Get Composer Cache Directory
-      id: composer-cache
-      shell: bash
-      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-    - name: Cache Composer Dependencies
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-        restore-keys: ${{ runner.os }}-composer-
-
     - name: Validate composer.json
       run: composer validate --strict
 
-    - name: Install Composer Dependencies
-      run: composer install --no-progress --prefer-dist --optimize-autoloader
-
-    - name: Check for Known Vulnerabilities
-      run: composer audit --abandoned=report
+    - name: Setup PHP and Composer
+      uses: ./.github/actions/setup-php
+      with:
+        php-version: ${{ matrix.php-versions }}
+        extensions: mbstring, dom, fileinfo, pdo_sqlite, imagick, xml, curl, zip, intl, pcntl
 
     - name: Prepare Application
       run: composer setup:ci
@@ -132,29 +111,12 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-    - name: Setup PHP
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+
+    - name: Setup PHP and Composer
+      uses: ./.github/actions/setup-php
       with:
         php-version: '8.4'
-        extensions: mbstring, dom, fileinfo, gd, pdo_mysql, pdo_pgsql, xml, curl, zip, intl, pcntl
-        coverage: none
-        ini-values: |
-          memory_limit=-1
-
-    - name: Get Composer Cache Directory
-      id: composer-cache
-      shell: bash
-      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-    - name: Cache Composer Dependencies
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-        restore-keys: ${{ runner.os }}-composer-
-
-    - name: Install Composer Dependencies
-      run: composer install --no-progress --prefer-dist --optimize-autoloader
+        extensions: mbstring, dom, fileinfo, gd, pdo_mysql, pdo_pgsql, imagick, xml, curl, zip, intl, pcntl
 
     - name: Prepare Application
       run: composer setup:ci
@@ -173,29 +135,11 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+    - name: Setup PHP and Composer
+      uses: ./.github/actions/setup-php
       with:
         php-version: '8.4'
         extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, xml, curl, zip, intl, pcntl
-        coverage: none
-        ini-values: |
-          memory_limit=-1
-
-    - name: Get Composer Cache Directory
-      id: composer-cache
-      shell: bash
-      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-    - name: Cache Composer Dependencies
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-        restore-keys: ${{ runner.os }}-composer-
-
-    - name: Install Composer Dependencies
-      run: composer install --no-progress --prefer-dist --optimize-autoloader
 
     - name: Prepare Application
       run: composer setup:ci
@@ -220,29 +164,11 @@ jobs:
     - name: Checkout
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-    - name: Setup PHP
-      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+    - name: Setup PHP and Composer
+      uses: ./.github/actions/setup-php
       with:
         php-version: '8.4'
-        extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, xml, curl, zip, intl, pcntl
-        coverage: none
-        ini-values: |
-          memory_limit=-1
-
-    - name: Get Composer Cache Directory
-      id: composer-cache
-      shell: bash
-      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
-
-    - name: Cache Composer Dependencies
-      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
-      with:
-        path: ${{ steps.composer-cache.outputs.dir }}
-        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
-        restore-keys: ${{ runner.os }}-composer-
-
-    - name: Install Composer Dependencies
-      run: composer install --no-progress --prefer-dist --optimize-autoloader
+        extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, xml, curl, zip, intl, pcntl
 
     - name: Prepare Application
       run: composer setup:ci
@@ -263,3 +189,59 @@ jobs:
       env:
         MEDIA_CLAMAV_INTEGRATION: '1'
       run: vendor/bin/pest modules/Media/tests/Feature/Integration/Scanners
+
+  # Deferred: the full suite is not Redis-safe yet. Throttle counters,
+  # permission cache, and temporary-file markers survive between tests, and
+  # Cache::flush() is whole-database, so it cannot isolate parallel workers.
+  # Re-enable after the suite clears cache state per test in a prefix-aware way.
+  # redis:
+  #   name: Redis (PHP 8.4)
+  #   runs-on: ubuntu-latest
+  #
+  #   services:
+  #     redis:
+  #       image: redis:7
+  #       ports:
+  #         - 6379/tcp
+  #       options: >-
+  #         --health-cmd="redis-cli ping"
+  #         --health-interval=10s
+  #         --health-timeout=5s
+  #         --health-retries=5
+  #
+  #   env:
+  #     CACHE_STORE: redis
+  #     QUEUE_CONNECTION: redis
+  #     SESSION_DRIVER: redis
+  #     REDIS_CLIENT: phpredis
+  #     REDIS_HOST: 127.0.0.1
+  #
+  #   steps:
+  #   - name: Checkout
+  #     uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+  #
+  #   - name: Setup PHP and Composer
+  #     uses: ./.github/actions/setup-php
+  #     with:
+  #       php-version: '8.4'
+  #       extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, redis, xml, curl, zip, intl, pcntl
+  #
+  #   - name: Prepare Application
+  #     env:
+  #       REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+  #     run: composer setup:ci
+  #
+  #   # phpunit.xml sets array, sync, and array for these drivers. PHPUnit does
+  #   # not overwrite real environment variables, so this proves the job uses Redis.
+  #   - name: Verify Redis Configuration
+  #     env:
+  #       REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+  #     run: |
+  #       php artisan config:show cache.default
+  #       php artisan config:show queue.default
+  #       php artisan config:show session.driver
+  #
+  #   - name: Run Redis-Backed Suites
+  #     env:
+  #       REDIS_PORT: ${{ job.services.redis.ports['6379'] }}
+  #     run: vendor/bin/pest --testsuite=Modules,Feature

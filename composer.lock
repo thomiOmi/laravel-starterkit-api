@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "638e73bb35bdaef18b99259b0dd848c7",
+    "content-hash": "7da9dcae2eba9bac3d451a788e1f7464",
     "packages": [
         {
             "name": "brick/math",
@@ -10049,7 +10049,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-04T09:27:29+00:00",
+            "published-time": "2026-12-04T09:28:08+00:00"
         },
         {
             "name": "phpstan/phpstan-deprecation-rules",
@@ -12441,13 +12442,10 @@
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.4.1",
+        "php": "^8.4 || ^8.5",
         "ext-intl": "*",
         "ext-pdo": "*"
     },
     "platform-dev": {},
-    "platform-overrides": {
-        "php": "8.4.1"
-    },
     "plugin-api-version": "2.11.0"
 }

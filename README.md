@@ -32,6 +32,15 @@ Opinionated Laravel 13 starter kit for building scalable APIs. Modular architect
 | Static Analysis | PHPStan level max |
 | Code Style | Laravel Pint |
 
+## Prerequisites
+
+- PHP 8.4 or 8.5 with the `intl` and `pdo` extensions, matching `require` in [composer.json](composer.json)
+- Composer
+- `pdo_sqlite` when you keep the default SQLite database from `.env.example`
+- Run `composer check-platform-reqs` to confirm that your machine satisfies every requirement
+
+The adopter walkthrough in [docs/getting-started.md](docs/getting-started.md) covers install in more detail.
+
 ## Quick Start
 
 ```bash
