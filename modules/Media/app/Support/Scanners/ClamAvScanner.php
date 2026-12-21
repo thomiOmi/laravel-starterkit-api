@@ -62,7 +62,12 @@ final readonly class ClamAvScanner implements MediaScanner
     /**
      * Read the file in bounded chunks for the INSTREAM protocol.
      *
+     * An empty read at EOF ends the stream, but a failed read must abort the
+     * scan: otherwise a truncated stream could still be answered with OK.
+     *
      * @return iterable<int, string>
+     *
+     * @throws RuntimeException When the file cannot be read.
      */
     public static function streamChunks(string $realPath): iterable
     {
@@ -74,7 +79,9 @@ final readonly class ClamAvScanner implements MediaScanner
             while (! feof($handle)) {
                 $chunk = fread($handle, self::CHUNK_BYTES);
 
-                if (! is_string($chunk) || $chunk === '') {
+                throw_if($chunk === false, RuntimeException::class, 'The file could not be read while scanning.');
+
+                if ($chunk === '') {
                     break;
                 }
 
@@ -107,8 +114,29 @@ final readonly class ClamAvScanner implements MediaScanner
      */
     private function send(mixed $stream, string $payload): void
     {
-        $written = fwrite($stream, $payload);
+        self::writeAll($stream, $payload);
+    }
 
-        throw_if($written === false, RuntimeException::class, 'The ClamAV connection was lost while sending the file.');
+    /**
+     * Write the whole payload, retrying short writes.
+     *
+     * A stream may accept only part of the payload, so the remainder is
+     * written again. A write that accepts nothing means the connection is
+     * gone: retrying would never make progress.
+     *
+     * @param  resource  $stream
+     */
+    public static function writeAll(mixed $stream, string $payload): void
+    {
+        $offset = 0;
+        $length = strlen($payload);
+
+        while ($offset < $length) {
+            $written = fwrite($stream, substr($payload, $offset));
+
+            throw_if(! is_int($written) || $written === 0, RuntimeException::class, 'The ClamAV connection was lost while sending the file.');
+
+            $offset += $written;
+        }
     }
 }
