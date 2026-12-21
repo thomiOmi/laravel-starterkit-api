@@ -6,28 +6,10 @@ use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Hash;
-use Laravel\Prompts\Prompt;
 use Modules\IAM\Database\Factories\UserFactory;
-use Modules\IAM\Database\Seeders\IAMSeeder;
 use Modules\IAM\Models\Role;
 use Modules\IAM\Models\User;
-
-final class InteractiveIamSeeder extends IAMSeeder
-{
-    protected function hasTerminal(): bool
-    {
-        return true;
-    }
-
-    public function run(): void
-    {
-        // Force the console prompt fallbacks so the tests drive the prompts
-        // through expectsQuestion regardless of the platform or terminal.
-        Prompt::fallbackWhen(true);
-
-        parent::run();
-    }
-}
+use Tests\Feature\Database\InteractiveIamSeeder;
 
 it('creates the demo accounts with the factory default password without a terminal', function (): void {
     artisanCommand($this, 'db:seed')->assertSuccessful();

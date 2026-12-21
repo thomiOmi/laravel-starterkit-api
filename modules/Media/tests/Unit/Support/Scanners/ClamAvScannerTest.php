@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\File;
 use Modules\Media\Support\Scanners\ClamAvScanner;
+use Modules\Media\Tests\Feature\Support\FailingReadStream;
+use Modules\Media\Tests\Feature\Support\PartialWriteStream;
+use Modules\Media\Tests\Feature\Support\StalledWriteStream;
 
 covers(ClamAvScanner::class);
 
@@ -105,73 +108,5 @@ function registerClamAvStreamWrapper(string $scheme, string $wrapper): void
 {
     if (! in_array($scheme, stream_get_wrappers(), true)) {
         stream_wrapper_register($scheme, $wrapper);
-    }
-}
-
-/** Stream that reads one chunk and then reports a read error. */
-final class FailingReadStream
-{
-    /** @var resource|null */
-    public $context;
-
-    private int $reads = 0;
-
-    public function stream_open(): bool
-    {
-        return true;
-    }
-
-    public function stream_read(): string|false
-    {
-        $this->reads++;
-
-        return $this->reads > 1 ? false : str_repeat('a', 4);
-    }
-
-    public function stream_eof(): bool
-    {
-        return false;
-    }
-}
-
-/** Stream that accepts at most three bytes per write. */
-final class PartialWriteStream
-{
-    /** @var list<string> */
-    public static array $written = [];
-
-    /** @var resource|null */
-    public $context;
-
-    public function stream_open(): bool
-    {
-        self::$written = [];
-
-        return true;
-    }
-
-    public function stream_write(string $data): int
-    {
-        $chunk = substr($data, 0, 3);
-        self::$written[] = $chunk;
-
-        return strlen($chunk);
-    }
-}
-
-/** Stream that accepts no bytes at all. */
-final class StalledWriteStream
-{
-    /** @var resource|null */
-    public $context;
-
-    public function stream_open(): bool
-    {
-        return true;
-    }
-
-    public function stream_write(): int
-    {
-        return 0;
     }
 }

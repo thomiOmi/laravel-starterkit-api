@@ -9,31 +9,10 @@ use Modules\IAM\Models\Role;
 use Modules\IAM\Models\User;
 use Nwidart\Modules\Contracts\RepositoryInterface;
 use Nwidart\Modules\Module;
-
-final class RecordingSeeder extends Seeder {}
-
-final class PreferredSeeder extends Seeder {}
-
-final class FallbackSeeder extends Seeder {}
-
-final class RecordingDatabaseSeeder extends DatabaseSeeder
-{
-    /** @var list<string> */
-    public static array $calls = [];
-
-    /**
-     * @param  array<int, string>|string  $class
-     * @param  array<string, mixed>  $parameters
-     */
-    public function call($class, $silent = false, array $parameters = []): static
-    {
-        foreach (is_array($class) ? $class : [$class] as $one) {
-            self::$calls[] = $one;
-        }
-
-        return $this;
-    }
-}
+use Tests\Feature\Database\FallbackSeeder;
+use Tests\Feature\Database\PreferredSeeder;
+use Tests\Feature\Database\RecordingDatabaseSeeder;
+use Tests\Feature\Database\RecordingSeeder;
 
 /**
  * @param  class-string<Seeder>  $seeder
