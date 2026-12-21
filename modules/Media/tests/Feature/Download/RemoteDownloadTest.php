@@ -59,7 +59,11 @@ describe('Media downloader', function (): void {
 
         $owner->addMediaFromUrl('https://example.com/image.jpg')->toMediaCollection('default');
 
-        expect($captured['curl'][CURLOPT_RESOLVE] ?? null)->toBe(['example.com:443:93.184.216.34']);
+        $curlOptions = $captured['curl'] ?? null;
+
+        expect($curlOptions)->toBeArray()
+            ->and(is_array($curlOptions) ? ($curlOptions[CURLOPT_RESOLVE] ?? null) : null)
+            ->toBe(['example.com:443:93.184.216.34']);
     });
 
     it('rejects a hostname resolving to loopback before any connection', function (): void {
