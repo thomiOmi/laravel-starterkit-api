@@ -235,6 +235,16 @@ final readonly class DefaultDownloader implements MediaDownloader
             return is_string($ipv4) && filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
         }
 
+        // The well-known NAT64 prefix (64:ff9b::/96) embeds an IPv4 address
+        // the same way, and the IPv6 range flags do not inspect it either.
+        $nat64Prefix = @inet_pton('64:ff9b::');
+
+        if (is_string($packed) && is_string($nat64Prefix) && strlen($packed) === 16 && str_starts_with($packed, substr($nat64Prefix, 0, 12))) {
+            $ipv4 = inet_ntop(substr($packed, 12));
+
+            return is_string($ipv4) && filter_var($ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+        }
+
         return false;
     }
 }

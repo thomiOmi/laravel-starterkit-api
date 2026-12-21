@@ -613,6 +613,11 @@ final readonly class ConversionService
             throw_if($copied !== (int) $expected, RuntimeException::class, 'Media file could not be read completely.');
 
             return $tempPath;
+        } catch (Throwable $throwable) {
+            // The partial copy is useless for a retry and would leak.
+            TemporaryFiles::delete($tempPath);
+
+            throw $throwable;
         } finally {
             fclose($stream);
         }

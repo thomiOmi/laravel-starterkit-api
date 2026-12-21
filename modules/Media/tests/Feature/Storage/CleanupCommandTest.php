@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
+use League\Flysystem\DirectoryListing;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\Conversions\Conversion;
@@ -387,5 +388,69 @@ describe('media:cleanup', function (): void {
             && str_contains((string) $event->message, 'Media records with missing files.')
             && ($event->context['count'] ?? null) === 1
             && ($event->context['media_ids'] ?? null) === [(string) $media->id]);
+    });
+
+    it('keeps a file created after the scan when pruning empty directories', function (): void {
+        MediaFactory::new()->public()->inCollection('avatars')->createOne();
+
+        $disk = Storage::disk('public');
+        $disk->makeDirectory('avatars/late');
+
+        $adapter = $disk->getAdapter();
+
+        $racingAdapter = Mockery::mock($adapter)->makePartial();
+        $racingAdapter->shouldReceive('listContents')->andReturnUsing(
+            function (string $location, bool $deep = false) use ($adapter, $disk): DirectoryListing {
+                $listing = $adapter->listContents($location, $deep);
+
+                $items = function () use ($listing, $disk): Generator {
+                    yield from $listing;
+                    // A writer stores a file after the scan consumed the listing.
+                    $disk->put('avatars/late/uploaded-after-scan.webp', 'late');
+                };
+
+                return new DirectoryListing($items());
+            }
+        );
+
+        $racingDisk = Mockery::mock($disk)->makePartial();
+        $racingDisk->shouldReceive('getAdapter')->andReturn($racingAdapter);
+        Storage::set('public', $racingDisk);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-empty-directories' => true])->assertSuccessful();
+
+        expect(Storage::disk('public')->exists('avatars/late/uploaded-after-scan.webp'))->toBeTrue();
+    });
+
+    it('handles a large listing through the scan dataset', function (): void {
+        $media = MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+
+        foreach (range(1, 120) as $index) {
+            Storage::disk('public')->put(sprintf('avatars/bulk/file-%03d.webp', $index), 'orphan');
+        }
+
+        artisanCommand($this, 'media:cleanup')
+            ->expectsOutputToContain('Found 120 orphan file(s):')
+            ->assertSuccessful();
+
+        // The scan dataset is temporary and must not survive the command.
+        expect(Storage::disk('local')->allFiles('media-temp'))->toBeEmpty();
+    });
+
+    it('removes the scan dataset when cleanup fails midway', function (): void {
+        $media = MediaFactory::new()->public()->createOne();
+        Storage::disk('public')->put($media->getPath() ?? '', 'original');
+        $derivedPath = 'conversions/derived/'.$media->id.'/w32-expired1.webp';
+        Storage::disk('public')->put($derivedPath, 'expired');
+        touch(Storage::disk('public')->path($derivedPath), now()->subDays(40)->getTimestamp());
+
+        $disk = Mockery::mock(Storage::disk('public'))->makePartial();
+        $disk->shouldReceive('delete')->once()->with($derivedPath)->andThrow(new RuntimeException('storage unavailable'));
+        Storage::set('public', $disk);
+
+        expect(fn (): int => artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-derived' => true])->run())
+            ->toThrow(RuntimeException::class, 'storage unavailable')
+            ->and(Storage::disk('local')->allFiles('media-temp'))->toBeEmpty();
     });
 });
