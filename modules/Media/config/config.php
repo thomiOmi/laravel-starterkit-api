@@ -203,9 +203,9 @@ return [
     | Both are code decisions with no env override. The default is a no-op;
     | implement MediaScanner to wire ClamAV or another engine.
     |
-    | In production a no-op or disabled scanner always fails the upload:
-    | running production without malware scanning is not supported. Use
-    | "enabled" only for local and testing.
+    | Outside local and testing a no-op or disabled scanner always fails the
+    | upload: running a shared environment without malware scanning is not
+    | supported. Use "enabled" only for local and testing.
     |
     | Supported: any MediaScanner implementation.
     |

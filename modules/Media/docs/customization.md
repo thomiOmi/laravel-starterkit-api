@@ -14,7 +14,7 @@ All keys live in `modules/Media/config/config.php` and are read as `media.*`.
 | `limits.max_file_size_by_type` | document 10 MB, audio 20 MB, video 50 MB | Per `MediaType` limit; a missing type (including `other` and `image`) uses `limits.max_file_size` |
 | `limits.allowed_extensions` | `null` | Final-extension allowlist; `null` disables it |
 | `limits.disallowed_extensions` | registry default | Rejected anywhere in the file name |
-| `limits.image.max_width` / `max_height` / `max_pixels` | 8000 / 8000 / 25 000 000 | Decompression-bomb limits (pixels) |
+| `limits.image.max_width` / `max_height` / `max_pixels` | 8000 / 8000 / 16 000 000 | Decompression-bomb limits (pixels) |
 | `limits.image.animated_scan_bytes` | `10 * 1024 * 1024` | Animation detection scan budget; keep it at least the image upload limit |
 
 PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply and can be lower.
@@ -69,8 +69,8 @@ Remote downloads reject loopback, private, link-local, and reserved addresses, i
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `image_generators` | raster generator | Ordered generators that turn a stored file into a decodable image |
-| `scanner.driver` | `NullScanner` | Malware scanner hook run before storing; `scanner.enabled` false skips scanning (warned in production), and enabled with a no-op scanner fails uploads in production |
-| `scanner.enabled` | `true` | Run the scanner; no env override. Production without a real scanner fails uploads |
+| `scanner.driver` | `NullScanner` | Malware scanner hook run before storing; a no-op scanner fails uploads outside local and testing |
+| `scanner.enabled` | `true` | Run the scanner; no env override. `false` uses the no-op scanner, so a shared environment without a real scanner fails uploads |
 | `jobs.generate_conversion` | `GenerateConversionJob` | Queued job for one named conversion |
 | `jobs.generate_responsive_images` | `GenerateResponsiveImagesJob` | Queued job for responsive siblings |
 

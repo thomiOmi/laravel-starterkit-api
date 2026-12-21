@@ -18,7 +18,7 @@ All Media lifecycle logs use structured context keys so they can be queried by l
 | warning | `Media responsive image generation failed.` | `media_id`, `conversion`, `error` | `GenerateResponsiveImagesAction` (per-width failure; siblings are optional) |
 | warning | `Media orphan files detected.` | `count`, `destructive`, `files` | `media:cleanup` |
 | warning | `Media expired derived files detected.` | `count`, `destructive`, `files`, `disks` | `media:cleanup --prune-derived` |
-| warning | `Media malware scanning is disabled: NullScanner is bound...` | _(none)_ | `MediaScanner` binding in production (once per process) |
+| exception (503 at the HTTP layer) | `Media malware scanning is disabled: NullScanner is bound...` | _(none)_ | `MediaManager::scanner()` outside local and testing with a no-op scanner |
 | warning | `Media records with missing files.` | `count`, `media_ids` | `media:cleanup` |
 | warning | `Media replacement cleanup incomplete.` | `media_id`, `old_disk`, `paths` | `UploadMediaAction` (single-file replacement; leftover files are orphans for `media:cleanup`) |
 | warning | `Media replacement cleanup failed.` | `media_id`, `old_disk`, `error` | `UploadMediaAction` (single-file replacement; the new file and row are kept) |
@@ -162,7 +162,7 @@ php artisan schedule:list
 ## Security and resource notes
 
 - Signed media URLs are bearer credentials until they expire. Never log them or share them outside the requesting client. The default lifetime is `media.urls.temporary_lifetime` (10 minutes), and `?expires=` is capped at 1440 minutes (`MediaShowRequest`).
-- The default malware scanner is a no-op (`NullScanner`). Production refuses uploads with it, so configure a real `MediaScanner` in every shared environment, including staging.
+- The default malware scanner is a no-op (`NullScanner`). Outside local and testing uploads are refused with it, so configure a real `MediaScanner` in every shared environment, including staging.
 - Image decoding is memory heavy. Keep the web and worker `memory_limit` above one maximum-size decode, watch `Media conversion failed.` warnings for decode limits, and keep `media.limits.image.max_pixels` (16000000 by default) aligned with that budget.
 
 ## Related docs

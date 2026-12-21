@@ -115,7 +115,7 @@ Permissions are `media.view`, `media.create`, `media.delete` (`PermissionEnum`),
 4. Custom media models and custom database connections are not supported yet (the `Media` model is concrete in the trait, actions, and provider bindings); morph maps are supported. Responsive sibling URLs are built from the conversion disk directly instead of through a custom `MediaUrlGenerator`.
 ## Tests
 
-Module tests live under `tests/Feature` and `tests/Unit` only. Feature tests are grouped by domain (`Http`, `Conversion`, `Responsive`, `Storage`, `Collections`), shared test doubles live in `tests/Feature/Support` with `Fake`/`Spy`/`Stub` suffixes, and unit tests mirror the `app` namespaces.
+Module tests live under `tests/Feature` and `tests/Unit` only. Feature tests are grouped by domain (list `tests/Feature` for the current groups, for example `Upload`, `Download`, `Conversion`, `Storage`, and `Collections`), shared test doubles live in `tests/Feature/Support` with `Fake`/`Spy`/`Stub` suffixes, and unit tests mirror the `app` namespaces.
 
 ## Documentation
 

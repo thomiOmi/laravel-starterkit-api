@@ -177,7 +177,7 @@ The signature is the credential: it grants access until it expires, regardless o
 
 ## On-demand modifiers
 
-`GET /api/v1/media/{media}/s/{modifiers}` (authenticated, `Gate::view`) generates and caches an anonymous conversion.
+`GET /api/v1/media/{media}/s/{modifiers}` (authenticated, `view` policy ability checked in `MediaModifierRequest`) generates and caches an anonymous conversion.
 
 - Size: `w_320`, `h_200`, `s_320x200`, combined with other keys as in `w_320,h_200,fit_cover,f_webp`. Only the IPX style is accepted; slash-style modifiers are rejected.
 - `fit_contain|cover|fill` (aliases `inside`, `outside`), `pos_center|top|bottom|left|right|top-left|...`.
