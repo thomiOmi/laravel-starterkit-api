@@ -18,6 +18,7 @@ use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Events\ConversionHasBeenCompleted;
+use Modules\Media\Exceptions\MediaConversionDefinitionRejected;
 use Modules\Media\Jobs\GenerateConversionJob;
 use Modules\Media\Models\Media;
 use Modules\Media\Services\ConversionService;
@@ -211,7 +212,42 @@ describe('media phase 4 conversion engine', function (): void {
         Storage::set('public', $disk);
 
         expect(fn (): array => resolve(ConversionService::class)->generate($media))
-            ->toThrow(RuntimeException::class, 'Media file could not be read completely.');
+            ->toThrow(RuntimeException::class, 'Media file could not be read completely.')
+            ->and(Storage::disk('local')->allFiles('media-temp'))->toBeEmpty();
+    });
+
+    it('records a rejected custom definition instead of releasing the job for a retry', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaCollections(): void
+            {
+                $this->addMediaCollection('gallery');
+            }
+
+            /** @return array<string, CustomConversionDefinitionFake> */
+            public function getMediaConversions(?Media $media = null): array
+            {
+                return ['custom' => new CustomConversionDefinitionFake];
+            }
+        });
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+        DB::table('users')->insert([
+            'id' => $ownerId,
+            'name' => 'Custom',
+            'email' => 'custom-job-'.uniqid().'@example.com',
+            'password' => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne();
+
+        expect(fn (): mixed => (new GenerateConversionJob((string) $media->id, 'custom'))->handle(resolve(ConversionService::class)))
+            ->not->toThrow(MediaConversionDefinitionRejected::class);
     });
 
     it('isolates the shared source copy between definitions in one batch', function (): void {

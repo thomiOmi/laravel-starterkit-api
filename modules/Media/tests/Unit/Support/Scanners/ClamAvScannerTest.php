@@ -59,4 +59,124 @@ describe('ClamAV scanner protocol', function (): void {
             return '';
         })->toThrow(RuntimeException::class, 'ClamAV daemon is unreachable');
     });
+
+    it('fails when the file cannot be read while streaming', function (): void {
+        registerClamAvStreamWrapper('clamavfailingread', FailingReadStream::class);
+
+        expect(fn (): array => iterator_to_array(ClamAvScanner::streamChunks('clamavfailingread://source'), false))
+            ->toThrow(RuntimeException::class, 'The file could not be read while scanning.');
+    });
+
+    it('writes the whole payload when the stream accepts it partially', function (): void {
+        registerClamAvStreamWrapper('clamavpartialwrite', PartialWriteStream::class);
+        $stream = fopen('clamavpartialwrite://daemon', 'wb');
+        throw_unless(is_resource($stream), RuntimeException::class, 'Could not open the wrapper stream.');
+
+        try {
+            ClamAvScanner::writeAll($stream, 'abcdefgh');
+        } finally {
+            fclose($stream);
+        }
+
+        expect(PartialWriteStream::$written)->toBe(['abc', 'def', 'gh']);
+    });
+
+    it('fails when the stream accepts no more bytes', function (): void {
+        registerClamAvStreamWrapper('clamavstalledwrite', StalledWriteStream::class);
+        $stream = fopen('clamavstalledwrite://daemon', 'wb');
+        throw_unless(is_resource($stream), RuntimeException::class, 'Could not open the wrapper stream.');
+
+        try {
+            expect(fn (): mixed => ClamAvScanner::writeAll($stream, 'payload'))
+                ->toThrow(RuntimeException::class, 'The ClamAV connection was lost while sending the file.');
+        } finally {
+            fclose($stream);
+        }
+    });
 });
+
+/**
+ * Register a test stream wrapper once per process.
+ *
+ * @param  class-string  $wrapper
+ */
+function registerClamAvStreamWrapper(string $scheme, string $wrapper): void
+{
+    if (! in_array($scheme, stream_get_wrappers(), true)) {
+        stream_wrapper_register($scheme, $wrapper);
+    }
+}
+
+/** Stream that reads one chunk and then reports a read error. */
+final class FailingReadStream
+{
+    /** @var resource|null */
+    public $context;
+
+    private int $reads = 0;
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_read(int $count): string|false
+    {
+        $this->reads++;
+
+        return $this->reads > 1 ? false : str_repeat('a', 4);
+    }
+
+    public function stream_eof(): bool
+    {
+        return false;
+    }
+
+    public function stream_close(): void {}
+}
+
+/** Stream that accepts at most three bytes per write. */
+final class PartialWriteStream
+{
+    /** @var list<string> */
+    public static array $written = [];
+
+    /** @var resource|null */
+    public $context;
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        self::$written = [];
+
+        return true;
+    }
+
+    public function stream_write(string $data): int
+    {
+        $chunk = substr($data, 0, 3);
+        self::$written[] = $chunk;
+
+        return strlen($chunk);
+    }
+
+    public function stream_close(): void {}
+}
+
+/** Stream that accepts no bytes at all. */
+final class StalledWriteStream
+{
+    /** @var resource|null */
+    public $context;
+
+    public function stream_open(string $path, string $mode, int $options, ?string &$openedPath): bool
+    {
+        return true;
+    }
+
+    public function stream_write(string $data): int
+    {
+        return 0;
+    }
+
+    public function stream_close(): void {}
+}
