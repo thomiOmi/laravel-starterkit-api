@@ -188,6 +188,7 @@ final readonly class ConversionService
         $this->initializeFlags($media);
         $tempPath = $sharedSource;
         $ownsSourceTemp = $tempPath === null;
+        $sourceCopy = null;
         $decodedPath = null;
         $started = false;
 
@@ -199,7 +200,15 @@ final readonly class ConversionService
             $generator = $this->resolveGenerator($media->mime_type);
             throw_unless($generator instanceof ImageGenerator, RuntimeException::class, 'No image generator supports this media type.');
 
-            $decodedPath = $generator->convert($tempPath, $conversion);
+            // The shared batch source belongs to every definition, so each
+            // generator gets its own copy: a generator that rewrites its
+            // input must not corrupt the definitions that follow.
+            if (! $ownsSourceTemp) {
+                $sourceCopy = TemporaryFiles::create('media-conversion');
+                throw_unless(File::copy($tempPath, $sourceCopy), RuntimeException::class, 'The conversion source could not be copied.');
+            }
+
+            $decodedPath = $generator->convert($sourceCopy ?? $tempPath, $conversion);
             $animated ??= $this->isAnimatedSource($media);
 
             // Only pay the extra resources of decoding every animation frame
@@ -259,6 +268,10 @@ final readonly class ConversionService
         } finally {
             if ($ownsSourceTemp && is_string($tempPath) && is_file($tempPath)) {
                 File::delete($tempPath);
+            }
+
+            if (is_string($sourceCopy) && $sourceCopy !== $decodedPath && is_file($sourceCopy)) {
+                File::delete($sourceCopy);
             }
 
             if (is_string($decodedPath) && $decodedPath !== $tempPath && is_file($decodedPath)) {
@@ -585,11 +598,21 @@ final readonly class ConversionService
         $path = $media->getPath();
         throw_unless(is_string($path) && $path !== '', RuntimeException::class, 'Media path is missing.');
 
-        $stream = Storage::disk($media->disk)->readStream($path);
+        $disk = Storage::disk($media->disk);
+        $stream = $disk->readStream($path);
         throw_unless(is_resource($stream), RuntimeException::class, 'Media file could not be read.');
 
+        $tempPath = TemporaryFiles::create('media-conversion');
+
         try {
-            return TemporaryFiles::fromStream($stream, 'media-conversion');
+            $copied = TemporaryFiles::writeStream($stream, $tempPath);
+            $expected = $disk->size($path);
+
+            // A short copy means the source failed midway: retrying the job is
+            // the right response, so this is an infrastructure failure.
+            throw_if($copied !== (int) $expected, RuntimeException::class, 'Media file could not be read completely.');
+
+            return $tempPath;
         } finally {
             fclose($stream);
         }

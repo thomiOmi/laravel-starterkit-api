@@ -205,3 +205,61 @@ jobs:
         vendor/bin/pest --parallel modules/Media/tests/Feature/Conversion
         vendor/bin/pest --parallel modules/Media/tests/Feature/Responsive
         vendor/bin/pest --parallel modules/Media/tests/Feature/Modifier
+
+  clamav:
+    name: ClamAV scanner
+    runs-on: ubuntu-latest
+
+    services:
+      clamav:
+        image: clamav/clamav:stable
+        ports:
+          - 3310:3310
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Setup PHP
+      uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+      with:
+        php-version: '8.4'
+        extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, xml, curl, zip, intl, pcntl
+        coverage: none
+        ini-values: |
+          memory_limit=-1
+
+    - name: Get Composer Cache Directory
+      id: composer-cache
+      shell: bash
+      run: echo "dir=$(composer config cache-files-dir)" >> $GITHUB_OUTPUT
+
+    - name: Cache Composer Dependencies
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+        restore-keys: ${{ runner.os }}-composer-
+
+    - name: Install Composer Dependencies
+      run: composer install --no-progress --prefer-dist --optimize-autoloader
+
+    - name: Prepare Application
+      run: composer setup:ci
+
+    - name: Wait for ClamAV
+      run: |
+        for attempt in $(seq 1 120); do
+          if php -r '$socket = @stream_socket_client("tcp://127.0.0.1:3310", $errorCode, $errorMessage, 2); exit($socket === false ? 1 : 0);'; then
+            echo "ClamAV is ready."
+            exit 0
+          fi
+          sleep 5
+        done
+        echo "ClamAV did not become ready in time."
+        exit 1
+
+    - name: Run Scanner Integration Suite
+      env:
+        MEDIA_CLAMAV_INTEGRATION: '1'
+      run: vendor/bin/pest modules/Media/tests/Feature/Integration/Scanners

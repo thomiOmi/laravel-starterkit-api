@@ -45,6 +45,53 @@ describe('Media downloader', function (): void {
         expect(MediaMimeType::detectFromContent($stored))->toStartWith('image/');
     });
 
+    it('pins the resolved address in the outbound request', function (): void {
+        $jpeg = (string) UploadedFile::fake()->image('seed.jpg', 20, 20)->getContent();
+        $captured = [];
+
+        Http::fake(function (Request $request, array $options) use (&$captured, $jpeg) {
+            $captured = $options;
+
+            return Http::response($jpeg, 200);
+        });
+
+        $owner = loginAsUser();
+
+        $owner->addMediaFromUrl('https://example.com/image.jpg')->toMediaCollection('default');
+
+        $curlOptions = $captured['curl'] ?? null;
+
+        expect($curlOptions)->toBeArray()
+            ->and(is_array($curlOptions) ? ($curlOptions[CURLOPT_RESOLVE] ?? null) : null)
+            ->toBe(['example.com:443:93.184.216.34']);
+    });
+
+    it('rejects a hostname resolving to loopback before any connection', function (): void {
+        $server = stream_socket_server('tcp://127.0.0.1:0', $errorCode, $errorMessage);
+        throw_unless(is_resource($server), RuntimeException::class, "Could not start the local server: {$errorMessage}");
+        $address = (string) stream_socket_get_name($server, false);
+        $port = (int) substr($address, (int) strrpos($address, ':') + 1);
+        app()->instance(HostResolver::class, new FakeHostResolver(['example.com' => ['127.0.0.1']]));
+
+        try {
+            $owner = loginAsUser();
+
+            expect(fn (): mixed => $owner->addMediaFromUrl("https://example.com:{$port}/image.jpg")->toMediaCollection('default'))
+                ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+
+            // The guard must reject before curl connects: a pending connection
+            // in the server backlog would prove the address was dialed.
+            $connection = @stream_socket_accept($server, 0);
+            expect($connection)->toBeFalse();
+
+            if (is_resource($connection)) {
+                fclose($connection);
+            }
+        } finally {
+            fclose($server);
+        }
+    });
+
     it('rejects remote bodies that sniff as blocked content', function (string $body): void {
         Http::fake(['example.com/*' => Http::response($body, 200)]);
 

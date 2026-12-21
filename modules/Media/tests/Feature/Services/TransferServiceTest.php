@@ -31,6 +31,7 @@ describe('MediaTransferService', function (): void {
             public function registerMediaCollections(): void
             {
                 $this->addMediaCollection('avatars')->visibility('public');
+                $this->addMediaCollection('private-files')->visibility('private');
             }
         });
 
@@ -74,5 +75,34 @@ describe('MediaTransferService', function (): void {
         expect($copied->exists)->toBeTrue()
             ->and($copied->getKey())->not->toBe($source->getKey())
             ->and($target->getMedia('avatars'))->toHaveCount(1);
+    });
+
+    it('keeps the source row when a move cannot copy it', function (): void {
+        $sourceOwner = transferOwner();
+        $source = $sourceOwner->addMedia(UploadedFile::fake()->image('source.jpg', 20, 20))->toMediaCollection('avatars');
+        Storage::disk($source->disk)->delete($source->getPath() ?? '');
+
+        $target = transferOwner();
+
+        expect(fn (): Media => resolve(MediaTransferService::class)->move($source, $target, 'avatars'))
+            ->toThrow(RuntimeException::class, 'Media file could not be read.')
+            ->and(Media::query()->whereKey($source->getKey())->exists())->toBeTrue();
+    });
+
+    it('carries the uploader and stores on the requested disk', function (): void {
+        $uploader = loginAsUser();
+        $sourceOwner = transferOwner();
+        $source = $sourceOwner->addMedia(UploadedFile::fake()->image('source.jpg', 20, 20))->toMediaCollection('private-files');
+        $source->forceFill([
+            'uploaded_by_type' => $uploader->getMorphClass(),
+            'uploaded_by_id' => $uploader->getKey(),
+        ])->save();
+
+        $target = transferOwner();
+        $copied = resolve(MediaTransferService::class)->copy($source, $target, 'private-files', 'local');
+
+        expect($copied->disk)->toBe('local')
+            ->and($copied->uploaded_by_id)->toBe($uploader->getKey());
+        Storage::disk('local')->assertExists($copied->getPath() ?? '');
     });
 });
