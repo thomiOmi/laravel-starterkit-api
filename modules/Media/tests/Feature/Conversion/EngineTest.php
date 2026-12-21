@@ -84,7 +84,7 @@ describe('media phase 4 conversion engine', function (): void {
 
     function phase4RealAnimatedGif(): string
     {
-        $source = (string) file_get_contents(__DIR__.'/MediaAnimatedImageTest.php');
+        $source = (string) file_get_contents(__DIR__.'/AnimatedImageTest.php');
         $start = strpos($source, '$base64 = \'');
         $valueStart = $start === false ? false : strpos($source, "'", $start);
         $valueEnd = $valueStart === false ? false : strpos($source, "'", $valueStart + 1);
