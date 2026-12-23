@@ -29,6 +29,7 @@ use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Contracts\MediaAdder;
+use Modules\Media\Contracts\MediaItem;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\MediaCollections\MediaCollection;
@@ -83,7 +84,7 @@ use RuntimeException;
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
 #[ObservedBy([MediaObserver::class])]
-class Media extends Model
+class Media extends Model implements MediaItem
 {
     use HasDefaultBehavior;
 
