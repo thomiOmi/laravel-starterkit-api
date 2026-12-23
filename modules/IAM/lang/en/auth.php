@@ -31,6 +31,7 @@ return [
     'social_link_success'          => 'Social account linked successfully.',
     'social_unlink_success'        => 'Social account unlinked successfully.',
     'social_unlink_blocked'        => 'You cannot unlink your last sign-in method without a password.',
+    'social_email_unverified'      => 'This email already belongs to an account. Log in and link the provider from your profile.',
     'social_denied'                => 'You have denied the authorization request.',
     'email_change_verify'          => 'Email changed. Please verify your new address.',
     'email_verified'               => 'Email verified successfully.',

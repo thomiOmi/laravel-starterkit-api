@@ -18,8 +18,10 @@ covers(SocialCallbackController::class);
 
 /**
  * Mock Socialite's driver so the callback resolves the given provider user.
+ *
+ * @param array<string, mixed> $raw The provider raw payload (e.g. email_verified).
  */
-function mockSocialiteUserForCallback(string $provider, string $providerId, ?string $email): void
+function mockSocialiteUserForCallback(string $provider, string $providerId, ?string $email, array $raw = []): void
 {
     $socialUser = Mockery::mock(SocialiteUser::class);
     $socialUser->shouldReceive('getId')->andReturn($providerId);
@@ -27,6 +29,7 @@ function mockSocialiteUserForCallback(string $provider, string $providerId, ?str
     $socialUser->shouldReceive('getName')->andReturn('Social User');
     $socialUser->shouldReceive('getNickname')->andReturn(null);
     $socialUser->shouldReceive('getAvatar')->andReturn(null);
+    $socialUser->shouldReceive('getRaw')->andReturn($raw);
 
     $driver = Mockery::mock(AbstractProvider::class);
     $driver->shouldReceive('stateless->user')->andReturn($socialUser);
@@ -142,7 +145,7 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
             'email' => 'pending-email-match@example.com',
         ]);
 
-        mockSocialiteUserForCallback('google', 'google-pending-email-match', $user->email);
+        mockSocialiteUserForCallback('google', 'google-pending-email-match', $user->email, ['email_verified' => true]);
 
         $oauthState = SocialState::create('login');
         $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $oauthState)
@@ -188,6 +191,39 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
 
         assertProblemResponse($response, 422, 'validation');
         expect($response->json('data.access_token'))->toBeNull();
+    });
+
+    it('rejects an email match when the provider does not verify the email', function (): void {
+        $user = UserFactory::new()->pending()->createOne(['email' => 'unverified-provider@example.com']);
+
+        mockSocialiteUserForCallback('google', 'google-unverified-email', $user->email, ['email_verified' => false]);
+
+        $state = SocialState::create('login');
+
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertProblemResponse($response, 422, 'validation');
+
+        $user->refresh();
+
+        expect($user->email_verified_at)->toBeNull()
+            ->and($user->socialAccounts()->count())->toBe(0)
+            ->and($user->tokens()->count())->toBe(0);
+    });
+
+    it('links an email match from github because it only returns verified emails', function (): void {
+        $user = UserFactory::new()->createOne(['email' => 'github-verified@example.com']);
+
+        mockSocialiteUserForCallback('github', 'github-verified-id', $user->email);
+
+        $state = SocialState::create('login');
+
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/github/callback?state={$state}");
+
+        assertSuccessResponse($response, 200);
+        expect($user->socialAccounts()->count())->toBe(1);
     });
 
     it('rejects a callback without the browser state cookie', function (): void {

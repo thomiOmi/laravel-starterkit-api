@@ -31,6 +31,7 @@ return [
     'social_link_success'          => 'Akun sosial berhasil ditautkan.',
     'social_unlink_success'        => 'Akun sosial berhasil dilepas.',
     'social_unlink_blocked'        => 'Anda tidak dapat melepas metode masuk terakhir tanpa kata sandi.',
+    'social_email_unverified'      => 'Email ini sudah terdaftar pada akun. Masuk dulu lalu tautkan provider dari profil Anda.',
     'social_denied'                => 'Anda telah menolak permintaan otorisasi.',
     'email_change_verify'          => 'Email berhasil diubah. Silakan verifikasi alamat email baru Anda.',
     'email_verified'               => 'Email berhasil diverifikasi.',

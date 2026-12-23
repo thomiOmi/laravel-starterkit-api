@@ -150,6 +150,12 @@ final readonly class SocialCallbackAction
             if ($user !== null) {
                 $this->ensureCanAuthenticate($user);
 
+                if (! $this->providerVerifiesEmail($provider, $socialUser)) {
+                    throw ValidationException::withMessages([
+                        'email' => [__('iam::auth.social_email_unverified')],
+                    ]);
+                }
+
                 // The provider proves ownership of the email, so an existing
                 // unverified account is bound and verified on the spot.
                 if ($user->email_verified_at === null) {
@@ -187,6 +193,26 @@ final readonly class SocialCallbackAction
         ]);
 
         return $user;
+    }
+
+    /**
+     * Whether the provider vouches that the returned email is verified.
+     *
+     * Google exposes email_verified in the raw userinfo. GitHub's provider
+     * only returns the primary, verified email (Socialite v5.33), so its
+     * raw payload carries no flag.
+     */
+    private function providerVerifiesEmail(string $provider, SocialiteUser $socialUser): bool
+    {
+        $raw = $socialUser->getRaw();
+
+        $verified = $raw['email_verified'] ?? $raw['verified_email'] ?? null;
+
+        if (is_bool($verified)) {
+            return $verified;
+        }
+
+        return $provider === 'github';
     }
 
     /**
