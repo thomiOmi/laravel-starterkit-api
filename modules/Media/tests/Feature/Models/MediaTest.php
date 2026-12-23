@@ -150,6 +150,7 @@ describe('Media model', function (): void {
 
     it('resolves custom path generators keyed by morph alias', function (): void {
         $owner = loginAsUser();
+        $previousMap = Relation::morphMap();
         Relation::morphMap(['member' => $owner::class]);
 
         try {
@@ -164,7 +165,7 @@ describe('Media model', function (): void {
                 ->and($owned->getPath())->toBe('custom/'.$owned->file_name)
                 ->and($orphan->getPath())->toBe($orphan->collection_name.'/'.$orphan->file_name);
         } finally {
-            Relation::morphMap([], false);
+            Relation::morphMap($previousMap, false);
         }
     });
 

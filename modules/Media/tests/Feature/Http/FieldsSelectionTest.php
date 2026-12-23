@@ -45,7 +45,7 @@ describe('GET /api/v1/media with sparse fields', function (): void {
 
         assertSuccessResponse($response, 200);
         expect($response->json('data.0.conversions'))->toHaveKey('medium')
-            ->and($response->json('data.0.model_type'))->toBe($media->model_type)
+            ->and($response->json('data.0.model_type'))->toBe($user::class)
             ->and($response->json('data.0.model_id'))->toBe($media->model_id);
     });
 });
