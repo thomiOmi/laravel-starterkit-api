@@ -280,7 +280,7 @@ class Media extends Model
         // One directory listing per media instance: the resource resolves a
         // URL for every generated conversion, which would otherwise list the
         // same storage directory repeatedly.
-        $files = $this->conversionFileListings[$directory] ??= array_values($disk->files($directory));
+        $files = $this->conversionFileListings[$directory] ??= $disk->files($directory);
 
         foreach ($files as $path) {
             if (str_starts_with(basename($path), $stem.'.')) {

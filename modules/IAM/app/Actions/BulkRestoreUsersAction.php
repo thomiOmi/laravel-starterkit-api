@@ -28,7 +28,7 @@ final readonly class BulkRestoreUsersAction
         /** @var User|null $currentUser */
         $currentUser = $this->auth->user();
 
-        $query = User::onlyTrashed()->whereIn('id', $ids);
+        $query = User::onlyTrashed()->whereKey($ids);
 
         if ($currentUser !== null && ! $currentUser->hasRole(RoleEnum::SuperAdmin->value)) {
             $query->whereDoesntHave('roles', function (Builder $q): void {

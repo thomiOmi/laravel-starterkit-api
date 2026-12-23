@@ -103,7 +103,7 @@ describe('pagination meta', function (): void {
         $resource = new class($paginator) extends ResourceCollection
         {
             /** @return array<mixed> */
-            public function toArray($request): array
+            public function toArray(Request $request): array
             {
                 return ($this->collection ?? collect())->toArray();
             }
@@ -121,7 +121,7 @@ describe('extra features', function (): void {
         $resource = new class(collect([['id' => 1]])) extends ResourceCollection
         {
             /** @return array<mixed> */
-            public function toArray($request): array
+            public function toArray(Request $request): array
             {
                 return ($this->collection ?? collect())->toArray();
             }

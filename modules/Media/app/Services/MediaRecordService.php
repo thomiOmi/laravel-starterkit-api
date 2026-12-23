@@ -244,7 +244,7 @@ final readonly class MediaRecordService
             ->where('model_type', $model->getMorphClass())
             ->where('model_id', $model->getKey())
             ->where('collection_name', $collectionName)
-            ->whereNotIn('id', $keepIds)
+            ->whereKeyNot($keepIds)
             ->get();
 
         foreach ($excess as $item) {

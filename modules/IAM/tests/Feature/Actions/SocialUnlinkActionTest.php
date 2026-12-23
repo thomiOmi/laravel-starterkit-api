@@ -20,7 +20,7 @@ describe('SocialUnlinkAction', function (): void {
         $action = resolve(SocialUnlinkAction::class);
         $action->handle($user, 'github');
 
-        expect(SocialAccount::query()->where('id', $account->id)->exists())->toBeFalse();
+        expect(SocialAccount::query()->whereKey($account)->exists())->toBeFalse();
     });
 
     it('unlinks social account when passwordless user has multiple social accounts', function (): void {
@@ -39,8 +39,8 @@ describe('SocialUnlinkAction', function (): void {
         $action = resolve(SocialUnlinkAction::class);
         $action->handle($user, 'github');
 
-        expect(SocialAccount::query()->where('id', $github->id)->exists())->toBeFalse()
-            ->and(SocialAccount::query()->where('id', $google->id)->exists())->toBeTrue();
+        expect(SocialAccount::query()->whereKey($github)->exists())->toBeFalse()
+            ->and(SocialAccount::query()->whereKey($google)->exists())->toBeTrue();
     });
 
     it('throws when unlinking a provider that is not linked', function (): void {

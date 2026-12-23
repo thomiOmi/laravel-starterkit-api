@@ -26,7 +26,7 @@ return RectorConfig::configure()
         __DIR__.'/modules/*/lang',
     ])
     ->withPhpSets()
-    ->withComposerBased(laravel: true, phpunit: true)
+    ->withComposerBased(laravel: true, phpunit: true, pest: true)
     // phpstan.neon is auto-loaded; extensions are ignored on purpose.
     // Do not pass it to withPHPStanConfigs(): Larastan's extension parameters
     // are not registered in Rector's PHPStan container and abort the run.

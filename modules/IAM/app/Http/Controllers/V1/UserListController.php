@@ -20,8 +20,7 @@ final readonly class UserListController extends Controller
      */
     public function __invoke(UserListRequest $request): SuccessResponse
     {
-        $users = User::query()
-            ->with(['roles:id,name,guard_name', 'roles.permissions:id,name', 'permissions:id,name'])
+        $users = User::with(['roles:id,name,guard_name', 'roles.permissions:id,name', 'permissions:id,name'])
             ->allowedSearch()
             ->allowedFilters()
             ->allowedSorts()
