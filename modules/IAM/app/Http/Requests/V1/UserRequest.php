@@ -34,16 +34,6 @@ final class UserRequest extends FormRequest
     use ProfileValidationRules;
 
     /**
-     * Normalize the email before validation so the unique rule compares
-     * case-insensitively across database drivers.
-     */
-    #[Override]
-    protected function prepareForValidation(): void
-    {
-        $this->normalizeEmail();
-    }
-
-    /**
      * Determine if the user is authorized to make this request.
      */
     public function authorize(): bool
@@ -90,7 +80,7 @@ final class UserRequest extends FormRequest
         return [
             ...$this->profileRules($userId),
             'password' => $this->isMethod('POST') ? $this->passwordRules() : ['prohibited'],
-            'status' => $statusRule,
+            'status'   => $statusRule,
         ];
     }
 
@@ -100,5 +90,15 @@ final class UserRequest extends FormRequest
     public function payload(): UserPayload
     {
         return UserPayload::fromRequest($this);
+    }
+
+    /**
+     * Normalize the email before validation so the unique rule compares
+     * case-insensitively across database drivers.
+     */
+    #[Override]
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeEmail();
     }
 }

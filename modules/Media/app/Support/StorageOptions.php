@@ -13,7 +13,8 @@ namespace Modules\Media\Support;
 final class StorageOptions
 {
     /**
-     * @param  array<array-key, mixed>  $customHeaders
+     * @param array<array-key, mixed> $customHeaders
+     *
      * @return array<string, mixed>
      */
     public static function forVisibility(string $visibility, array $customHeaders = []): array

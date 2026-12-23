@@ -52,7 +52,7 @@ describe('Media file namer', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'file'            => UploadedFile::fake()->image('photo.jpg', 100, 100),
             'collection_name' => 'avatars',
         ]);
 

@@ -35,9 +35,9 @@ final readonly class HandleIdempotentRequests
      * Idempotency is only enforced for POST, PUT, PATCH, and DELETE.
      * Requests without an Idempotency-Key header pass through untouched.
      *
-     * @param  Closure(Request): Response  $next
+     * @param Closure(Request): Response $next
      *
-     * @throws ValidationException If the idempotency key is not a valid UUID.
+     * @throws ValidationException   If the idempotency key is not a valid UUID.
      * @throws ConflictHttpException If the key was previously used with a different body, or a lock could not be acquired.
      */
     public function handle(Request $request, Closure $next): Response
@@ -74,14 +74,14 @@ final readonly class HandleIdempotentRequests
                 return $this->resolveStored(
                     IdempotencyPayload::fromArray($stored),
                     $bodyHash,
-                    $key
+                    $key,
                 );
             }
         }
 
         $lock = Cache::lock(
             "$cacheKey:lock",
-            config()->integer('idempotency.lock_timeout', 30)
+            config()->integer('idempotency.lock_timeout', 30),
         );
 
         try {
@@ -97,7 +97,7 @@ final readonly class HandleIdempotentRequests
                 return $this->resolveStored(
                     IdempotencyPayload::fromArray($stored),
                     $bodyHash,
-                    $key
+                    $key,
                 );
             }
 
@@ -133,9 +133,9 @@ final readonly class HandleIdempotentRequests
     /**
      * Reconstruct a cached response or throw a conflict if the body changed.
      *
-     * @param  IdempotencyPayload  $stored  The cached response payload.
-     * @param  string  $bodyHash  The hash of the current request body.
-     * @param  string  $key  The original idempotency key (for response headers).
+     * @param IdempotencyPayload $stored   The cached response payload.
+     * @param string             $bodyHash The hash of the current request body.
+     * @param string             $key      The original idempotency key (for response headers).
      *
      * @throws ConflictHttpException If the stored body hash does not match.
      */
@@ -159,9 +159,9 @@ final readonly class HandleIdempotentRequests
      * ignored because their content cannot be reliably serialized. Responses
      * larger than the size limit are also skipped to protect the cache store.
      *
-     * @param  string  $cacheKey  The cache key under which to store the response.
-     * @param  Response  $response  The response returned by the application.
-     * @param  string  $bodyHash  The hash of the request body that produced this response.
+     * @param string   $cacheKey The cache key under which to store the response.
+     * @param Response $response The response returned by the application.
+     * @param string   $bodyHash The hash of the request body that produced this response.
      */
     private function storeResponse(string $cacheKey, Response $response, string $bodyHash): void
     {
@@ -201,7 +201,8 @@ final readonly class HandleIdempotentRequests
      * The key scope includes HTTP method, path, authenticated user identifier,
      * and the idempotency key itself to prevent cross-user replay.
      *
-     * @param  string  $key  The idempotency key provided by the client.
+     * @param string $key The idempotency key provided by the client.
+     *
      * @return string The hashed cache key.
      */
     private function resolveCacheKey(Request $request, string $key): string

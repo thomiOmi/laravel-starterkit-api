@@ -29,7 +29,9 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
         self::$snapshots ??= new WeakMap;
     }
 
-    /** Capture storage targets before the row is removed. */
+    /**
+     * Capture storage targets before the row is removed.
+     */
     public function deleting(Media $media): void
     {
         // The row's derivative bookkeeping is the source for these paths, so
@@ -37,7 +39,9 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
         self::$snapshots[$media] = MediaFilesSnapshot::capture($media);
     }
 
-    /** Remove captured files after the row removal commits. */
+    /**
+     * Remove captured files after the row removal commits.
+     */
     public function deleted(Media $media): void
     {
         $snapshot = self::$snapshots[$media] ?? null;
@@ -53,10 +57,10 @@ final class MediaObserver implements ShouldHandleEventsAfterCommit
         } catch (Throwable $throwable) {
             Log::warning('Media file deletion failed.', [
                 'media_id' => $snapshot->mediaId,
-                'path' => $snapshot->files[0]['path'] ?? '',
-                'disk' => $snapshot->files[0]['disk'] ?? '',
-                'files' => $snapshot->files,
-                'error' => $throwable->getMessage(),
+                'path'     => $snapshot->files[0]['path'] ?? '',
+                'disk'     => $snapshot->files[0]['disk'] ?? '',
+                'files'    => $snapshot->files,
+                'error'    => $throwable->getMessage(),
             ]);
         }
     }

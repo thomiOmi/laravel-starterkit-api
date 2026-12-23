@@ -8,15 +8,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /** @return array{permissions: string, roles: string} */
-    private function tableNames(): array
-    {
-        return [
-            'permissions' => config()->string('permission.table_names.permissions', 'permissions'),
-            'roles' => config()->string('permission.table_names.roles', 'roles'),
-        ];
-    }
-
     public function up(): void
     {
         $tableNames = $this->tableNames();
@@ -35,5 +26,16 @@ return new class extends Migration
         Schema::table($tableNames['permissions'], static function (Blueprint $table): void {
             $table->dropColumn('description');
         });
+    }
+
+    /**
+     * @return array{permissions: string, roles: string}
+     */
+    private function tableNames(): array
+    {
+        return [
+            'permissions' => config()->string('permission.table_names.permissions', 'permissions'),
+            'roles'       => config()->string('permission.table_names.roles', 'roles'),
+        ];
     }
 };

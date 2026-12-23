@@ -48,10 +48,10 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Fallback',
-            'email' => 'fallback-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Fallback',
+            'email'      => 'fallback-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -162,7 +162,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
     it('ignores a model_type that is not an eloquent model', function (): void {
         $media = MediaFactory::new()->createOne([
             'model_type' => Str::class,
-            'model_id' => '1',
+            'model_id'   => '1',
         ]);
 
         $data = new MediaResource($media)->resolve(new Request);
@@ -196,7 +196,7 @@ describe('MediaResource conversion and fallback mapping', function (): void {
             ->and($data['file_name'])->toBe('document.pdf')
             ->and($data)->toHaveKeys(['name', 'size', 'visibility', 'url', 'created_at']);
     })->with([
-        'image' => ['image/png', 'image'],
+        'image'    => ['image/png', 'image'],
         'document' => ['application/pdf', 'document'],
     ]);
 });

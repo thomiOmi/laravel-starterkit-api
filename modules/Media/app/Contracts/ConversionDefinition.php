@@ -60,7 +60,7 @@ interface ConversionDefinition
     public function quality(int $quality): self;
 
     /**
-     * @param  array<int, string>|string  ...$collections
+     * @param array<int, string>|string ...$collections
      */
     public function performOnCollections(array|string ...$collections): self;
 

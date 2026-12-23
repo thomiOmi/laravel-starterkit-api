@@ -16,11 +16,11 @@ use Spatie\Permission\Models\Role;
 final readonly class BulkDeleteUsersAction
 {
     public function __construct(
-        private Guard $auth
+        private Guard $auth,
     ) {}
 
     /**
-     * @param  array<int, string|int>  $ids
+     * @param array<int, string|int> $ids
      */
     public function handle(array $ids): int
     {
@@ -39,7 +39,7 @@ final readonly class BulkDeleteUsersAction
         $isSuperAdmin = $currentUser !== null && $currentUser->hasRole(RoleEnum::SuperAdmin->value);
 
         return DB::transaction(function () use ($ids, $isSuperAdmin): int {
-            $query = User::query()->whereIn('id', $ids);
+            $query = User::query()->whereKey($ids);
 
             if (! $isSuperAdmin) {
                 $query->whereDoesntHave('roles', function (Builder $q): void {

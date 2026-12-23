@@ -96,8 +96,8 @@ return [
                 'localhost',
                 '127.0.0.1',
                 parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost',
-            ])))
-        ), fn (string $host): bool => $host !== '')
+            ]))),
+        ), fn (string $host): bool => $host !== ''),
     ))),
 
     /*
@@ -116,7 +116,7 @@ return [
 
     'trusted_proxies' => array_values(array_filter(
         array_map(trim(...), explode(',', (string) env('TRUSTED_PROXIES', ''))),
-        fn (string $proxy): bool => $proxy !== ''
+        fn (string $proxy): bool => $proxy !== '',
     )),
 
     /*
@@ -202,7 +202,7 @@ return [
 
     'previous_keys' => [
         ...array_filter(
-            explode(',', (string) env('APP_PREVIOUS_KEYS', ''))
+            explode(',', (string) env('APP_PREVIOUS_KEYS', '')),
         ),
     ],
 
@@ -221,7 +221,7 @@ return [
 
     'maintenance' => [
         'driver' => env('APP_MAINTENANCE_DRIVER', 'file'),
-        'store' => env('APP_MAINTENANCE_STORE', 'database'),
+        'store'  => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
 ];

@@ -19,9 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class SetLocale
 {
-    /**
-     * @var array<int, string>
-     */
+    /** @var array<int, string> */
     private array $availableLocales;
 
     public function __construct()
@@ -30,7 +28,7 @@ final readonly class SetLocale
     }
 
     /**
-     * @param  Closure(Request): (Response)  $next
+     * @param Closure(Request): (Response) $next
      */
     public function handle(Request $request, Closure $next): Response
     {
@@ -55,7 +53,7 @@ final readonly class SetLocale
     {
         $configured = array_values(array_filter(
             config()->array('app.available_locales', []),
-            fn (mixed $locale): bool => is_string($locale) && $locale !== ''
+            fn (mixed $locale): bool => is_string($locale) && $locale !== '',
         ));
 
         if ($configured !== []) {

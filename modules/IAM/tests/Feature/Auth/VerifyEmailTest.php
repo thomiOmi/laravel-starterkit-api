@@ -16,7 +16,7 @@ describe('GET /api/v1/auth/email/verify/{id}/{hash}', function (): void {
         $url = URL::temporarySignedRoute(
             'api.v1.iam.auth.verification.verify',
             now()->addMinutes(10),
-            ['id' => $user->id, 'hash' => sha1($user->email)]
+            ['id' => $user->id, 'hash' => sha1($user->email)],
         );
 
         $response = $this->actingAs($user, 'sanctum')->getJson($url);
@@ -28,14 +28,14 @@ describe('GET /api/v1/auth/email/verify/{id}/{hash}', function (): void {
 
     it('does not reactivate a blocked account when the email is verified', function (UserStatusEnum $status): void {
         $user = UserFactory::new()->createOne([
-            'status' => $status,
+            'status'            => $status,
             'email_verified_at' => null,
         ]);
 
         $url = URL::temporarySignedRoute(
             'api.v1.iam.auth.verification.verify',
             now()->addMinutes(10),
-            ['id' => $user->id, 'hash' => sha1($user->email)]
+            ['id' => $user->id, 'hash' => sha1($user->email)],
         );
 
         $response = $this->actingAs($user, 'sanctum')->getJson($url);
@@ -44,9 +44,9 @@ describe('GET /api/v1/auth/email/verify/{id}/{hash}', function (): void {
         expect($user->fresh()?->email_verified_at)->not->toBeNull()
             ->and($user->fresh()?->status)->toBe($status);
     })->with([
-        'banned' => UserStatusEnum::Banned,
+        'banned'    => UserStatusEnum::Banned,
         'suspended' => UserStatusEnum::Suspended,
-        'inactive' => UserStatusEnum::Inactive,
+        'inactive'  => UserStatusEnum::Inactive,
     ]);
 
     it('rejects a mismatched hash', function (): void {
@@ -55,7 +55,7 @@ describe('GET /api/v1/auth/email/verify/{id}/{hash}', function (): void {
         $url = URL::temporarySignedRoute(
             'api.v1.iam.auth.verification.verify',
             now()->addMinutes(10),
-            ['id' => $user->id, 'hash' => sha1('someone-else@example.com')]
+            ['id' => $user->id, 'hash' => sha1('someone-else@example.com')],
         );
 
         $this->actingAs($user, 'sanctum')->getJson($url)->assertForbidden();

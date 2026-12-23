@@ -11,7 +11,7 @@ use Modules\IAM\Actions\SocialRedirectAction;
 final readonly class SocialRedirectController extends Controller
 {
     public function __construct(
-        private SocialRedirectAction $socialRedirect
+        private SocialRedirectAction $socialRedirect,
     ) {}
 
     /**

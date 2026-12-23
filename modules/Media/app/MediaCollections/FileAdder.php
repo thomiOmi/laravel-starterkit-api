@@ -114,7 +114,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Set the media name (defaults to the stored file name). */
+    /**
+     * Set the media name (defaults to the stored file name).
+     */
     public function usingName(string $name): self
     {
         $this->name = $name;
@@ -122,7 +124,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Set the stored file name. */
+    /**
+     * Set the stored file name.
+     */
     public function usingFileName(string $fileName): self
     {
         $this->fileName = $fileName;
@@ -133,7 +137,7 @@ final class FileAdder implements MediaAdder
     /**
      * Set raw attributes on the media model created by this adder.
      *
-     * @param  array<string, mixed>  $properties
+     * @param array<string, mixed> $properties
      */
     public function withProperties(array $properties): self
     {
@@ -143,7 +147,7 @@ final class FileAdder implements MediaAdder
     }
 
     /**
-     * @param  array<string, mixed>  $properties
+     * @param array<string, mixed> $properties
      */
     public function withCustomProperties(array $properties): self
     {
@@ -153,7 +157,7 @@ final class FileAdder implements MediaAdder
     }
 
     /**
-     * @param  array<string, mixed>  $manipulations
+     * @param array<string, mixed> $manipulations
      */
     public function withManipulations(array $manipulations): self
     {
@@ -162,7 +166,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Keep the source file after storing instead of moving it. */
+    /**
+     * Keep the source file after storing instead of moving it.
+     */
     public function preservingOriginal(bool $preserveOriginal = true): self
     {
         $this->preservingOriginal = $preserveOriginal;
@@ -170,7 +176,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Replace the default file name sanitizer with the given callable. */
+    /**
+     * Replace the default file name sanitizer with the given callable.
+     */
     public function sanitizingFileName(callable $callback): self
     {
         $this->sanitizer = $callback;
@@ -178,7 +186,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Store this upload on the given disk, overriding the collection disk. */
+    /**
+     * Store this upload on the given disk, overriding the collection disk.
+     */
     public function withDisk(string $disk): self
     {
         $this->disk = $disk;
@@ -186,7 +196,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Store this upload derivatives on the given disk. */
+    /**
+     * Store this upload derivatives on the given disk.
+     */
     public function storingConversionsOnDisk(string $disk): self
     {
         $this->conversionsDisk = $disk;
@@ -194,7 +206,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Generate responsive siblings for this upload. */
+    /**
+     * Generate responsive siblings for this upload.
+     */
     public function withResponsiveImages(bool $generate = true): self
     {
         $this->generateResponsiveImages = $generate;
@@ -202,7 +216,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Set an explicit order_column for this upload. */
+    /**
+     * Set an explicit order_column for this upload.
+     */
     public function setOrder(?int $order): self
     {
         $this->order = $order;
@@ -210,7 +226,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Force queued processing for this upload and select the queue. */
+    /**
+     * Force queued processing for this upload and select the queue.
+     */
     public function onQueue(?string $queue = null): self
     {
         $this->onQueue = $queue ?? 'default';
@@ -218,7 +236,9 @@ final class FileAdder implements MediaAdder
         return $this;
     }
 
-    /** Generate responsive siblings only when the condition is true. */
+    /**
+     * Generate responsive siblings only when the condition is true.
+     */
     public function withResponsiveImagesIf(bool|callable $condition): self
     {
         $generate = is_callable($condition) ? $condition() : $condition;
@@ -227,7 +247,7 @@ final class FileAdder implements MediaAdder
     }
 
     /**
-     * @param  array<mixed>  $headers
+     * @param array<mixed> $headers
      */
     public function addCustomHeaders(array $headers): self
     {
@@ -295,6 +315,32 @@ final class FileAdder implements MediaAdder
     }
 
     /**
+     * Complete a queued attachment once the owning model has been saved.
+     *
+     * @internal Called by the owning model when its pending media flushes.
+     */
+    public function completePendingToMediaCollection(string $collection, ?string $disk): Media
+    {
+        $this->flushingPending = true;
+
+        try {
+            $media = $this->executeToMediaCollection($collection, $disk);
+        } catch (Throwable $throwable) {
+            $this->cleanupOwnedTempFile();
+
+            throw $throwable;
+        }
+
+        if ($this->copyConversionsFrom instanceof Media) {
+            $media = $this->copyDerivedFiles($media, $this->copyConversionsFrom);
+        }
+
+        $this->cleanupAfterStore();
+
+        return $media;
+    }
+
+    /**
      * Copy conversion files and responsive entries from a source media.
      *
      * Flags follow the files that were copied successfully. Responsive
@@ -344,36 +390,10 @@ final class FileAdder implements MediaAdder
 
         $target->forceFill([
             'generated_conversions' => $flags,
-            'responsive_images' => $responsive,
+            'responsive_images'     => $responsive,
         ])->save();
 
         return $target->fresh() ?? $target;
-    }
-
-    /**
-     * Complete a queued attachment once the owning model has been saved.
-     *
-     * @internal Called by the owning model when its pending media flushes.
-     */
-    public function completePendingToMediaCollection(string $collection, ?string $disk): Media
-    {
-        $this->flushingPending = true;
-
-        try {
-            $media = $this->executeToMediaCollection($collection, $disk);
-        } catch (Throwable $throwable) {
-            $this->cleanupOwnedTempFile();
-
-            throw $throwable;
-        }
-
-        if ($this->copyConversionsFrom instanceof Media) {
-            $media = $this->copyDerivedFiles($media, $this->copyConversionsFrom);
-        }
-
-        $this->cleanupAfterStore();
-
-        return $media;
     }
 
     private function cleanupAfterStore(): void
@@ -471,7 +491,7 @@ final class FileAdder implements MediaAdder
             if ($this->customProperties !== [] || $this->manipulations !== []) {
                 $merged = array_merge(
                     is_array($media->custom_properties) ? $media->custom_properties : [],
-                    $this->customProperties
+                    $this->customProperties,
                 );
 
                 if ($this->manipulations !== []) {
@@ -484,7 +504,7 @@ final class FileAdder implements MediaAdder
             if ($this->manipulations !== []) {
                 $media->manipulations = array_merge(
                     is_array($media->manipulations) ? $media->manipulations : [],
-                    $this->manipulations
+                    $this->manipulations,
                 );
             }
 

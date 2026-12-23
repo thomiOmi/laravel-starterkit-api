@@ -22,7 +22,7 @@ final readonly class UserShowController extends Controller
     {
         if (! $currentUser->can('view', $user)) {
             throw new AccessDeniedHttpException(
-                __('general.action_forbidden')
+                __('general.action_forbidden'),
             );
         }
 

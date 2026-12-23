@@ -87,9 +87,9 @@ final readonly class DefaultFileRemover implements MediaFileRemover
     {
         Log::warning('Media file deletion failed.', [
             'media_id' => $mediaId,
-            'path' => $path,
-            'disk' => $disk,
-            'error' => $error,
+            'path'     => $path,
+            'disk'     => $disk,
+            'error'    => $error,
         ]);
     }
 }

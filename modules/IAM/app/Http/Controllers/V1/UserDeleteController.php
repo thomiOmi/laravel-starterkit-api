@@ -27,13 +27,13 @@ final readonly class UserDeleteController extends Controller
     {
         if ($currentUser->is($user)) {
             throw new AccessDeniedHttpException(
-                __('general.self_delete_forbidden')
+                __('general.self_delete_forbidden'),
             );
         }
 
         if (! $currentUser->can('delete', $user)) {
             throw new AccessDeniedHttpException(
-                __('general.action_forbidden')
+                __('general.action_forbidden'),
             );
         }
 
@@ -46,7 +46,7 @@ final readonly class UserDeleteController extends Controller
         }
 
         throw new AccessDeniedHttpException(
-            __('general.resource_delete_error', ['resource' => 'User'])
+            __('general.resource_delete_error', ['resource' => 'User']),
         );
     }
 }

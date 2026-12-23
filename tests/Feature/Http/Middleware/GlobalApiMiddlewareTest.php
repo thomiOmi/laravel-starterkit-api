@@ -31,5 +31,4 @@ describe('global api middleware pipeline', function (): void {
 
         expect($response->headers->has('Strict-Transport-Security'))->toBeFalse();
     });
-
 });

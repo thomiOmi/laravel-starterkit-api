@@ -43,10 +43,10 @@ describe('MediaTransferService', function (): void {
         if ($persist) {
             $owner->exists = true;
             DB::table('users')->insert([
-                'id' => $owner->getKey(),
-                'name' => 'Transfer',
-                'email' => $owner->getAttribute('email'),
-                'password' => bcrypt('password'),
+                'id'         => $owner->getKey(),
+                'name'       => 'Transfer',
+                'email'      => $owner->getAttribute('email'),
+                'password'   => bcrypt('password'),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -95,7 +95,7 @@ describe('MediaTransferService', function (): void {
         $source = $sourceOwner->addMedia(UploadedFile::fake()->image('source.jpg', 20, 20))->toMediaCollection('private-files');
         $source->forceFill([
             'uploaded_by_type' => $uploader->getMorphClass(),
-            'uploaded_by_id' => $uploader->getKey(),
+            'uploaded_by_id'   => $uploader->getKey(),
         ])->save();
 
         $target = transferOwner();

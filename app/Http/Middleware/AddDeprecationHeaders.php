@@ -36,7 +36,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class AddDeprecationHeaders
 {
     /**
-     * @param  Closure(Request): (Response)  $next
+     * @param Closure(Request): (Response) $next
      */
     public function handle(Request $request, Closure $next, string $sunsetAt, string ...$params): Response
     {
@@ -48,7 +48,7 @@ final readonly class AddDeprecationHeaders
 
         if (! $sunsetDate instanceof CarbonImmutable) {
             throw new InvalidArgumentException(
-                sprintf('Invalid sunset date "%s" - expected format Y-m-d.', $sunsetAt)
+                sprintf('Invalid sunset date "%s" - expected format Y-m-d.', $sunsetAt),
             );
         }
 
@@ -70,7 +70,7 @@ final readonly class AddDeprecationHeaders
     }
 
     /**
-     * @param  array<int, string>  $params
+     * @param array<int, string> $params
      */
     private function resolveSuccessorUrl(array $params): ?string
     {
@@ -80,7 +80,7 @@ final readonly class AddDeprecationHeaders
     }
 
     /**
-     * @param  array<int, string>  $params
+     * @param array<int, string> $params
      */
     private function resolveEnforce(array $params): bool
     {

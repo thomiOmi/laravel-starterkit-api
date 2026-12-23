@@ -23,7 +23,8 @@ function loadTranslationFile(string $path): array
  *
  * Only leaf string values are returned; nested arrays are expanded.
  *
- * @param  array<array-key, mixed>  $lines
+ * @param array<array-key, mixed> $lines
+ *
  * @return list<string>
  */
 function flattenTranslationKeys(array $lines, string $prefix = ''): array

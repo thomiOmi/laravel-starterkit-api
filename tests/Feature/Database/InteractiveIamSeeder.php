@@ -9,11 +9,6 @@ use Modules\IAM\Database\Seeders\IAMSeeder;
 
 final class InteractiveIamSeeder extends IAMSeeder
 {
-    protected function hasTerminal(): bool
-    {
-        return true;
-    }
-
     public function run(): void
     {
         // Force the console prompt fallbacks so the tests drive the prompts
@@ -21,5 +16,10 @@ final class InteractiveIamSeeder extends IAMSeeder
         Prompt::fallbackWhen(true);
 
         parent::run();
+    }
+
+    protected function hasTerminal(): bool
+    {
+        return true;
     }
 }

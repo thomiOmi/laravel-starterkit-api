@@ -89,8 +89,9 @@ describe('host header validation with configured patterns', function (): void {
  * to the underlying stores ($_ENV, $_SERVER, and the process environment)
  * directly and every key is restored in a finally block.
  *
- * @param  string|null  $trustedHosts  temporary APP_TRUSTED_HOSTS value, null to test the defaults
- * @param  string|null  $appUrl  temporary APP_URL value, null to keep the environment value
+ * @param string|null $trustedHosts temporary APP_TRUSTED_HOSTS value, null to test the defaults
+ * @param string|null $appUrl       temporary APP_URL value, null to keep the environment value
+ *
  * @return array<int, string>
  */
 function evaluateTrustedHostPatterns(?string $trustedHosts, ?string $appUrl = null): array

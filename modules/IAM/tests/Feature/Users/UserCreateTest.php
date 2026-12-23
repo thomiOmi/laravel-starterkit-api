@@ -25,9 +25,9 @@ describe('POST /api/v1/users', function (): void {
         $creator->givePermissionTo(PermissionEnum::UserCreate->value);
 
         $response = $this->postJson('/api/v1/users', [
-            'name' => 'Created User',
-            'email' => 'CREATED@example.com',
-            'password' => 'password123',
+            'name'                  => 'Created User',
+            'email'                 => 'CREATED@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -42,9 +42,9 @@ describe('POST /api/v1/users', function (): void {
         $creator->givePermissionTo(PermissionEnum::UserCreate->value);
 
         $response = $this->postJson('/api/v1/users', [
-            'name' => 'Hashed User',
-            'email' => 'hashed@example.com',
-            'password' => 'password123',
+            'name'                  => 'Hashed User',
+            'email'                 => 'hashed@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -61,9 +61,9 @@ describe('POST /api/v1/users', function (): void {
         UserFactory::new()->createOne(['email' => 'taken@example.com']);
 
         $response = $this->postJson('/api/v1/users', [
-            'name' => 'Dup',
-            'email' => 'taken@example.com',
-            'password' => 'password123',
+            'name'                  => 'Dup',
+            'email'                 => 'taken@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -76,9 +76,9 @@ describe('POST /api/v1/users', function (): void {
         $creator->givePermissionTo(PermissionEnum::UserCreate->value);
 
         $response = $this->postJson('/api/v1/users', [
-            'name' => 'Homograph',
-            'email' => "\u{0430}dmin@example.com",
-            'password' => 'password123',
+            'name'                  => 'Homograph',
+            'email'                 => "\u{0430}dmin@example.com",
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -90,7 +90,7 @@ describe('POST /api/v1/users', function (): void {
         loginAsUser();
 
         assertProblemResponse($this->postJson('/api/v1/users', [
-            'name' => 'Nope', 'email' => 'nope@example.com', 'password' => 'password123',
+            'name'                  => 'Nope', 'email' => 'nope@example.com', 'password' => 'password123',
             'password_confirmation' => 'password123',
         ]), 403);
     });

@@ -20,9 +20,10 @@ final class RecordingArrayStoreSpy extends ArrayStore
     /**
      * Store an item and remember the key it was stored under.
      *
-     * @param  string  $key
-     * @param  mixed  $value
-     * @param  int  $seconds
+     * @param string $key
+     * @param mixed  $value
+     * @param int    $seconds
+     *
      * @return bool
      */
     public function put($key, $value, $seconds)

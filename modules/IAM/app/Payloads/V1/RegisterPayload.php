@@ -33,8 +33,8 @@ final readonly class RegisterPayload
     public function toArray(): array
     {
         return [
-            'name' => $this->name,
-            'email' => $this->email,
+            'name'     => $this->name,
+            'email'    => $this->email,
             'password' => $this->password,
         ];
     }

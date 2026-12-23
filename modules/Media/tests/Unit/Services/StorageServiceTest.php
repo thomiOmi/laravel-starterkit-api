@@ -11,7 +11,7 @@ covers(MediaStorageService::class);
 function storageProbeMedia(string $disk = 'public', ?string $conversionsDisk = null): Media
 {
     return (new Media)->forceFill([
-        'disk' => $disk,
+        'disk'             => $disk,
         'conversions_disk' => $conversionsDisk,
     ]);
 }

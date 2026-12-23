@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Pest\Rector\Set\PestSetList;
 use Rector\Config\RectorConfig;
 use RectorLaravel\Rector\FuncCall\RemoveDumpDataDeadCodeRector;
-use RectorLaravel\Rector\StaticCall\CarbonToDateFacadeRector;
 use RectorLaravel\Set\LaravelSetList;
 
 return RectorConfig::configure()
@@ -26,7 +25,7 @@ return RectorConfig::configure()
         __DIR__.'/modules/*/lang',
     ])
     ->withPhpSets()
-    ->withComposerBased(laravel: true, phpunit: true)
+    ->withComposerBased(laravel: true, phpunit: true, pest: true)
     // phpstan.neon is auto-loaded; extensions are ignored on purpose.
     // Do not pass it to withPHPStanConfigs(): Larastan's extension parameters
     // are not registered in Rector's PHPStan container and abort the run.
@@ -37,24 +36,24 @@ return RectorConfig::configure()
         typeDeclarations: true,
         privatization: true,
         codingStyle: true,
+        laravelCodeQuality: true,
+        laravelCollection: true,
+        laravelTypeDeclarations: true,
+        laravelTesting: true,
+        typeDeclarationDocblocks: true,
     )
     ->withConfiguredRule(RemoveDumpDataDeadCodeRector::class, ['dd', 'dump', 'ray'])
     ->withSets([
         PestSetList::CODING_STYLE,
         LaravelSetList::LARAVEL_ARRAYACCESS_TO_METHOD_CALL,
         LaravelSetList::LARAVEL_ARRAY_STR_FUNCTION_TO_STATIC_CALL,
-        LaravelSetList::LARAVEL_CODE_QUALITY,
-        LaravelSetList::LARAVEL_COLLECTION,
         LaravelSetList::LARAVEL_CONTAINER_STRING_TO_FULLY_QUALIFIED_NAME,
         LaravelSetList::LARAVEL_ELOQUENT_MAGIC_METHOD_TO_QUERY_BUILDER,
         LaravelSetList::LARAVEL_FACADE_ALIASES_TO_FULL_NAMES,
         LaravelSetList::LARAVEL_IF_HELPERS,
-        LaravelSetList::LARAVEL_TESTING,
-        LaravelSetList::LARAVEL_TYPE_DECLARATIONS,
     ])
     ->withParallel(maxNumberOfProcess: 4)
     ->withSkip([
-        CarbonToDateFacadeRector::class => [__DIR__.'/app/Concerns/FormatDate.php'],
-        __DIR__.'/tests/Architecture/ArchitectureTest.php',
-        __DIR__.'/config/database.php',
+        // Carbon::parse with its InvalidFormatException catch is intentional here.
+        __DIR__.'/app/Concerns/FormatDate.php',
     ]);

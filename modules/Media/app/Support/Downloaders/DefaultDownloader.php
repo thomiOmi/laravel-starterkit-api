@@ -40,7 +40,7 @@ final readonly class DefaultDownloader implements MediaDownloader
                     'verify' => config()->boolean('media.downloader.ssl', true),
                     // Redirects are disabled so every destination remains subject to SSRF validation.
                     'allow_redirects' => false,
-                    'stream' => true,
+                    'stream'          => true,
                     // An explicit null proxy keeps the pinned address below
                     // effective; a proxy would resolve the host itself.
                     'proxy' => ['http' => null, 'https' => null],

@@ -47,7 +47,7 @@ describe('native rate limit headers on real throttled routes', function (): void
             config()->set('rate-limiting.auth.limit_per_ip', 100);
 
             UserFactory::new()->createOne([
-                'email' => 'user@example.com',
+                'email'    => 'user@example.com',
                 'password' => 'password123',
             ]);
         });
@@ -58,7 +58,7 @@ describe('native rate limit headers on real throttled routes', function (): void
             // per-email Limit (1) wins over the per-IP Limit (100).
             $response = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
                 ->postJson('/api/v1/auth/login', [
-                    'email' => 'user@example.com',
+                    'email'    => 'user@example.com',
                     'password' => 'password123',
                 ]);
 
@@ -71,7 +71,7 @@ describe('native rate limit headers on real throttled routes', function (): void
             $client = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10']);
 
             $payload = [
-                'email' => 'user@example.com',
+                'email'    => 'user@example.com',
                 'password' => 'password123',
             ];
 

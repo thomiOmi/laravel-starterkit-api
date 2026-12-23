@@ -16,7 +16,9 @@ use Throwable;
  */
 final readonly class BlurredPlaceholder implements TinyPlaceholderGenerator
 {
-    /** Generate a tiny blurred data-URI placeholder. */
+    /**
+     * Generate a tiny blurred data-URI placeholder.
+     */
     #[Override]
     public function generate(string $sourcePath, string $sourceDisk): ?array
     {

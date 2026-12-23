@@ -13,9 +13,9 @@ use Modules\IAM\Http\Requests\V1\UpdateProfileRequest;
 final readonly class UpdateProfilePayload
 {
     /**
-     * @param  string|null  $name  The new name (null when not provided).
-     * @param  string|null  $email  The new email (null when not provided).
-     * @param  UploadedFile|null  $avatarFile  The new avatar file (null when not provided).
+     * @param string|null       $name       The new name (null when not provided).
+     * @param string|null       $email      The new email (null when not provided).
+     * @param UploadedFile|null $avatarFile The new avatar file (null when not provided).
      */
     public function __construct(
         public ?string $name,
@@ -43,7 +43,7 @@ final readonly class UpdateProfilePayload
     public function toArray(): array
     {
         return [
-            'name' => $this->name,
+            'name'  => $this->name,
             'email' => $this->email,
         ];
     }

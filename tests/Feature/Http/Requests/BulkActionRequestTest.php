@@ -9,13 +9,13 @@ use Modules\IAM\Database\Seeders\IAMSeeder;
 covers(BulkActionRequest::class);
 
 dataset('authorized bulk actions', [
-    'user delete' => ['api/v1/users', 'delete'],
+    'user delete'  => ['api/v1/users', 'delete'],
     'user restore' => ['api/v1/users', 'restore'],
-    'role delete' => ['api/v1/roles', 'delete'],
+    'role delete'  => ['api/v1/roles', 'delete'],
 ]);
 
 dataset('bulk actions without permission', [
-    'user delete' => ['api/v1/users', 'delete'],
+    'user delete'  => ['api/v1/users', 'delete'],
     'user restore' => ['api/v1/users', 'restore'],
 ]);
 
@@ -30,7 +30,7 @@ describe('bulk authorization', function (): void {
         loginAsAdmin();
 
         $response = $this->postJson("/{$prefix}/bulk/{$action}", [
-            'ids' => ['01ARZ3NDEKTSV4RRFFQ69G5FAV'],
+            'ids'    => ['01ARZ3NDEKTSV4RRFFQ69G5FAV'],
             'action' => $action,
         ]);
 
@@ -42,7 +42,7 @@ describe('bulk authorization', function (): void {
         loginAsUser();
 
         $response = $this->postJson("/{$prefix}/bulk/{$action}", [
-            'ids' => ['01ARZ3NDEKTSV4RRFFQ69G5FAV'],
+            'ids'    => ['01ARZ3NDEKTSV4RRFFQ69G5FAV'],
             'action' => $action,
         ]);
 
@@ -54,7 +54,7 @@ describe('bulk authorization', function (): void {
         loginAsAdmin();
 
         $response = $this->postJson("/{$prefix}/bulk/{$routeAction}", [
-            'ids' => ['01ARZ3NDEKTSV4RRFFQ69G5FAV'],
+            'ids'    => ['01ARZ3NDEKTSV4RRFFQ69G5FAV'],
             'action' => $bodyAction,
         ]);
 
@@ -72,12 +72,12 @@ describe('bulk action validation', function (): void {
         assertProblemResponse($response, 422);
         $response->assertJsonValidationErrors([$field => $message]);
     })->with([
-        'missing ids' => [[], 'ids', 'The ids field is required.'],
-        'ids is not an array' => [['ids' => 'not-an-array'], 'ids', 'The ids field must be an array.'],
-        'ids is empty' => [['ids' => []], 'ids', 'The ids field is required.'],
-        'ids contains null' => [['ids' => [null]], 'ids.0', 'The ids.0 field is required.'],
+        'missing ids'             => [[], 'ids', 'The ids field is required.'],
+        'ids is not an array'     => [['ids' => 'not-an-array'], 'ids', 'The ids field must be an array.'],
+        'ids is empty'            => [['ids' => []], 'ids', 'The ids field is required.'],
+        'ids contains null'       => [['ids' => [null]], 'ids.0', 'The ids.0 field is required.'],
         'ids contains a non-ulid' => [['ids' => ['invalid-id']], 'ids.0', 'The ids.0 field must be a valid ULID.'],
-        'ids exceeds 50 entries' => [
+        'ids exceeds 50 entries'  => [
             ['ids' => array_fill(0, 51, '01ARZ3NDEKTSV4RRFFQ69G5FAV')],
             'ids',
             'The ids field must not have more than 50 items.',

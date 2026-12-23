@@ -37,7 +37,9 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
         public readonly ?string $conversionName = null,
     ) {}
 
-    /** Generate responsive siblings for the target. */
+    /**
+     * Generate responsive siblings for the target.
+     */
     public function handle(GenerateResponsiveImagesAction $responsive, ConversionService $generator): void
     {
         $media = Media::query()->find($this->mediaId);
@@ -59,7 +61,7 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
 
                 if ($conversion === null) {
                     Log::warning('Responsive image generation skipped: conversion not defined.', [
-                        'media_id' => $this->mediaId,
+                        'media_id'   => $this->mediaId,
                         'conversion' => $this->conversionName,
                     ]);
 
@@ -76,9 +78,9 @@ final class GenerateResponsiveImagesJob implements GeneratesResponsiveImages, Sh
             event(new MediaProcessingFailed($media, $throwable->getMessage()));
 
             Log::error('Responsive image generation job failed.', [
-                'media_id' => $this->mediaId,
+                'media_id'   => $this->mediaId,
                 'conversion' => $this->conversionName,
-                'error' => $throwable->getMessage(),
+                'error'      => $throwable->getMessage(),
             ]);
 
             throw $throwable;

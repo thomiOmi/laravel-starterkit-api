@@ -50,7 +50,7 @@ final class ImageDimensions
     /**
      * Whether measured dimensions exceed any configured cap.
      *
-     * @param  array{width: int, height: int}  $dimensions
+     * @param array{width: int, height: int} $dimensions
      */
     public static function exceedsLimits(array $dimensions, int $maxWidth, int $maxHeight, int $maxPixels): bool
     {

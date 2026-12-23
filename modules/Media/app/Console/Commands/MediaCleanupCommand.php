@@ -105,9 +105,10 @@ final class MediaCleanupCommand extends Command
     /**
      * Report or delete files without a DB record from the scanned dataset.
      *
-     * @param  array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, missing: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>}  $known
-     * @param  array<int, string>  $scanDirectories
-     * @param  string  $filesSpool  Dataset with every listed file.
+     * @param array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, missing: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>} $known
+     * @param array<int, string>                                                                                                                                                                         $scanDirectories
+     * @param string                                                                                                                                                                                     $filesSpool      Dataset with every listed file.
+     *
      * @return array<int, array{disk: string, path: string}> Files actually deleted by this run.
      */
     private function reportOrphans(array $known, array $scanDirectories, string $derivedPrefix, bool $destructive, string $filesSpool): array
@@ -202,10 +203,10 @@ final class MediaCleanupCommand extends Command
         }
 
         Log::warning('Media orphan files detected.', [
-            'count' => count($orphans),
+            'count'       => count($orphans),
             'destructive' => $destructive,
-            'files' => array_column($orphans, 'path'),
-            'disks' => array_values(array_unique(array_column($orphans, 'disk'))),
+            'files'       => array_column($orphans, 'path'),
+            'disks'       => array_values(array_unique(array_column($orphans, 'disk'))),
         ]);
 
         return $deletedOrphans;
@@ -217,7 +218,7 @@ final class MediaCleanupCommand extends Command
      * The rows were collected during the single database cursor and checked
      * against the scanned file lists, so no storage is queried here.
      *
-     * @param  array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>  $missingItems
+     * @param array<int, array{id: string, path: string|null, disk: string, unreadable: bool}> $missingItems
      */
     private function reportMissingFiles(array $missingItems): void
     {
@@ -236,7 +237,7 @@ final class MediaCleanupCommand extends Command
             $this->warn(sprintf('Found %d DB records with missing files.', count($missingIds)));
 
             Log::warning('Media records with missing files.', [
-                'count' => count($missingIds),
+                'count'     => count($missingIds),
                 'media_ids' => $missingIds,
             ]);
         }
@@ -322,8 +323,9 @@ final class MediaCleanupCommand extends Command
      * Deletion follows the same dry-run/--force contract as orphan cleanup.
      * Modification times come from the single scan, not extra storage calls.
      *
-     * @param  array<int, string>  $directories
-     * @param  string  $filesSpool  Dataset with every listed file.
+     * @param array<int, string> $directories
+     * @param string             $filesSpool  Dataset with every listed file.
+     *
      * @return array<int, array{disk: string, path: string}> Files actually deleted by this run.
      */
     private function pruneExpiredDerivedFiles(array $directories, int $maxAgeDays, bool $destructive, string $filesSpool): array
@@ -378,10 +380,10 @@ final class MediaCleanupCommand extends Command
             : 'Dry run: no derived files deleted. Pass --force-prune-derived (with --prune-derived) to delete.');
 
         Log::warning('Media expired derived files detected.', [
-            'count' => count($expired),
+            'count'       => count($expired),
             'destructive' => $destructive,
-            'files' => array_column($expired, 'path'),
-            'disks' => array_values(array_unique(array_column($expired, 'disk'))),
+            'files'       => array_column($expired, 'path'),
+            'disks'       => array_values(array_unique(array_column($expired, 'disk'))),
         ]);
 
         return $deletedExpired;
@@ -395,9 +397,9 @@ final class MediaCleanupCommand extends Command
      * dataset, so deleting a parent removes its empty children in the same
      * pass and the deletion count may be lower than the number of directories.
      *
-     * @param  array<int, string>  $scanDirectories
-     * @param  array{files: string, directories: string}  $scan
-     * @param  array<int, array{disk: string, path: string}>  $deletedPaths  Files removed earlier in this run.
+     * @param array<int, string>                            $scanDirectories
+     * @param array{files: string, directories: string}     $scan
+     * @param array<int, array{disk: string, path: string}> $deletedPaths    Files removed earlier in this run.
      */
     private function pruneEmptyDirectories(array $scanDirectories, array $scan, array $deletedPaths = []): int
     {
@@ -468,7 +470,8 @@ final class MediaCleanupCommand extends Command
      * derived pruning never stats a file again. Directory entries let the
      * empty-directory pass work without listing subtrees.
      *
-     * @param  array<int, string>  $disks
+     * @param array<int, string> $disks
+     *
      * @return array{files: string, directories: string} Spool file paths.
      */
     private function scanStorage(array $disks): array
@@ -521,7 +524,7 @@ final class MediaCleanupCommand extends Command
      * The path is base64 encoded so separators, tabs, and binary names
      * survive the round trip.
      *
-     * @param  resource  $handle
+     * @param resource $handle
      */
     private function appendScanEntry(mixed $handle, string $disk, string $path, ?int $modifiedAt): void
     {
@@ -533,7 +536,8 @@ final class MediaCleanupCommand extends Command
     /**
      * Stream the entries of a scan dataset file.
      *
-     * @param  string  $spoolPath  Spool file written by scanStorage.
+     * @param string $spoolPath Spool file written by scanStorage.
+     *
      * @return Generator<int, array{disk: string, path: string, modifiedAt: int|null}>
      */
     private function readScanSpool(string $spoolPath): Generator
@@ -562,7 +566,7 @@ final class MediaCleanupCommand extends Command
      * The directories are keyed by path so each check costs one hash lookup
      * per ancestor level instead of a scan over every directory.
      *
-     * @param  array<string, true>  $scanDirectories  Directory set keyed by path.
+     * @param array<string, true> $scanDirectories Directory set keyed by path.
      */
     private function isUnderScannedDirectories(string $file, array $scanDirectories): bool
     {
@@ -594,7 +598,8 @@ final class MediaCleanupCommand extends Command
      * candidates are collected here and resolved against the scan dataset
      * by resolveScannedPaths, so the table is read once.
      *
-     * @param  array<int, string>  $disks  Disks that were scanned successfully.
+     * @param array<int, string> $disks Disks that were scanned successfully.
+     *
      * @return array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, unreadable: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>, missingOriginals: array<string, array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>>, conversionCandidates: array<string, array<int, array{media: Media, name: string, disk: string}>>}
      */
     private function knownPathsAndDirectories(array $disks): array
@@ -674,11 +679,11 @@ final class MediaCleanupCommand extends Command
         }
 
         return [
-            'paths' => $known,
-            'directories' => array_values(array_unique($directories)),
-            'derived' => array_values(array_unique($derived)),
-            'unreadable' => $unreadable,
-            'missingOriginals' => $missingOriginals,
+            'paths'                => $known,
+            'directories'          => array_values(array_unique($directories)),
+            'derived'              => array_values(array_unique($derived)),
+            'unreadable'           => $unreadable,
+            'missingOriginals'     => $missingOriginals,
             'conversionCandidates' => $conversionCandidates,
         ];
     }
@@ -691,8 +696,9 @@ final class MediaCleanupCommand extends Command
      * not list fall back to the per-media listing, which also covers legacy
      * names and custom file namers.
      *
-     * @param  array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, unreadable: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>, missingOriginals: array<string, array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>>, conversionCandidates: array<string, array<int, array{media: Media, name: string, disk: string}>>}  $known
-     * @param  string  $filesSpool  Dataset with every listed file.
+     * @param array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, unreadable: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>, missingOriginals: array<string, array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>>, conversionCandidates: array<string, array<int, array{media: Media, name: string, disk: string}>>} $known
+     * @param string                                                                                                                                                                                                                                                                                                                                                                                                             $filesSpool Dataset with every listed file.
+     *
      * @return array{paths: array<string, true>, directories: array<int, string>, derived: array<int, string>, missing: array<int, array{id: string, path: string|null, disk: string, unreadable: bool}>}
      */
     private function resolveScannedPaths(array $known, string $filesSpool): array
@@ -730,10 +736,10 @@ final class MediaCleanupCommand extends Command
         }
 
         return [
-            'paths' => $known['paths'],
+            'paths'       => $known['paths'],
             'directories' => $known['directories'],
-            'derived' => $known['derived'],
-            'missing' => $missing,
+            'derived'     => $known['derived'],
+            'missing'     => $missing,
         ];
     }
 }

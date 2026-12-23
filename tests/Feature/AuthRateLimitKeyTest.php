@@ -12,13 +12,13 @@ describe('auth throttle email key', function (): void {
 
     it('shares one per-email bucket across case and whitespace variants', function (): void {
         UserFactory::new()->createOne([
-            'email' => 'user@example.com',
+            'email'    => 'user@example.com',
             'password' => 'password123',
         ]);
 
         $first = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
             ->postJson('/api/v1/auth/login', [
-                'email' => 'User@Example.com',
+                'email'    => 'User@Example.com',
                 'password' => 'password123',
             ]);
 
@@ -26,7 +26,7 @@ describe('auth throttle email key', function (): void {
 
         $second = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
             ->postJson('/api/v1/auth/login', [
-                'email' => ' user@example.com ',
+                'email'    => ' user@example.com ',
                 'password' => 'password123',
             ]);
 

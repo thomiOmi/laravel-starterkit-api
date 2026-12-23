@@ -16,7 +16,7 @@ use Modules\IAM\Http\Resources\UserResource;
 final readonly class LoginController extends Controller
 {
     public function __construct(
-        private LoginAction $loginAction
+        private LoginAction $loginAction,
     ) {}
 
     /**
@@ -37,11 +37,11 @@ final readonly class LoginController extends Controller
 
         return new SuccessResponse(
             data: [
-                'user' => new UserResource($result['user']),
+                'user'         => new UserResource($result['user']),
                 'access_token' => $result['access_token'],
-                'token_type' => $result['token_type'],
-                'expires_at' => $result['expires_at'],
-                'expires_in' => $result['expires_in'],
+                'token_type'   => $result['token_type'],
+                'expires_at'   => $result['expires_at'],
+                'expires_in'   => $result['expires_in'],
             ],
             title: 'OK',
             detail: __('iam::auth.login_success'),

@@ -21,7 +21,7 @@ describe('UserAuthorizationService', function (): void {
 
         expect((new UserAuthorizationService)->determineTokenAbilities($user))->toBe(['*']);
     })->with([
-        'admin' => RoleEnum::Admin,
+        'admin'       => RoleEnum::Admin,
         'super-admin' => RoleEnum::SuperAdmin,
     ]);
 

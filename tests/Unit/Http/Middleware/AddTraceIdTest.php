@@ -10,7 +10,6 @@ use Symfony\Component\HttpFoundation\Response;
 covers(AddTraceId::class);
 
 describe('AddTraceId', function (): void {
-
     it('adds X-Trace-ID header to response', function (): void {
         $response = (new AddTraceId)->handle(new Request, fn (Request $req): Response => new Response('OK'));
 
@@ -44,5 +43,4 @@ describe('AddTraceId', function (): void {
 
         expect($response->getContent())->toBe('Original body');
     });
-
 });

@@ -114,9 +114,9 @@ describe('GET /api/v1/media', function (): void {
 
         expect(collect($data)->pluck($column)->all())->toBe($expected);
     })->with([
-        'ascending size' => ['size', 'size', [100, 200, 300]],
-        'descending size' => ['-size', 'size', [300, 200, 100]],
-        'ascending order_column' => ['order_column', 'order_column', [1, 2, 3]],
+        'ascending size'          => ['size', 'size', [100, 200, 300]],
+        'descending size'         => ['-size', 'size', [300, 200, 100]],
+        'ascending order_column'  => ['order_column', 'order_column', [1, 2, 3]],
         'descending order_column' => ['-order_column', 'order_column', [3, 2, 1]],
     ]);
 

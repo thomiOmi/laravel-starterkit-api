@@ -16,14 +16,10 @@ use Nwidart\Modules\Support\ModuleServiceProvider;
  */
 class IAMServiceProvider extends ModuleServiceProvider
 {
-    /**
-     * The name of the module.
-     */
+    /** The name of the module. */
     protected string $name = 'IAM';
 
-    /**
-     * The lowercase version of the module name.
-     */
+    /** The lowercase version of the module name. */
     protected string $nameLower = 'iam';
 
     /**

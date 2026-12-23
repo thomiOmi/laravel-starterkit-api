@@ -89,10 +89,10 @@ final class RoleRequest extends FormRequest
         }
 
         return [
-            'name' => $nameRules,
-            'permissions' => ['nullable', 'array'],
+            'name'          => $nameRules,
+            'permissions'   => ['nullable', 'array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
-            'description' => ['nullable', 'string', 'max:1000'],
+            'description'   => ['nullable', 'string', 'max:1000'],
         ];
     }
 

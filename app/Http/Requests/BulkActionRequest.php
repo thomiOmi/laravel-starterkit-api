@@ -54,6 +54,18 @@ final class BulkActionRequest extends FormRequest
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'ids'    => ['required', 'array', 'min:1', 'max:50'],
+            'ids.*'  => ['required', 'string', 'ulid'],
+            'action' => ['sometimes', 'string', 'in:delete,restore'],
+        ];
+    }
+
+    /**
      * Resolve the resource and action segments from the route name.
      *
      * Bulk routes follow `v1.{module}.{resource}.bulk.{action}`, so the
@@ -79,17 +91,5 @@ final class BulkActionRequest extends FormRequest
         }
 
         return [$resource, $action];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    public function rules(): array
-    {
-        return [
-            'ids' => ['required', 'array', 'min:1', 'max:50'],
-            'ids.*' => ['required', 'string', 'ulid'],
-            'action' => ['sometimes', 'string', 'in:delete,restore'],
-        ];
     }
 }

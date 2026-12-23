@@ -32,5 +32,4 @@ describe('EnsureEmailIsVerified', function (): void {
 
         assertProblemResponse($response, 403, 'access-denied');
     });
-
 });

@@ -23,8 +23,8 @@ describe('metadata stripping', function (): void {
         Storage::fake('local');
         config([
             'media.queue.conversions_by_default' => false,
-            'media.responsive.widths' => [32],
-            'media.placeholder.enabled' => true,
+            'media.responsive.widths'            => [32],
+            'media.placeholder.enabled'          => true,
         ]);
     });
 
@@ -82,10 +82,10 @@ describe('metadata stripping', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Metadata',
-            'email' => 'metadata-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Metadata',
+            'email'      => 'metadata-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

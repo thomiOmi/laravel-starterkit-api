@@ -35,20 +35,6 @@ return new class extends Migration
     }
 
     /**
-     * Copy the legacy single-provider bindings into the pivot table.
-     */
-    private function moveLegacyBindings(): void
-    {
-        DB::table('social_accounts')->insertUsing(
-            ['id', 'user_id', 'provider', 'provider_id', 'avatar', 'created_at', 'updated_at'],
-            DB::table('users')
-                ->select('id', 'id', 'provider', 'provider_id', 'avatar', 'created_at', 'updated_at')
-                ->whereNotNull('provider')
-                ->whereNotNull('provider_id')
-        );
-    }
-
-    /**
      * Reverse the migrations.
      */
     public function down(): void
@@ -60,5 +46,19 @@ return new class extends Migration
         });
 
         Schema::dropIfExists('social_accounts');
+    }
+
+    /**
+     * Copy the legacy single-provider bindings into the pivot table.
+     */
+    private function moveLegacyBindings(): void
+    {
+        DB::table('social_accounts')->insertUsing(
+            ['id', 'user_id', 'provider', 'provider_id', 'avatar', 'created_at', 'updated_at'],
+            DB::table('users')
+                ->select('id', 'id', 'provider', 'provider_id', 'avatar', 'created_at', 'updated_at')
+                ->whereNotNull('provider')
+                ->whereNotNull('provider_id'),
+        );
     }
 };

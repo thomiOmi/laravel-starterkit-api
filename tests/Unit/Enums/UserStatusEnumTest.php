@@ -8,7 +8,6 @@ use Pest\Expectation;
 covers(UserStatusEnum::class);
 
 describe('UserStatusEnum', function (): void {
-
     it('has Active', fn (): Expectation => expect(UserStatusEnum::Active->value)->toBe('active'));
     it('has Inactive', fn (): Expectation => expect(UserStatusEnum::Inactive->value)->toBe('inactive'));
     it('has Pending', fn (): Expectation => expect(UserStatusEnum::Pending->value)->toBe('pending'));
@@ -49,5 +48,4 @@ describe('UserStatusEnum', function (): void {
                 ->and(UserStatusEnum::Banned->label())->toBe('Diblokir');
         });
     });
-
 });

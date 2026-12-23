@@ -13,7 +13,7 @@ use Modules\IAM\Models\User;
 final readonly class ResendVerificationController extends Controller
 {
     public function __construct(
-        private ResendVerificationAction $resendVerificationAction
+        private ResendVerificationAction $resendVerificationAction,
     ) {}
 
     /**

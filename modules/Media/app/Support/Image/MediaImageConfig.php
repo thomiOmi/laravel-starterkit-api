@@ -17,7 +17,7 @@ final class MediaImageConfig
     /**
      * Build the Intervention configuration for a media encode.
      *
-     * @param  bool  $decodeAnimation  Whether every animation frame should be decoded.
+     * @param bool $decodeAnimation Whether every animation frame should be decoded.
      */
     public static function make(bool $decodeAnimation = true): Config
     {

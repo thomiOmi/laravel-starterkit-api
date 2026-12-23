@@ -14,12 +14,18 @@ use Modules\Media\Contracts\ConversionDefinition;
  */
 interface MediaFileNamer
 {
-    /** Name the stored original file. */
+    /**
+     * Name the stored original file.
+     */
     public function originalFileName(string $fileName): string;
 
-    /** Name a generated conversion file. */
+    /**
+     * Name a generated conversion file.
+     */
     public function conversionFileName(string $fileName, ConversionDefinition $conversion): string;
 
-    /** Name a responsive sibling file for the given width. */
+    /**
+     * Name a responsive sibling file for the given width.
+     */
     public function responsiveFileName(string $fileName, int $width): string;
 }

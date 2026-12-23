@@ -60,7 +60,7 @@ final readonly class UpdateProfileAction
         }
 
         return [
-            'user' => $user,
+            'user'                  => $user,
             'verification_required' => $verificationRequired,
         ];
     }

@@ -20,7 +20,8 @@ final readonly class RoleUpdateController extends Controller
     /**
      * Update the specified role in storage.
      *
-     * @param  RoleRequest  $request  The validated role update request.
+     * @param RoleRequest $request The validated role update request.
+     *
      * @return SuccessResponse<RoleResource>
      */
     public function __invoke(RoleRequest $request, Role $role): SuccessResponse

@@ -53,6 +53,24 @@ use InvalidArgumentException;
  */
 abstract class BaseQueryBuilder extends Builder
 {
+    /** Maximum byte length for a single filter value. Values exceeding this are truncated. */
+    private const int MAX_FILTER_VALUE_LENGTH = 200;
+
+    /** Maximum byte length for the `?search=` param value. */
+    private const int MAX_SEARCH_LENGTH = 100;
+
+    /** @var array<string, string> Map of operator prefix → SQL operator */
+    private const array OPERATOR_PREFIXES = [
+        'eq:'   => '=',
+        'neq:'  => '!=',
+        'gt:'   => '>',
+        'gte:'  => '>=',
+        'lt:'   => '<',
+        'lte:'  => '<=',
+        'like:' => 'like',
+        'in:'   => 'in',
+    ];
+
     /** @var array<int, string> Columns allowed in `?filter[key]=value`. */
     protected array $allowedFilters = [];
 
@@ -70,24 +88,6 @@ abstract class BaseQueryBuilder extends Builder
 
     /** @var array<int, string> Columns where string values use exact match instead of LIKE. */
     protected array $exactMatchColumns = [];
-
-    /** Maximum byte length for a single filter value. Values exceeding this are truncated. */
-    private const int MAX_FILTER_VALUE_LENGTH = 200;
-
-    /** Maximum byte length for the `?search=` param value. */
-    private const int MAX_SEARCH_LENGTH = 100;
-
-    /** @var array<string, string> Map of operator prefix → SQL operator */
-    private const array OPERATOR_PREFIXES = [
-        'eq:' => '=',
-        'neq:' => '!=',
-        'gt:' => '>',
-        'gte:' => '>=',
-        'lt:' => '<',
-        'lte:' => '<=',
-        'like:' => 'like',
-        'in:' => 'in',
-    ];
 
     /**
      * Apply the `?search=` param via `$searchableColumns` or a custom `search()` method.
@@ -315,8 +315,9 @@ abstract class BaseQueryBuilder extends Builder
      * @example $this->applySearch($query, 'bob', ['name', 'email'])
      *          → WHERE (name LIKE '%bob%' OR email LIKE '%bob%')
      *
-     * @param  Builder<TModel>  $query
-     * @param  array<int, string>  $columns
+     * @param Builder<TModel>    $query
+     * @param array<int, string> $columns
+     *
      * @return Builder<TModel>
      */
     protected function applySearch(Builder $query, string $value, array $columns): Builder
@@ -464,7 +465,9 @@ abstract class BaseQueryBuilder extends Builder
         }
     }
 
-    /** Truncate a string at the given byte limit. */
+    /**
+     * Truncate a string at the given byte limit.
+     */
     private function truncateValue(string $value, int $max = self::MAX_FILTER_VALUE_LENGTH): string
     {
         return str($value)->substr(0, $max)->toString();

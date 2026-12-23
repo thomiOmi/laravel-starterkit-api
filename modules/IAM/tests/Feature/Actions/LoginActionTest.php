@@ -12,7 +12,7 @@ covers(LoginAction::class);
 describe('LoginAction', function (): void {
     it('authenticates with valid credentials and returns token', function (): void {
         $user = UserFactory::new()->createOne([
-            'email' => 'jane@example.com',
+            'email'    => 'jane@example.com',
             'password' => 'password123',
         ]);
 
@@ -43,10 +43,10 @@ describe('LoginAction', function (): void {
 
     it('blocks users with a non-authenticatable status', function (string $state): void {
         $factory = match ($state) {
-            'banned' => UserFactory::new()->banned(),
+            'banned'    => UserFactory::new()->banned(),
             'suspended' => UserFactory::new()->suspended(),
-            'inactive' => UserFactory::new()->inactive(),
-            default => throw new InvalidArgumentException("Unknown blocked state [{$state}]."),
+            'inactive'  => UserFactory::new()->inactive(),
+            default     => throw new InvalidArgumentException("Unknown blocked state [{$state}]."),
         };
 
         $user = $factory->createOne(['email' => "{$state}@example.com", 'password' => 'password123']);
@@ -63,7 +63,7 @@ describe('LoginAction', function (): void {
 
     it('allows pending users to authenticate', function (): void {
         UserFactory::new()->pending()->createOne([
-            'email' => 'pending@example.com',
+            'email'    => 'pending@example.com',
             'password' => 'password123',
         ]);
 

@@ -41,7 +41,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * @template TOwner of Model
  *
- * @param  TOwner  $owner
+ * @param TOwner $owner
+ *
  * @return TOwner
  */
 function registerMorphAlias(Model $owner): Model
@@ -58,7 +59,7 @@ function registerMorphAlias(Model $owner): Model
  * Authenticate the given user with Sanctum.
  * By default creates a verified user.
  *
- * @param  array<int, string>  $abilities
+ * @param array<int, string> $abilities
  */
 function loginAsUser(?User $user = null, array $abilities = ['*']): User
 {
@@ -72,7 +73,7 @@ function loginAsUser(?User $user = null, array $abilities = ['*']): User
 /**
  * Authenticate an unverified user with Sanctum.
  *
- * @param  array<int, string>  $abilities
+ * @param array<int, string> $abilities
  */
 function loginAsUnverifiedUser(?User $user = null, array $abilities = ['*']): User
 {
@@ -88,7 +89,7 @@ function loginAsUnverifiedUser(?User $user = null, array $abilities = ['*']): Us
  *
  * The role must already exist in the database (seed `IAMSeeder` in the test).
  *
- * @param  array<int, string>  $abilities
+ * @param array<int, string> $abilities
  */
 function loginAsRole(RoleEnum $role, ?User $user = null, array $abilities = ['*']): User
 {
@@ -102,7 +103,7 @@ function loginAsRole(RoleEnum $role, ?User $user = null, array $abilities = ['*'
 /**
  * Authenticate a verified super-admin user.
  *
- * @param  array<int, string>  $abilities
+ * @param array<int, string> $abilities
  */
 function loginAsSuperAdmin(?User $user = null, array $abilities = ['*']): User
 {
@@ -112,7 +113,7 @@ function loginAsSuperAdmin(?User $user = null, array $abilities = ['*']): User
 /**
  * Authenticate a verified admin user.
  *
- * @param  array<int, string>  $abilities
+ * @param array<int, string> $abilities
  */
 function loginAsAdmin(?User $user = null, array $abilities = ['*']): User
 {
@@ -122,7 +123,7 @@ function loginAsAdmin(?User $user = null, array $abilities = ['*']): User
 /**
  * Authenticate a verified user with the basic "user" role.
  *
- * @param  array<int, string>  $abilities
+ * @param array<int, string> $abilities
  */
 function loginAsUserRole(?User $user = null, array $abilities = ['*']): User
 {
@@ -162,8 +163,9 @@ function responseData(Response $response): array
 /**
  * Assert the response matches the RFC 9457 problem details shape.
  *
- * @param  TestResponse<Response>  $response
- * @param  string|null  $type  Expected "type" value (contains match).
+ * @param TestResponse<Response> $response
+ * @param string|null            $type     Expected "type" value (contains match).
+ *
  * @return TestResponse<Response>
  */
 function assertProblemResponse(TestResponse $response, int $status = 422, ?string $type = null): TestResponse
@@ -189,8 +191,9 @@ function assertProblemResponse(TestResponse $response, int $status = 422, ?strin
 /**
  * Assert the response matches the API success envelope.
  *
- * @param  TestResponse<Response>  $response
- * @param  string|null  $title  Expected "title" value (exact match).
+ * @param TestResponse<Response> $response
+ * @param string|null            $title    Expected "title" value (exact match).
+ *
  * @return TestResponse<Response>
  */
 function assertSuccessResponse(TestResponse $response, int $status = 200, ?string $title = null): TestResponse
@@ -216,7 +219,8 @@ function assertSuccessResponse(TestResponse $response, int $status = 200, ?strin
 /**
  * Assert the response is a paginated success envelope.
  *
- * @param  TestResponse<Response>  $response
+ * @param TestResponse<Response> $response
+ *
  * @return TestResponse<Response>
  */
 function assertPaginatedResponse(TestResponse $response): TestResponse
@@ -237,7 +241,8 @@ function assertPaginatedResponse(TestResponse $response): TestResponse
 /**
  * Assert the response carries the X-Trace-ID header.
  *
- * @param  TestResponse<Response>  $response
+ * @param TestResponse<Response> $response
+ *
  * @return TestResponse<Response>
  */
 function assertHasTraceId(TestResponse $response): TestResponse
@@ -251,7 +256,8 @@ function assertHasTraceId(TestResponse $response): TestResponse
 /**
  * Assert the response carries the Sunset header in RFC 7231 format.
  *
- * @param  TestResponse<Response>  $response
+ * @param TestResponse<Response> $response
+ *
  * @return TestResponse<Response>
  */
 function assertSunsetHeader(TestResponse $response, string $date): TestResponse
@@ -265,7 +271,7 @@ function assertSunsetHeader(TestResponse $response, string $date): TestResponse
 /**
  * Run an artisan command and return its pending command for assertions.
  *
- * @param  array<string, mixed>  $parameters
+ * @param array<string, mixed> $parameters
  */
 function artisanCommand(TestCase $test, string $command, array $parameters = []): PendingCommand
 {
@@ -330,9 +336,9 @@ function writeFixtureModule(string $name, bool $enabled = true, int $priority = 
     $files->makeDirectory($modulePath, 0755, true);
 
     $manifest = [
-        'name' => $name,
-        'alias' => strtolower($name),
-        'priority' => $priority,
+        'name'      => $name,
+        'alias'     => strtolower($name),
+        'priority'  => $priority,
         'providers' => [],
     ];
 

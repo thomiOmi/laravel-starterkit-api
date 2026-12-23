@@ -15,7 +15,7 @@ afterEach(function (): void {
 /**
  * Apply app.trusted_proxies through the provider path used at boot.
  *
- * @param  array<int, string>  $proxies
+ * @param array<int, string> $proxies
  */
 function applyTrustedProxies(array $proxies): void
 {
@@ -31,8 +31,8 @@ function applyTrustedProxies(array $proxies): void
 function trustedProxyProbeRequest(): Request
 {
     return Request::create('http://api.example.com/up', 'GET', server: [
-        'REMOTE_ADDR' => '10.0.0.5',
-        'HTTP_X_FORWARDED_FOR' => '203.0.113.7',
+        'REMOTE_ADDR'            => '10.0.0.5',
+        'HTTP_X_FORWARDED_FOR'   => '203.0.113.7',
         'HTTP_X_FORWARDED_PROTO' => 'https',
     ]);
 }

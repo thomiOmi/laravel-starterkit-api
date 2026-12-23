@@ -11,7 +11,7 @@ final readonly class LoginPayload
     public function __construct(
         public string $email,
         public string $password,
-        public ?string $deviceName = null
+        public ?string $deviceName = null,
     ) {}
 
     public static function fromRequest(LoginRequest $request): self
@@ -29,8 +29,8 @@ final readonly class LoginPayload
     public function toArray(): array
     {
         return array_filter([
-            'email' => $this->email,
-            'password' => $this->password,
+            'email'       => $this->email,
+            'password'    => $this->password,
             'device_name' => $this->deviceName,
         ], fn (mixed $value): bool => $value !== null);
     }

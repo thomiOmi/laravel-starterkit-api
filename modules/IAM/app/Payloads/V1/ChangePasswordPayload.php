@@ -28,7 +28,7 @@ final readonly class ChangePasswordPayload
     {
         return [
             'current_password' => $this->currentPassword,
-            'password' => $this->password,
+            'password'         => $this->password,
         ];
     }
 }

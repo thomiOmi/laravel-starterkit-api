@@ -42,7 +42,7 @@ final class MediaManager extends Manager
      * Per-model overrides are checked before the global strategy, matching
      * the documented media.storage.custom_path_generators precedence.
      *
-     * @param  string|null  $modelType  Morph alias or class stored in media.model_type.
+     * @param string|null $modelType Morph alias or class stored in media.model_type.
      *
      * @throws InvalidArgumentException When the per-model generator is not a MediaPathGenerator.
      */
@@ -168,7 +168,8 @@ final class MediaManager extends Manager
      *
      * @template T of object
      *
-     * @param  class-string<T>  $contract
+     * @param class-string<T> $contract
+     *
      * @return T
      */
     private function resolveStrategy(string $contract, string $driver): object
@@ -193,8 +194,9 @@ final class MediaManager extends Manager
      *
      * @template T of object
      *
-     * @param  class-string<T>  $contract
-     * @param  class-string  $defaultClass
+     * @param class-string<T> $contract
+     * @param class-string    $defaultClass
+     *
      * @return T
      */
     private function fromConfig(string $configKey, string $defaultClass, string $contract): object

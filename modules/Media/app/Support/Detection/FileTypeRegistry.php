@@ -21,7 +21,7 @@ final class FileTypeRegistry
      * @var array<string, list<string>>
      */
     public const array EXTENSION_MIME_ALIASES = [
-        'md' => ['text/plain'],
+        'md'  => ['text/plain'],
         'wmv' => ['video/x-ms-asf'],
     ];
 

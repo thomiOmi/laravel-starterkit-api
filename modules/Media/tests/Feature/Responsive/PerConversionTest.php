@@ -54,10 +54,10 @@ describe('media phase 5 responsive images', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Phase5',
-            'email' => 'phase5-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Phase5',
+            'email'      => 'phase5-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -116,7 +116,7 @@ describe('media phase 5 responsive images', function (): void {
 
     it('uses a custom placeholder generator from config', function (): void {
         config([
-            'media.placeholder.enabled' => true,
+            'media.placeholder.enabled'   => true,
             'media.placeholder.generator' => AlwaysPlaceholderGeneratorFake::class,
         ]);
         $owner = phase5Owner();
@@ -130,7 +130,7 @@ describe('media phase 5 responsive images', function (): void {
 
     it('supports the dominant color placeholder strategy', function (): void {
         config([
-            'media.placeholder.enabled' => true,
+            'media.placeholder.enabled'   => true,
             'media.placeholder.generator' => DominantColorPlaceholder::class,
         ]);
         $owner = phase5Owner();

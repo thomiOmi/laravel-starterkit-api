@@ -54,7 +54,7 @@ describe('role management guards', function (): void {
 
         assertSuccessResponse(
             $this->putJson("/api/v1/roles/{$role->id}", ['name' => 'custom-role', 'description' => 'Renamed description']),
-            200
+            200,
         );
         expect(Role::query()->whereKey($role->id)->value('description'))->toBe('Renamed description');
     });
@@ -62,8 +62,8 @@ describe('role management guards', function (): void {
     it('blocks deleting canonical roles and permits deleting custom roles', function (string $actorRole): void {
         $actor = match ($actorRole) {
             RoleEnum::SuperAdmin->value => loginAsSuperAdmin(),
-            RoleEnum::Admin->value => loginAsAdmin(),
-            default => loginAsUserRole(),
+            RoleEnum::Admin->value      => loginAsAdmin(),
+            default                     => loginAsUserRole(),
         };
         $actor->givePermissionTo(PermissionEnum::RoleDelete);
 
@@ -80,8 +80,8 @@ describe('role management guards', function (): void {
         expect(Role::query()->whereKey($custom->id)->exists())->toBeFalse();
     })->with([
         'super-admin' => [RoleEnum::SuperAdmin->value],
-        'admin' => [RoleEnum::Admin->value],
-        'user' => [RoleEnum::User->value],
+        'admin'       => [RoleEnum::Admin->value],
+        'user'        => [RoleEnum::User->value],
     ]);
 });
 
@@ -110,7 +110,7 @@ describe('canonical role names are immutable', function (): void {
         }
     })->with([
         'super-admin' => [RoleEnum::SuperAdmin->value],
-        'admin' => [RoleEnum::Admin->value],
+        'admin'       => [RoleEnum::Admin->value],
     ]);
 
     it('accepts updating a canonical role with its current name', function (string $actorRole): void {
@@ -120,13 +120,13 @@ describe('canonical role names are immutable', function (): void {
         $role = Role::query()->where('name', RoleEnum::Admin->value)->firstOrFail();
 
         assertSuccessResponse($this->putJson("/api/v1/roles/{$role->id}", [
-            'name' => RoleEnum::Admin->value,
+            'name'        => RoleEnum::Admin->value,
             'description' => 'Canonical description',
         ]), 200);
         expect(Role::query()->whereKey($role->id)->value('description'))->toBe('Canonical description');
     })->with([
         'super-admin' => [RoleEnum::SuperAdmin->value],
-        'admin' => [RoleEnum::Admin->value],
+        'admin'       => [RoleEnum::Admin->value],
     ]);
 
     it('still allows renaming a custom role', function (): void {
@@ -157,7 +157,7 @@ describe('canonical role names are immutable', function (): void {
         }
     })->with([
         'super-admin' => [RoleEnum::SuperAdmin->value],
-        'admin' => [RoleEnum::Admin->value],
+        'admin'       => [RoleEnum::Admin->value],
     ]);
 
     it('blocks the rename-then-assign escalation chain', function (): void {
@@ -182,9 +182,9 @@ describe('canonical role names are immutable', function (): void {
 
         config()->set('iam.features.self-registration', true);
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'After Delete Attempt',
-            'email' => 'after-delete@example.com',
-            'password' => 'password123',
+            'name'                  => 'After Delete Attempt',
+            'email'                 => 'after-delete@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 

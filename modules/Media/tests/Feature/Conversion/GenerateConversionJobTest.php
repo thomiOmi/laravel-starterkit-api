@@ -56,10 +56,10 @@ describe('generation jobs', function (): void {
         $ownerId = (string) Str::ulid();
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Job',
-            'email' => 'job-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Job',
+            'email'      => 'job-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

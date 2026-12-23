@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-/** Stream that reads one chunk and then reports a read error. */
+/**
+ * Stream that reads one chunk and then reports a read error.
+ */
 final class FailingReadStream
 {
     /** @var resource|null */

@@ -49,20 +49,20 @@ describe('production security monitor', function (): void {
     it('keeps the existing pass and warning behavior when every value is valid', function (): void {
         app()->detectEnvironment(fn (): string => 'production');
         config()->set([
-            'app.debug' => false,
-            'app.env' => 'production',
-            'app.url' => 'https://example.com',
-            'app.frontend_url' => 'https://frontend.example.com',
+            'app.debug'         => false,
+            'app.env'           => 'production',
+            'app.url'           => 'https://example.com',
+            'app.frontend_url'  => 'https://frontend.example.com',
             'app.trusted_hosts' => ['^example\.com$'],
-            'app.key' => 'base64:'.base64_encode(random_bytes(32)),
-            'cache.default' => 'redis',
-            'session.driver' => 'redis',
-            'session.secure' => true,
+            'app.key'           => 'base64:'.base64_encode(random_bytes(32)),
+            'cache.default'     => 'redis',
+            'session.driver'    => 'redis',
+            'session.secure'    => true,
             'session.same_site' => 'lax',
-            'queue.default' => 'redis',
-            'mail.default' => 'smtp',
+            'queue.default'     => 'redis',
+            'mail.default'      => 'smtp',
             'mail.from.address' => 'noreply@example.com',
-            'logging.default' => 'daily',
+            'logging.default'   => 'daily',
         ]);
 
         $records = [];

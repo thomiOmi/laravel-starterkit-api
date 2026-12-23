@@ -20,7 +20,8 @@ final readonly class UserCreateController extends Controller
     /**
      * Store a newly created user.
      *
-     * @param  UserRequest  $request  The validated user creation request.
+     * @param UserRequest $request The validated user creation request.
+     *
      * @return SuccessResponse<UserResource>
      */
     public function __invoke(UserRequest $request): SuccessResponse

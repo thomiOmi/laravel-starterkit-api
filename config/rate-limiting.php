@@ -37,7 +37,7 @@ return [
 
     'auth' => [
         'limit_per_email' => env('RATE_LIMIT_AUTH_PER_EMAIL', RateLimit::AUTH_PER_EMAIL),
-        'limit_per_ip' => env('RATE_LIMIT_AUTH_PER_IP', RateLimit::AUTH_PER_IP),
+        'limit_per_ip'    => env('RATE_LIMIT_AUTH_PER_IP', RateLimit::AUTH_PER_IP),
     ],
 
     /*

@@ -37,12 +37,12 @@ enum ImageFormat: string
     public static function tryFromName(string $name): ?self
     {
         return match (strtolower(ltrim(trim($name), '.'))) {
-            'webp' => self::Webp,
+            'webp'        => self::Webp,
             'jpg', 'jpeg' => self::Jpeg,
-            'png' => self::Png,
-            'avif' => self::Avif,
-            'gif' => self::Gif,
-            default => null,
+            'png'         => self::Png,
+            'avif'        => self::Avif,
+            'gif'         => self::Gif,
+            default       => null,
         };
     }
 
@@ -62,10 +62,10 @@ enum ImageFormat: string
         return match (strtolower($mime)) {
             'image/webp' => self::Webp,
             'image/jpeg' => self::Jpeg,
-            'image/png' => self::Png,
+            'image/png'  => self::Png,
             'image/avif' => self::Avif,
-            'image/gif' => self::Gif,
-            default => null,
+            'image/gif'  => self::Gif,
+            default      => null,
         };
     }
 
@@ -90,9 +90,9 @@ enum ImageFormat: string
         return match ($this) {
             self::Webp => Format::WEBP,
             self::Jpeg => Format::JPEG,
-            self::Png => Format::PNG,
+            self::Png  => Format::PNG,
             self::Avif => Format::AVIF,
-            self::Gif => Format::GIF,
+            self::Gif  => Format::GIF,
         };
     }
 
@@ -101,9 +101,9 @@ enum ImageFormat: string
         return match ($this) {
             self::Webp => 'image/webp',
             self::Jpeg => 'image/jpeg',
-            self::Png => 'image/png',
+            self::Png  => 'image/png',
             self::Avif => 'image/avif',
-            self::Gif => 'image/gif',
+            self::Gif  => 'image/gif',
         };
     }
 

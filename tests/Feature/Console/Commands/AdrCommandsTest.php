@@ -115,7 +115,7 @@ describe('adr commands', function (): void {
 /**
  * Write one ADR fixture file with YAML frontmatter and a recognizable body.
  *
- * @param  array<string, mixed>  $frontmatter
+ * @param array<string, mixed> $frontmatter
  */
 function writeAdrFixture(string $directory, int $number, string $title, array $frontmatter): void
 {

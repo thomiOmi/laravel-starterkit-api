@@ -44,18 +44,18 @@ return [
     |
     */
     'limits' => [
-        'max_file_size' => 1024 * 1024 * 10, // 10MB
+        'max_file_size'         => 1024 * 1024 * 10, // 10MB
         'max_file_size_by_type' => [
             'document' => 1024 * 1024 * 10, // 10MB
-            'audio' => 1024 * 1024 * 20, // 20MB
-            'video' => 1024 * 1024 * 50, // 50MB
+            'audio'    => 1024 * 1024 * 20, // 20MB
+            'video'    => 1024 * 1024 * 50, // 50MB
         ],
-        'allowed_extensions' => null,
+        'allowed_extensions'    => null,
         'disallowed_extensions' => FileTypeRegistry::DEFAULT_DISALLOWED_EXTENSIONS,
-        'image' => [
-            'max_width' => 8000,
-            'max_height' => 8000,
-            'max_pixels' => 16000000,
+        'image'                 => [
+            'max_width'           => 8000,
+            'max_height'          => 8000,
+            'max_pixels'          => 16000000,
             'animated_scan_bytes' => 10 * 1024 * 1024, // 10MB, at least max_file_size
         ],
     ],
@@ -85,15 +85,15 @@ return [
     |
     */
     'storage' => [
-        'disk' => env('MEDIA_DISK', 'public'),
-        'private_disk' => env('MEDIA_PRIVATE_DISK', 'local'),
-        'conversions_disk' => env('MEDIA_CONVERSIONS_DISK'),
-        'prefix' => env('MEDIA_PREFIX', ''),
-        'path_generator' => DefaultPathGenerator::class,
+        'disk'                   => env('MEDIA_DISK', 'public'),
+        'private_disk'           => env('MEDIA_PRIVATE_DISK', 'local'),
+        'conversions_disk'       => env('MEDIA_CONVERSIONS_DISK'),
+        'prefix'                 => env('MEDIA_PREFIX', ''),
+        'path_generator'         => DefaultPathGenerator::class,
         'custom_path_generators' => [
             // User::class => CustomPathGenerator::class,
         ],
-        'file_namer' => DefaultFileNamer::class,
+        'file_namer'   => DefaultFileNamer::class,
         'file_remover' => DefaultFileRemover::class,
     ],
 
@@ -113,10 +113,10 @@ return [
     |
     */
     'queue' => [
-        'connection' => env('MEDIA_QUEUE_CONNECTION', ''),
-        'name' => env('MEDIA_QUEUE_NAME', ''),
+        'connection'             => env('MEDIA_QUEUE_CONNECTION', ''),
+        'name'                   => env('MEDIA_QUEUE_NAME', ''),
         'conversions_by_default' => env('MEDIA_QUEUE_CONVERSIONS_BY_DEFAULT', true),
-        'after_commit' => env('MEDIA_QUEUE_AFTER_COMMIT', true),
+        'after_commit'           => env('MEDIA_QUEUE_AFTER_COMMIT', true),
     ],
 
     /*
@@ -133,8 +133,8 @@ return [
     |
     */
     'urls' => [
-        'generator' => DefaultUrlGenerator::class,
-        'versioned' => env('MEDIA_URLS_VERSIONED', false),
+        'generator'          => DefaultUrlGenerator::class,
+        'versioned'          => env('MEDIA_URLS_VERSIONED', false),
         'temporary_lifetime' => env('MEDIA_TEMPORARY_URL_LIFETIME', 10),
     ],
 
@@ -155,9 +155,9 @@ return [
     |
     */
     'downloader' => [
-        'driver' => DefaultDownloader::class,
-        'ssl' => true,
-        'timeout' => min(60, max(1, (int) env('MEDIA_DOWNLOADER_TIMEOUT', 10))),
+        'driver'     => DefaultDownloader::class,
+        'ssl'        => true,
+        'timeout'    => min(60, max(1, (int) env('MEDIA_DOWNLOADER_TIMEOUT', 10))),
         'allow_http' => false,
     ],
 
@@ -189,7 +189,7 @@ return [
     |
     */
     'jobs' => [
-        'generate_conversion' => GenerateConversionJob::class,
+        'generate_conversion'        => GenerateConversionJob::class,
         'generate_responsive_images' => GenerateResponsiveImagesJob::class,
     ],
 
@@ -211,7 +211,7 @@ return [
     |
     */
     'scanner' => [
-        'driver' => NullScanner::class,
+        'driver'  => NullScanner::class,
         'enabled' => true,
     ],
 
@@ -229,7 +229,7 @@ return [
     |
     */
     'responsive' => [
-        'widths' => [320, 640, 1024, 1600],
+        'widths'    => [320, 640, 1024, 1600],
         'generator' => FixedWidthCalculator::class,
     ],
 
@@ -249,11 +249,11 @@ return [
     |
     */
     'placeholder' => [
-        'enabled' => env('MEDIA_PLACEHOLDER_ENABLED', false),
+        'enabled'   => env('MEDIA_PLACEHOLDER_ENABLED', false),
         'generator' => BlurredPlaceholder::class,
-        'width' => 20,
-        'quality' => 60,
-        'format' => 'webp',
+        'width'     => 20,
+        'quality'   => 60,
+        'format'    => 'webp',
     ],
 
     /*

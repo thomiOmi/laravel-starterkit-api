@@ -16,7 +16,7 @@ use Modules\IAM\Payloads\V1\UpdateProfilePayload;
 final readonly class UpdateProfileController extends Controller
 {
     public function __construct(
-        private UpdateProfileAction $updateProfile
+        private UpdateProfileAction $updateProfile,
     ) {}
 
     /**
@@ -30,7 +30,7 @@ final readonly class UpdateProfileController extends Controller
 
         return new SuccessResponse(
             data: [
-                'user' => new UserResource($result['user']),
+                'user'                  => new UserResource($result['user']),
                 'verification_required' => $result['verification_required'],
             ],
             title: 'OK',

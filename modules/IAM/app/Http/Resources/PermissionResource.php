@@ -26,8 +26,8 @@ class PermissionResource extends JsonResource
         $attributes = $this->resource->getAttributes();
 
         return [
-            'id' => $this->resource->id,
-            'name' => $this->resource->name,
+            'id'         => $this->resource->id,
+            'name'       => $this->resource->name,
             'created_at' => array_key_exists('created_at', $attributes)
                 ? $this->formatDate($this->resource->created_at)
                 : null,

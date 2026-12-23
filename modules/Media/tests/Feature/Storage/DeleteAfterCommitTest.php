@@ -91,7 +91,7 @@ describe('media delete after commit', function (): void {
 
     it('removes originals stored on the private disk', function (): void {
         $media = MediaFactory::new()->createOne([
-            'disk' => 'local',
+            'disk'             => 'local',
             'conversions_disk' => 'local',
         ]);
         $path = $media->getPath() ?? '';
@@ -131,9 +131,9 @@ describe('media delete after commit', function (): void {
 
     it('removes conversions and responsive files when the media is deleted', function (): void {
         $media = MediaFactory::new()->createOne([
-            'conversions_disk' => 'local',
+            'conversions_disk'      => 'local',
             'generated_conversions' => ['thumbnail' => true],
-            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
+            'responsive_images'     => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
         ]);
         $original = $media->getPath() ?? '';
         $conversion = 'conversions/'.$media->id.'/thumbnail.webp';
@@ -172,9 +172,9 @@ describe('media delete after commit', function (): void {
 
     it('keeps the file when deleting is cancelled', function (): void {
         $media = MediaFactory::new()->createOne([
-            'conversions_disk' => 'local',
+            'conversions_disk'      => 'local',
             'generated_conversions' => ['thumbnail' => true],
-            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
+            'responsive_images'     => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
         ]);
         $path = $media->getPath() ?? '';
         $conversion = 'conversions/'.$media->id.'/thumbnail.webp';

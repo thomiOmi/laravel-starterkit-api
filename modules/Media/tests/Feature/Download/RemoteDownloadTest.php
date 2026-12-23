@@ -102,8 +102,8 @@ describe('Media downloader', function (): void {
             ->and(Media::query()->count())->toBe(0);
     })->with([
         'php payload named .jpg' => ['<?php echo "pwned"; ?>'],
-        'svg payload' => ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
-        'html payload' => ['<html><body><p>hi</p></body></html>'],
+        'svg payload'            => ['<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
+        'html payload'           => ['<html><body><p>hi</p></body></html>'],
     ]);
 
     it('rejects an oversized download declared by content length', function (): void {
@@ -238,15 +238,15 @@ describe('Media downloader', function (): void {
 
         Http::assertNothingSent();
     })->with([
-        'ipv6 loopback' => ['https://[::1]/image.jpg'],
-        'ipv4 mapped ipv6' => ['https://[::ffff:127.0.0.1]/image.jpg'],
-        'ipv4 compatible ipv6 loopback' => ['https://[::7f00:1]/image.jpg'],
+        'ipv6 loopback'                   => ['https://[::1]/image.jpg'],
+        'ipv4 mapped ipv6'                => ['https://[::ffff:127.0.0.1]/image.jpg'],
+        'ipv4 compatible ipv6 loopback'   => ['https://[::7f00:1]/image.jpg'],
         'ipv4 compatible ipv6 link local' => ['https://[::a9fe:a9fe]/image.jpg'],
-        'ipv4 nat64 ipv6 loopback' => ['https://[64:ff9b::7f00:1]/image.jpg'],
-        'ipv4 nat64 ipv6 link local' => ['https://[64:ff9b::a9fe:a9fe]/image.jpg'],
-        'integer ipv4' => ['https://2130706433/image.jpg'],
-        'hex ipv4' => ['https://0x7f000001/image.jpg'],
-        'short ipv4' => ['https://127.1/image.jpg'],
+        'ipv4 nat64 ipv6 loopback'        => ['https://[64:ff9b::7f00:1]/image.jpg'],
+        'ipv4 nat64 ipv6 link local'      => ['https://[64:ff9b::a9fe:a9fe]/image.jpg'],
+        'integer ipv4'                    => ['https://2130706433/image.jpg'],
+        'hex ipv4'                        => ['https://0x7f000001/image.jpg'],
+        'short ipv4'                      => ['https://127.1/image.jpg'],
     ]);
 
     it('rejects hostnames that resolve to private addresses', function (string $addresses): void {
@@ -261,7 +261,7 @@ describe('Media downloader', function (): void {
 
         Http::assertNothingSent();
     })->with([
-        'private only' => ['10.0.0.5'],
+        'private only'             => ['10.0.0.5'],
         'mixed public and private' => ['93.184.216.34,10.0.0.5'],
     ]);
 

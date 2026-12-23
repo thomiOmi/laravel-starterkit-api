@@ -20,9 +20,10 @@ trait PasswordValidationRules
      * failure skips the expensive rules (including the `uncompromised`
      * request made by the production password defaults).
      *
-     * @param  bool  $required  Whether the password is required.
-     * @param  bool  $confirmed  Whether the password should be confirmed.
-     * @param  bool  $validate  Whether the password should be validated against complexity rules.
+     * @param bool $required  Whether the password is required.
+     * @param bool $confirmed Whether the password should be confirmed.
+     * @param bool $validate  Whether the password should be validated against complexity rules.
+     *
      * @return array<int, ConditionalRules|Confirmed|Password|ValidationRule|string>
      */
     protected function passwordRules(bool $required = true, bool $confirmed = true, bool $validate = true): array

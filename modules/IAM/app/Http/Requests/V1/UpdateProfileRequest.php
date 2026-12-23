@@ -30,16 +30,6 @@ class UpdateProfileRequest extends FormRequest
     }
 
     /**
-     * Normalize the email before validation so the unique rule compares
-     * case-insensitively across database drivers.
-     */
-    #[Override]
-    protected function prepareForValidation(): void
-    {
-        $this->normalizeEmail();
-    }
-
-    /**
      * Get the validation rules that apply to the request.
      *
      * @return UpdateProfileRules
@@ -49,8 +39,8 @@ class UpdateProfileRequest extends FormRequest
         $model = config()->string('auth.providers.users.model');
 
         return [
-            'name' => ['sometimes', 'string', 'max:255'],
-            'email' => ['sometimes', 'bail', 'string', 'max:255', Rule::email()->rfcCompliant()->preventSpoofing(), $this->uniqueEmailRule($model)],
+            'name'   => ['sometimes', 'string', 'max:255'],
+            'email'  => ['sometimes', 'bail', 'string', 'max:255', Rule::email()->rfcCompliant()->preventSpoofing(), $this->uniqueEmailRule($model)],
             'avatar' => [
                 'sometimes',
                 'nullable',
@@ -62,6 +52,16 @@ class UpdateProfileRequest extends FormRequest
                 new AllowedFileName,
             ],
         ];
+    }
+
+    /**
+     * Normalize the email before validation so the unique rule compares
+     * case-insensitively across database drivers.
+     */
+    #[Override]
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeEmail();
     }
 
     private function uniqueEmailRule(string $model): Unique

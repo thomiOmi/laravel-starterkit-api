@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class MediaUploadController extends Controller
 {
     public function __construct(
-        private UploadMediaAction $uploadMedia
+        private UploadMediaAction $uploadMedia,
     ) {}
 
     /**
@@ -43,7 +43,7 @@ final readonly class MediaUploadController extends Controller
         return new SuccessResponse(
             data: [
                 'media' => new MediaResource($result['media']),
-                'url' => $result['url'],
+                'url'   => $result['url'],
             ],
             title: __('general.resource_created', ['resource' => 'Media']),
             detail: __('general.resource_created', ['resource' => 'Media']),

@@ -25,17 +25,17 @@ interface MediaAdder
     public function usingFileName(string $fileName): self;
 
     /**
-     * @param  array<string, mixed>  $properties
+     * @param array<string, mixed> $properties
      */
     public function withProperties(array $properties): self;
 
     /**
-     * @param  array<string, mixed>  $properties
+     * @param array<string, mixed> $properties
      */
     public function withCustomProperties(array $properties): self;
 
     /**
-     * @param  array<string, mixed>  $manipulations
+     * @param array<string, mixed> $manipulations
      */
     public function withManipulations(array $manipulations): self;
 
@@ -56,7 +56,7 @@ interface MediaAdder
     public function withResponsiveImagesIf(bool|callable $condition): self;
 
     /**
-     * @param  array<string, string>  $headers
+     * @param array<string, string> $headers
      */
     public function addCustomHeaders(array $headers): self;
 

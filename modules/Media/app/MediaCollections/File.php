@@ -10,9 +10,9 @@ namespace Modules\Media\MediaCollections;
 final readonly class File
 {
     /**
-     * @param  string  $name  The client-provided file name.
-     * @param  int  $size  The file size in bytes.
-     * @param  string  $mimeType  The MIME type detected from the file contents.
+     * @param string $name     The client-provided file name.
+     * @param int    $size     The file size in bytes.
+     * @param string $mimeType The MIME type detected from the file contents.
      */
     public function __construct(
         public string $name,

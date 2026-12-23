@@ -20,8 +20,7 @@ final readonly class RoleListController extends Controller
      */
     public function __invoke(RoleListRequest $request): SuccessResponse
     {
-        $roles = Role::query()
-            ->with(['permissions:id,name'])
+        $roles = Role::with(['permissions:id,name'])
             ->allowedSearch()
             ->allowedFilters()
             ->allowedSorts()

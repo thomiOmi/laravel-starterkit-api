@@ -40,10 +40,10 @@ describe('media:cleanup missing-file detection across disks', function (): void 
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Cleanup Disk',
-            'email' => 'cleanup-disk-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Cleanup Disk',
+            'email'      => 'cleanup-disk-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

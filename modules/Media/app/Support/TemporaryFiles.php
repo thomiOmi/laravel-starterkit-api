@@ -42,32 +42,6 @@ final class TemporaryFiles
     }
 
     /**
-     * Remove temporary files older than the retention window.
-     *
-     * Best effort: pruning is maintenance and must never fail an upload.
-     */
-    private static function pruneStaleFiles(Filesystem $disk): void
-    {
-        // At most one scan per hour across processes sharing the cache store;
-        // a request that writes several temporary files pays for it once.
-        if (! Cache::add('media:temporary-files:pruned', true, 3600)) {
-            return;
-        }
-
-        $cutoff = time() - self::MAX_AGE_SECONDS;
-
-        try {
-            foreach ($disk->files(self::DIRECTORY) as $file) {
-                if ($disk->lastModified($file) <= $cutoff) {
-                    $disk->delete($file);
-                }
-            }
-        } catch (Throwable) {
-            // A failed prune only delays cleanup to the next run.
-        }
-    }
-
-    /**
      * Copy a readable stream into the given path, closing only the destination.
      *
      * The caller keeps ownership of the source stream. With a byte cap, at
@@ -110,6 +84,32 @@ final class TemporaryFiles
     {
         if (is_file($path)) {
             File::delete($path);
+        }
+    }
+
+    /**
+     * Remove temporary files older than the retention window.
+     *
+     * Best effort: pruning is maintenance and must never fail an upload.
+     */
+    private static function pruneStaleFiles(Filesystem $disk): void
+    {
+        // At most one scan per hour across processes sharing the cache store;
+        // a request that writes several temporary files pays for it once.
+        if (! Cache::add('media:temporary-files:pruned', true, 3600)) {
+            return;
+        }
+
+        $cutoff = time() - self::MAX_AGE_SECONDS;
+
+        try {
+            foreach ($disk->files(self::DIRECTORY) as $file) {
+                if ($disk->lastModified($file) <= $cutoff) {
+                    $disk->delete($file);
+                }
+            }
+        } catch (Throwable) {
+            // A failed prune only delays cleanup to the next run.
         }
     }
 }

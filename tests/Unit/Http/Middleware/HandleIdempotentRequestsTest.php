@@ -26,8 +26,8 @@ beforeEach(function (): void {
 /**
  * Create a JSON request for direct middleware invocation.
  *
- * @param  array<string, mixed>  $body
- * @param  array<string, string>  $headers
+ * @param array<string, mixed>  $body
+ * @param array<string, string> $headers
  */
 function createJsonRequest(string $method, array $body = [], array $headers = []): Request
 {
@@ -48,7 +48,7 @@ describe('http method bypass', function (): void {
     it('passes through for GET requests', function (): void {
         $response = $this->middleware->handle(
             createJsonRequest('GET'),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();
@@ -57,7 +57,7 @@ describe('http method bypass', function (): void {
     it('passes through for HEAD requests', function (): void {
         $response = $this->middleware->handle(
             createJsonRequest('HEAD'),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();
@@ -66,7 +66,7 @@ describe('http method bypass', function (): void {
     it('passes through for OPTIONS requests', function (): void {
         $response = $this->middleware->handle(
             createJsonRequest('OPTIONS'),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();
@@ -77,7 +77,7 @@ describe('key validation', function (): void {
     it('passes through when no key is provided', function (): void {
         $response = $this->middleware->handle(
             createJsonRequest('POST'),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();
@@ -86,7 +86,7 @@ describe('key validation', function (): void {
     it('passes through when key is empty', function (): void {
         $response = $this->middleware->handle(
             createJsonRequest('POST', [], ['Idempotency-Key' => '']),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();
@@ -95,7 +95,7 @@ describe('key validation', function (): void {
     it('passes through when key is whitespace-only', function (): void {
         $response = $this->middleware->handle(
             createJsonRequest('POST', [], ['Idempotency-Key' => '   ']),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();
@@ -104,14 +104,14 @@ describe('key validation', function (): void {
     it('throws validation exception for invalid keys', function (string $invalidKey): void {
         expect(fn () => $this->middleware->handle(
             createJsonRequest('POST', [], ['Idempotency-Key' => $invalidKey]),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         ))->toThrow(ValidationException::class);
     })->with([
         'plain-string' => ['not-a-uuid'],
-        'v1-uuid' => ['a1b2c3d4-0000-1000-8000-000000000000'],
-        'v5-uuid' => ['a1b2c3d4-0000-5000-8000-000000000000'],
-        'nil-uuid' => ['00000000-0000-0000-0000-000000000000'],
-        'too-short' => ['123e4567-e89b-12d3-a456'],
+        'v1-uuid'      => ['a1b2c3d4-0000-1000-8000-000000000000'],
+        'v5-uuid'      => ['a1b2c3d4-0000-5000-8000-000000000000'],
+        'nil-uuid'     => ['00000000-0000-0000-0000-000000000000'],
+        'too-short'    => ['123e4567-e89b-12d3-a456'],
     ]);
 
     it('accepts a valid v4 uuid', function (): void {
@@ -121,7 +121,7 @@ describe('key validation', function (): void {
 
         $response = $this->middleware->handle(
             createJsonRequest('POST', [], ['Idempotency-Key' => $key]),
-            fn (): ResponseFactory|Response => response('ok')
+            fn (): ResponseFactory|Response => response('ok'),
         );
 
         expect($response->isOk())->toBeTrue();

@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class RegisterController extends Controller
 {
     public function __construct(
-        private RegisterAction $registerAction
+        private RegisterAction $registerAction,
     ) {}
 
     /**
@@ -31,9 +31,9 @@ final readonly class RegisterController extends Controller
 
         return new SuccessResponse(
             data: [
-                'user' => new UserResource($result['user']),
+                'user'         => new UserResource($result['user']),
                 'access_token' => $result['access_token'],
-                'token_type' => $result['token_type'],
+                'token_type'   => $result['token_type'],
             ],
             title: 'Created',
             detail: __('iam::auth.register_success'),

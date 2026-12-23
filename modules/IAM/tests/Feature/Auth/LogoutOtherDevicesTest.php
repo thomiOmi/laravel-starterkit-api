@@ -30,19 +30,25 @@ describe('POST /api/v1/auth/devices/logout-others', function (): void {
         {
             public int $checks = 0;
 
-            /** @return array<string, mixed> */
+            /**
+             * @return array<string, mixed>
+             */
             public function info($hashedValue): array
             {
                 return [];
             }
 
-            /** @param  array<string, mixed>  $options */
+            /**
+             * @param array<string, mixed> $options
+             */
             public function make($value, array $options = []): string
             {
                 return (string) $value;
             }
 
-            /** @param  array<string, mixed>  $options */
+            /**
+             * @param array<string, mixed> $options
+             */
             public function check($value, $hashedValue, array $options = []): bool
             {
                 $this->checks++;
@@ -50,7 +56,9 @@ describe('POST /api/v1/auth/devices/logout-others', function (): void {
                 return false;
             }
 
-            /** @param  array<string, mixed>  $options */
+            /**
+             * @param array<string, mixed> $options
+             */
             public function needsRehash($hashedValue, array $options = []): bool
             {
                 return false;

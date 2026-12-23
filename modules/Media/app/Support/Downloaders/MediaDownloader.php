@@ -19,10 +19,11 @@ interface MediaDownloader
      * The caller owns the returned path and is responsible for deleting it
      * after use. Implementations must not buffer whole remote files in memory.
      *
-     * @param  array<string, string>  $headers
-     * @return array{path: string, filename: string, mime_type: string, size: int}
+     * @param array<string, string> $headers
      *
      * @throws InvalidArgumentException When the file cannot be fetched.
+     *
+     * @return array{path: string, filename: string, mime_type: string, size: int}
      */
     public function download(string $url, array $headers = []): array;
 }

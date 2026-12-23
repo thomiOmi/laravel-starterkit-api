@@ -51,10 +51,10 @@ describe('MediaMimeType support', function (): void {
     it('allows only the agreed extension and mime aliases', function (string $extension, string $mime, bool $expected): void {
         expect(MediaMimeType::extensionMatchesMime($extension, $mime))->toBe($expected);
     })->with([
-        'markdown as plain text' => ['md', 'text/plain', true],
-        'wmv as asf' => ['wmv', 'video/x-ms-asf', true],
-        'wma as asf stays rejected' => ['wma', 'video/x-ms-asf', false],
+        'markdown as plain text'            => ['md', 'text/plain', true],
+        'wmv as asf'                        => ['wmv', 'video/x-ms-asf', true],
+        'wma as asf stays rejected'         => ['wma', 'video/x-ms-asf', false],
         'ts as octet stream stays rejected' => ['ts', 'application/octet-stream', false],
-        'aac as m4a stays rejected' => ['aac', 'audio/x-m4a', false],
+        'aac as m4a stays rejected'         => ['aac', 'audio/x-m4a', false],
     ]);
 });

@@ -12,7 +12,7 @@ use Modules\IAM\Http\Requests\V1\ForgotPasswordRequest;
 final readonly class ForgotPasswordController extends Controller
 {
     public function __construct(
-        private ForgotPasswordAction $forgotPasswordAction
+        private ForgotPasswordAction $forgotPasswordAction,
     ) {}
 
     /**

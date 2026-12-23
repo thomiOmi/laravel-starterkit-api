@@ -105,7 +105,9 @@ final readonly class MediaModifierController extends Controller
         return $response;
     }
 
-    /** @phpstan-impure */
+    /**
+     * @phpstan-impure
+     */
     private function conversionExists(Media $media, string $path): bool
     {
         return Storage::disk($media->getConversionsDisk())->exists($path);

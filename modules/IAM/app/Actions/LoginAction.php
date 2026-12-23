@@ -17,9 +17,9 @@ final readonly class LoginAction
     ) {}
 
     /**
-     * @return array{user: User, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}
-     *
      * @throws ValidationException
+     *
+     * @return array{user: User, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}
      */
     public function handle(LoginPayload $payload, ?string $ip = null, ?string $userAgent = null): array
     {
@@ -42,7 +42,7 @@ final readonly class LoginAction
 
         if ($user === null || ! is_string($user->password) || ! Hash::check($payload->password, $user->password)) {
             throw ValidationException::withMessages([
-                'email' => [__('auth.failed')],
+                'email'    => [__('auth.failed')],
                 'password' => [__('auth.failed')],
             ]);
         }

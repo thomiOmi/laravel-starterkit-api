@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-/** Stream that accepts at most three bytes per write. */
+/**
+ * Stream that accepts at most three bytes per write.
+ */
 final class PartialWriteStream
 {
     /** @var list<string> */

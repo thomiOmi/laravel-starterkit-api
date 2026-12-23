@@ -13,7 +13,7 @@ use Throwable;
 final readonly class AssignRolesToUserAction
 {
     /**
-     * @param  array<int, string>  $roles
+     * @param array<int, string> $roles
      *
      * @throws Throwable When the role assignment transaction fails.
      */

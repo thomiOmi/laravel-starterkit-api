@@ -45,7 +45,7 @@ return [
     |
     */
 
-    'max_body_size' => (int) env('IDEMPOTENCY_MAX_BODY_SIZE', 1048576),
+    'max_body_size'     => (int) env('IDEMPOTENCY_MAX_BODY_SIZE', 1048576),
     'max_response_size' => (int) env('IDEMPOTENCY_MAX_RESPONSE_SIZE', 2097152),
 
 ];

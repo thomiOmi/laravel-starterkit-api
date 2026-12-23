@@ -33,8 +33,8 @@ class DeviceResource extends JsonResource
         $attributes = $this->resource->getAttributes();
 
         return [
-            'id' => $this->resource->id,
-            'name' => $this->resource->name,
+            'id'         => $this->resource->id,
+            'name'       => $this->resource->name,
             'ip_address' => array_key_exists('ip_address', $attributes)
                 ? $this->resource->ip_address
                 : null,

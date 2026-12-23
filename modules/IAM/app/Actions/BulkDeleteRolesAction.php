@@ -11,12 +11,12 @@ use Spatie\Permission\PermissionRegistrar;
 final readonly class BulkDeleteRolesAction
 {
     /**
-     * @param  array<int, string|int>  $ids
+     * @param array<int, string|int> $ids
      */
     public function handle(array $ids): int
     {
         /** @var int $count */
-        $count = Role::query()->whereIn('id', $ids)
+        $count = Role::query()->whereKey($ids)
             ->whereNotIn('name', array_map(static fn (RoleEnum $role): string => $role->value, RoleEnum::cases()))
             ->delete();
 

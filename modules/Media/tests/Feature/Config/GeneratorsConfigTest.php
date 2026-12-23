@@ -34,10 +34,10 @@ describe('Media generators config', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Invalid media strategy class');
     })->with([
         'url generator' => ['media.urls.generator', 'urlGenerator'],
-        'file namer' => ['media.storage.file_namer', 'fileNamer'],
-        'downloader' => ['media.downloader.driver', 'downloader'],
-        'file remover' => ['media.storage.file_remover', 'fileRemover'],
-        'scanner' => ['media.scanner.driver', 'scanner'],
+        'file namer'    => ['media.storage.file_namer', 'fileNamer'],
+        'downloader'    => ['media.downloader.driver', 'downloader'],
+        'file remover'  => ['media.storage.file_remover', 'fileRemover'],
+        'scanner'       => ['media.scanner.driver', 'scanner'],
     ]);
 
     it('prefers a container-bound path generator over config', function (): void {
@@ -82,8 +82,8 @@ describe('Media generators config', function (): void {
     it('throws for an invalid configured placeholder generator class', function (): void {
         config([
             'media.queue.conversions_by_default' => false,
-            'media.placeholder.enabled' => true,
-            'media.placeholder.generator' => stdClass::class,
+            'media.placeholder.enabled'          => true,
+            'media.placeholder.generator'        => stdClass::class,
         ]);
 
         $owner = loginAsUser();
@@ -149,7 +149,7 @@ describe('Media generators config', function (): void {
         $file = UploadedFile::fake()->image('photo.jpg', 100, 100);
 
         $response = $this->post('/api/v1/media', [
-            'file' => $file,
+            'file'            => $file,
             'collection_name' => 'avatars',
         ]);
 
@@ -199,7 +199,7 @@ describe('Media generators config', function (): void {
         $file = UploadedFile::fake()->createWithContent('notes.txt', 'hello world');
 
         $response = $this->post('/api/v1/media', [
-            'file' => $file,
+            'file'            => $file,
             'collection_name' => 'documents',
         ]);
 

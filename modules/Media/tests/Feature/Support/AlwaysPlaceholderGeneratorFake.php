@@ -12,7 +12,7 @@ final class AlwaysPlaceholderGeneratorFake implements TinyPlaceholderGenerator
     {
         return [
             'placeholder' => 'data:image/png;base64,ZmFrZQ==',
-            'color' => '#112233',
+            'color'       => '#112233',
         ];
     }
 }

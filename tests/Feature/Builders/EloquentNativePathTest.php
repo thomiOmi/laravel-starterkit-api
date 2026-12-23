@@ -32,8 +32,7 @@ describe('native path for custom query builders', function (): void {
     it('supports native scopes and eager loading alongside the custom builder', function (): void {
         $user = UserFactory::new()->createOne(['email' => 'native-path-e@example.com']);
 
-        $loaded = User::query()
-            ->with('roles')
+        $loaded = User::with('roles')
             ->whereKey($user->getKey())
             ->firstOrFail();
 

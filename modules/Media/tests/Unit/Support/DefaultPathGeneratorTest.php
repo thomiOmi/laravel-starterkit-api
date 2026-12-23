@@ -17,9 +17,9 @@ describe('DefaultPathGenerator derivative directories', function (): void {
     {
         $media = new Media;
         $media->forceFill([
-            'id' => $id,
+            'id'              => $id,
             'collection_name' => 'avatars',
-            'file_name' => 'photo.webp',
+            'file_name'       => 'photo.webp',
         ]);
 
         return $media;

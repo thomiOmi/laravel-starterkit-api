@@ -13,7 +13,7 @@ use Modules\IAM\Models\User;
 final readonly class SocialLinkController extends Controller
 {
     public function __construct(
-        private SocialLinkAction $socialLink
+        private SocialLinkAction $socialLink,
     ) {}
 
     /**

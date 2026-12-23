@@ -18,7 +18,7 @@ describe('basic response structure', function (): void {
         expect($response->getStatusCode())->toBe(200)
             ->and(responseData($response))->toMatchArray([
                 'status' => 200,
-                'data' => ['id' => 1],
+                'data'   => ['id' => 1],
             ]);
     });
 
@@ -59,10 +59,10 @@ describe('pagination meta', function (): void {
         expect($data['data'])->toBe($items)
             ->and($data['meta'])->toMatchArray([
                 'current_page' => 1,
-                'last_page' => 5,
-                'per_page' => 2,
-                'total' => 10,
-                'has_more' => true,
+                'last_page'    => 5,
+                'per_page'     => 2,
+                'total'        => 10,
+                'has_more'     => true,
             ]);
     });
 
@@ -76,8 +76,8 @@ describe('pagination meta', function (): void {
         expect($data['data'])->toBe($items)
             ->and($data['meta'])->toMatchArray([
                 'current_page' => 1,
-                'per_page' => 2,
-                'has_more' => false,
+                'per_page'     => 2,
+                'has_more'     => false,
             ])->not->toHaveKey('last_page')->not->toHaveKey('total');
     });
 
@@ -102,8 +102,10 @@ describe('pagination meta', function (): void {
 
         $resource = new class($paginator) extends ResourceCollection
         {
-            /** @return array<mixed> */
-            public function toArray($request): array
+            /**
+             * @return array<mixed>
+             */
+            public function toArray(Request $request): array
             {
                 return ($this->collection ?? collect())->toArray();
             }
@@ -120,8 +122,10 @@ describe('extra features', function (): void {
     it('resolves data from ResourceCollection', function (): void {
         $resource = new class(collect([['id' => 1]])) extends ResourceCollection
         {
-            /** @return array<mixed> */
-            public function toArray($request): array
+            /**
+             * @return array<mixed>
+             */
+            public function toArray(Request $request): array
             {
                 return ($this->collection ?? collect())->toArray();
             }

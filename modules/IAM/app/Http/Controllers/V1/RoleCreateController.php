@@ -20,7 +20,8 @@ final readonly class RoleCreateController extends Controller
     /**
      * Store a newly created role in storage.
      *
-     * @param  RoleRequest  $request  The validated role creation request.
+     * @param RoleRequest $request The validated role creation request.
+     *
      * @return SuccessResponse<RoleResource>
      */
     public function __invoke(RoleRequest $request): SuccessResponse

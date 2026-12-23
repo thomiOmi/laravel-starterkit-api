@@ -16,17 +16,13 @@ use Modules\IAM\Models\User;
  */
 class UserFactory extends Factory
 {
-    /**
-     * Password used by seeded and factory users when no password is given.
-     */
+    /** Password used by seeded and factory users when no password is given. */
     public const string DEFAULT_PASSWORD = 'Password123!';
 
-    protected $model = User::class;
-
-    /**
-     * The current password being used by the factory.
-     */
+    /** The current password being used by the factory. */
     protected static ?string $password;
+
+    protected $model = User::class;
 
     /**
      * Define the model's default state.
@@ -34,14 +30,14 @@ class UserFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->name(),
-            'email' => fake()->unique()->safeEmail(),
-            'status' => UserStatusEnum::Active,
+            'name'              => fake()->name(),
+            'email'             => fake()->unique()->safeEmail(),
+            'status'            => UserStatusEnum::Active,
             'email_verified_at' => now(),
-            'password' => static::$password ??= Hash::make(self::DEFAULT_PASSWORD),
-            'remember_token' => Str::random(10),
-            'avatar' => null,
-            'deleted_at' => null,
+            'password'          => static::$password ??= Hash::make(self::DEFAULT_PASSWORD),
+            'remember_token'    => Str::random(10),
+            'avatar'            => null,
+            'deleted_at'        => null,
         ];
     }
 
@@ -51,7 +47,7 @@ class UserFactory extends Factory
     public function pending(): static
     {
         return $this->state(fn (array $attributes): array => [
-            'status' => UserStatusEnum::Pending,
+            'status'            => UserStatusEnum::Pending,
             'email_verified_at' => null,
         ]);
     }
@@ -97,16 +93,6 @@ class UserFactory extends Factory
     }
 
     /**
-     * Assign the given role to the user after the model is created.
-     */
-    private function withRole(RoleEnum $role): static
-    {
-        return $this->afterCreating(
-            fn (User $user): User => $user->assignRole($role->value)
-        );
-    }
-
-    /**
      * Indicate that the user's account is banned.
      */
     public function banned(): static
@@ -139,19 +125,29 @@ class UserFactory extends Factory
     /**
      * Indicate that the user is a social login user.
      *
-     * @param  string  $provider  The social provider name.
+     * @param string $provider The social provider name.
      */
     public function social(string $provider = 'google'): static
     {
         return $this->state(fn (array $attributes): array => [
             'password' => null,
-            'avatar' => fake()->imageUrl(),
+            'avatar'   => fake()->imageUrl(),
         ])->afterCreating(function (User $user) use ($provider): void {
             $user->socialAccounts()->create([
-                'provider' => $provider,
+                'provider'    => $provider,
                 'provider_id' => fake()->numerify($provider.'-######'),
-                'avatar' => fake()->imageUrl(),
+                'avatar'      => fake()->imageUrl(),
             ]);
         });
+    }
+
+    /**
+     * Assign the given role to the user after the model is created.
+     */
+    private function withRole(RoleEnum $role): static
+    {
+        return $this->afterCreating(
+            fn (User $user): User => $user->assignRole($role->value),
+        );
     }
 }

@@ -16,7 +16,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 final readonly class PermissionDeleteController extends Controller
 {
     public function __construct(
-        private DeletePermissionAction $deletePermission
+        private DeletePermissionAction $deletePermission,
     ) {}
 
     /**
@@ -28,7 +28,7 @@ final readonly class PermissionDeleteController extends Controller
     {
         if (! $currentUser->can('delete', $permission)) {
             throw new AccessDeniedHttpException(
-                __('general.action_forbidden')
+                __('general.action_forbidden'),
             );
         }
 
@@ -41,7 +41,7 @@ final readonly class PermissionDeleteController extends Controller
         }
 
         throw new AccessDeniedHttpException(
-            __('general.resource_delete_error', ['resource' => 'Permission'])
+            __('general.resource_delete_error', ['resource' => 'Permission']),
         );
     }
 }

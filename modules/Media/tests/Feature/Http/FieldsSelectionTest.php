@@ -25,11 +25,11 @@ describe('GET /api/v1/media with sparse fields', function (): void {
         assertSuccessResponse($response, 200);
         expect($response->json('data'))->toHaveCount(1);
     })->with([
-        'id and name' => ['?fields[media]=id,name'],
+        'id and name'            => ['?fields[media]=id,name'],
         'id, mime_type and size' => ['?fields[media]=id,mime_type,size'],
-        'no fields' => [''],
-        'filter plus fields' => ['?filter[collection_name]=default&fields[media]=id,name'],
-        'sort plus fields' => ['?sort=-size&fields[media]=id,name'],
+        'no fields'              => [''],
+        'filter plus fields'     => ['?filter[collection_name]=default&fields[media]=id,name'],
+        'sort plus fields'       => ['?sort=-size&fields[media]=id,name'],
     ]);
 
     it('keeps conversions and the owner model usable when fields are sparse', function (): void {

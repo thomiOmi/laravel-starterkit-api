@@ -51,10 +51,10 @@ final readonly class UploadMediaAction
     ) {}
 
     /**
-     * @return array{media: Media, url: string|null}
-     *
      * @throws Throwable When the media row cannot be persisted; the stored
      *                   file is removed again so no orphan is left behind.
+     *
+     * @return array{media: Media, url: string|null}
      */
     public function handle(MediaUploadPayload $payload, Model $model, ?Model $uploader = null): array
     {
@@ -99,7 +99,8 @@ final readonly class UploadMediaAction
     /**
      * Announce a finished upload to listeners.
      *
-     * @param  array{media: Media, url: string|null}  $result
+     * @param array{media: Media, url: string|null} $result
+     *
      * @return array{media: Media, url: string|null}
      */
     private function dispatchUploaded(array $result, MediaUploadPayload $payload): array
@@ -114,7 +115,7 @@ final readonly class UploadMediaAction
             // Other configuration failures still surface loudly.
             Log::error('Media conversion dispatch failed after upload.', [
                 'media_id' => $result['media']->id,
-                'error' => $mediaConversionDefinitionRejected->getMessage(),
+                'error'    => $mediaConversionDefinitionRejected->getMessage(),
             ]);
             event(new MediaProcessingFailed($result['media'], $mediaConversionDefinitionRejected->getMessage()));
         }
@@ -159,7 +160,7 @@ final readonly class UploadMediaAction
 
         /** @var array<string, mixed> $metadata */
         $metadata = array_filter([
-            'width' => $image->width(),
+            'width'  => $image->width(),
             'height' => $image->height(),
         ]);
 

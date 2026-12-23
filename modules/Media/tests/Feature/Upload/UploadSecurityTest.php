@@ -30,7 +30,7 @@ describe('Media hardening', function (): void {
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
             $response = $this->post('/api/v1/media', [
-                'file' => UploadedFile::fake()->createWithContent('photo.png', '<?php echo "pwned"; ?>'),
+                'file'            => UploadedFile::fake()->createWithContent('photo.png', '<?php echo "pwned"; ?>'),
                 'collection_name' => 'avatars',
             ]);
 
@@ -68,7 +68,7 @@ describe('Media hardening', function (): void {
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
             $response = $this->post('/api/v1/media', [
-                'file' => UploadedFile::fake()->image('photo.jpg', 64, 48),
+                'file'            => UploadedFile::fake()->image('photo.jpg', 64, 48),
                 'collection_name' => 'avatars',
             ]);
 
@@ -83,7 +83,7 @@ describe('Media hardening', function (): void {
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
             $response = $this->post('/api/v1/media', [
-                'file' => UploadedFile::fake()->image('photo.jpg', 48, 64),
+                'file'            => UploadedFile::fake()->image('photo.jpg', 48, 64),
                 'collection_name' => 'avatars',
             ]);
 
@@ -187,7 +187,7 @@ describe('Media hardening', function (): void {
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
             $response = $this->post('/api/v1/media', [
-                'file' => UploadedFile::fake()->image('photo.jpg', 20, 20),
+                'file'            => UploadedFile::fake()->image('photo.jpg', 20, 20),
                 'collection_name' => 'avatars',
             ]);
 
@@ -201,7 +201,7 @@ describe('Media hardening', function (): void {
             $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
             $response = $this->post('/api/v1/media', [
-                'file' => UploadedFile::fake()->image('photo.jpg', 20, 20),
+                'file'            => UploadedFile::fake()->image('photo.jpg', 20, 20),
                 'collection_name' => 'avatars',
             ]);
 
@@ -219,7 +219,7 @@ describe('Media hardening', function (): void {
             Storage::disk('public')->put('avatars/taken.webp', 'taken');
 
             $response = $this->post('/api/v1/media', [
-                'file' => UploadedFile::fake()->image('photo.jpg', 20, 20),
+                'file'            => UploadedFile::fake()->image('photo.jpg', 20, 20),
                 'collection_name' => 'avatars',
             ]);
 
@@ -260,13 +260,13 @@ describe('Media hardening', function (): void {
     describe('mass assignment', function (): void {
         it('rejects sensitive attributes in mass assignment', function (): void {
             expect(fn (): Media => new Media([
-                'name' => 'hero',
-                'file_name' => 'hero.png',
-                'disk' => 'public',
-                'visibility' => 'public',
-                'model_type' => 'App\\Models\\User',
-                'model_id' => 'someone-else',
-                'sha256' => str_repeat('a', 64),
+                'name'                  => 'hero',
+                'file_name'             => 'hero.png',
+                'disk'                  => 'public',
+                'visibility'            => 'public',
+                'model_type'            => 'App\\Models\\User',
+                'model_id'              => 'someone-else',
+                'sha256'                => str_repeat('a', 64),
                 'generated_conversions' => ['thumb' => true],
             ]))->toThrow(MassAssignmentException::class, 'to allow mass assignment on [Modules\\Media\\Models\\Media]');
         });

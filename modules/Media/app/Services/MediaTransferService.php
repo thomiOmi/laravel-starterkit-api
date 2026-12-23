@@ -27,12 +27,12 @@ final readonly class MediaTransferService
      * The source item is kept intact. Name and custom properties and
      * manipulations and uploader are transferred to the copy.
      *
-     * @param  Media  $media  Source media item.
-     * @param  Model  $target  Model that receives the copy.
-     * @param  string  $collection  Target collection name.
-     * @param  string|null  $disk  Target disk or null for the adder default.
-     * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization from the caller.
+     * @param Media                          $media             Source media item.
+     * @param Model                          $target            Model that receives the copy.
+     * @param string                         $collection        Target collection name.
+     * @param string|null                    $disk              Target disk or null for the adder default.
+     * @param string|null                    $fileName          Stored file name or null to keep the source name.
+     * @param Closure(MediaAdder): void|null $fileAdderCallback Optional adder customization from the caller.
      *
      * @throws RuntimeException When the target has no media contract or the source file cannot be read or stored.
      */
@@ -70,7 +70,7 @@ final readonly class MediaTransferService
             if ($media->uploaded_by_type !== null && $media->uploaded_by_id !== null) {
                 $copied->forceFill([
                     'uploaded_by_type' => $media->uploaded_by_type,
-                    'uploaded_by_id' => $media->uploaded_by_id,
+                    'uploaded_by_id'   => $media->uploaded_by_id,
                 ])->save();
             }
 
@@ -89,12 +89,12 @@ final readonly class MediaTransferService
      *
      * The source item is deleted after the copy succeeds.
      *
-     * @param  Media  $media  Source media item.
-     * @param  Model  $target  Model that receives the media.
-     * @param  string  $collection  Target collection name.
-     * @param  string|null  $disk  Target disk or null for the adder default.
-     * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization from the caller.
+     * @param Media                          $media             Source media item.
+     * @param Model                          $target            Model that receives the media.
+     * @param string                         $collection        Target collection name.
+     * @param string|null                    $disk              Target disk or null for the adder default.
+     * @param string|null                    $fileName          Stored file name or null to keep the source name.
+     * @param Closure(MediaAdder): void|null $fileAdderCallback Optional adder customization from the caller.
      *
      * @throws RuntimeException When the target has no media contract or the source file cannot be read or stored.
      */

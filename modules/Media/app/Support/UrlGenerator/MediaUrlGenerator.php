@@ -16,9 +16,13 @@ use Modules\Media\Models\Media;
  */
 interface MediaUrlGenerator
 {
-    /** Public URL for the media or a named conversion, null when unavailable. */
+    /**
+     * Public URL for the media or a named conversion, null when unavailable.
+     */
     public function getUrl(Media $media, string $conversion = ''): ?string;
 
-    /** Temporary URL expiring at the given moment. */
+    /**
+     * Temporary URL expiring at the given moment.
+     */
     public function getTemporaryUrl(Media $media, DateTimeInterface $expiration, string $conversion = ''): string;
 }

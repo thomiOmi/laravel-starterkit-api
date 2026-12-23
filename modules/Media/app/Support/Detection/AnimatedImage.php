@@ -16,20 +16,6 @@ final readonly class AnimatedImage
     /** Prefix kept for PNG and WebP, where the markers sit near the start. */
     private const int PREFIX_BYTES = 65536;
 
-    /**
-     * Bounded walk budget for GIF/PNG/WebP structure scanning, in bytes.
-     *
-     * Read from media.limits.image.animated_scan_bytes. Keep it at least as large as the
-     * image upload limit, otherwise an accepted animated file could be cut
-     * short and classified as static.
-     */
-    private static function maxScanBytes(): int
-    {
-        $configured = config()->integer('media.limits.image.animated_scan_bytes', 10 * 1024 * 1024);
-
-        return $configured > 0 ? $configured : 10 * 1024 * 1024;
-    }
-
     public static function fromPath(string $path): bool
     {
         $stream = @fopen($path, 'rb');
@@ -46,7 +32,7 @@ final readonly class AnimatedImage
     }
 
     /**
-     * @param  resource  $stream
+     * @param resource $stream
      */
     public static function fromStream(mixed $stream): bool
     {
@@ -75,7 +61,21 @@ final readonly class AnimatedImage
     }
 
     /**
-     * @param  resource  $stream
+     * Bounded walk budget for GIF/PNG/WebP structure scanning, in bytes.
+     *
+     * Read from media.limits.image.animated_scan_bytes. Keep it at least as large as the
+     * image upload limit, otherwise an accepted animated file could be cut
+     * short and classified as static.
+     */
+    private static function maxScanBytes(): int
+    {
+        $configured = config()->integer('media.limits.image.animated_scan_bytes', 10 * 1024 * 1024);
+
+        return $configured > 0 ? $configured : 10 * 1024 * 1024;
+    }
+
+    /**
+     * @param resource $stream
      */
     private static function animatedGifStream(mixed $stream): bool
     {
@@ -160,7 +160,7 @@ final readonly class AnimatedImage
     }
 
     /**
-     * @param  resource  $stream
+     * @param resource $stream
      */
     private static function skipStreamBlocks(mixed $stream, int &$consumed, int &$steps, int $limit): bool
     {

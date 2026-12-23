@@ -36,14 +36,16 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
         public readonly string $conversionName,
     ) {}
 
-    /** Generate the configured conversion and report a completed failure set. */
+    /**
+     * Generate the configured conversion and report a completed failure set.
+     */
     public function handle(ConversionService $generator): void
     {
         $media = Media::query()->find($this->mediaId);
 
         if ($media === null) {
             Log::info('Media conversion skipped: media not found.', [
-                'media_id' => $this->mediaId,
+                'media_id'   => $this->mediaId,
                 'conversion' => $this->conversionName,
             ]);
 
@@ -59,7 +61,7 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
 
             if (! $fresh instanceof Media || $fresh->file_name !== $version) {
                 Log::info('Media conversion skipped: media was replaced.', [
-                    'media_id' => $this->mediaId,
+                    'media_id'   => $this->mediaId,
                     'conversion' => $this->conversionName,
                 ]);
 
@@ -75,17 +77,17 @@ final class GenerateConversionJob implements GeneratesConversion, ShouldQueue
             event(new MediaProcessingFailed($media, $mediaConversionDefinitionRejected->getMessage()));
 
             Log::error('Media conversion job failed: definition rejected.', [
-                'media_id' => $this->mediaId,
+                'media_id'   => $this->mediaId,
                 'conversion' => $this->conversionName,
-                'error' => $mediaConversionDefinitionRejected->getMessage(),
+                'error'      => $mediaConversionDefinitionRejected->getMessage(),
             ]);
         } catch (Throwable $throwable) {
             event(new MediaProcessingFailed($media, $throwable->getMessage()));
 
             Log::error('Media conversion job failed.', [
-                'media_id' => $this->mediaId,
+                'media_id'   => $this->mediaId,
                 'conversion' => $this->conversionName,
-                'error' => $throwable->getMessage(),
+                'error'      => $throwable->getMessage(),
             ]);
 
             throw $throwable;

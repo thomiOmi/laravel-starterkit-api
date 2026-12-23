@@ -44,7 +44,7 @@ describe('Media storage prefix', function (): void {
 
     it('merges visibility and the default cache control for storage options', function (): void {
         expect(StorageOptions::forVisibility('public'))->toBe([
-            'visibility' => 'public',
+            'visibility'   => 'public',
             'CacheControl' => 'max-age=604800',
         ]);
     });
@@ -53,7 +53,7 @@ describe('Media storage prefix', function (): void {
         config(['media.remote.extra_headers' => ['CacheControl' => 'max-age=604800']]);
 
         expect(StorageOptions::forVisibility('private'))->toBe([
-            'visibility' => 'private',
+            'visibility'   => 'private',
             'CacheControl' => 'max-age=604800',
         ]);
     });
@@ -83,7 +83,7 @@ describe('Media storage prefix', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'file'            => UploadedFile::fake()->image('photo.jpg', 100, 100),
             'collection_name' => 'avatars',
         ]);
 
@@ -137,7 +137,7 @@ describe('Media storage prefix', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'file'            => UploadedFile::fake()->image('photo.jpg', 100, 100),
             'collection_name' => 'avatars',
         ]);
 

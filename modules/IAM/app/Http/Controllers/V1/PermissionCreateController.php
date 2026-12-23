@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class PermissionCreateController extends Controller
 {
     public function __construct(
-        private CreatePermissionAction $createPermission
+        private CreatePermissionAction $createPermission,
     ) {}
 
     /**

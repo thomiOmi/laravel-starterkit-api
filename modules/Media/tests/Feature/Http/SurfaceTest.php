@@ -31,9 +31,9 @@ describe('media phase 6 http and commands', function (): void {
         $media = $user->addMedia(UploadedFile::fake()->image('photo.jpg', 40, 40))->toMediaCollection('avatars');
 
         $response = $this->patchJson("/api/v1/media/{$media->id}", [
-            'name' => 'renamed-cover',
+            'name'              => 'renamed-cover',
             'custom_properties' => ['alt' => 'Cover photo'],
-            'order_column' => 7,
+            'order_column'      => 7,
         ]);
 
         assertSuccessResponse($response, 200);
@@ -103,12 +103,12 @@ describe('media phase 6 http and commands', function (): void {
     it('falls back to the signed conversion route for temporary urls on unsupported disks', function (): void {
         config(['filesystems.disks.unsigned' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
-            'serve' => false,
+            'root'   => storage_path('app/private'),
+            'serve'  => false,
         ]]);
         $media = MediaFactory::new()->createOne([
-            'disk' => 'unsigned',
-            'conversions_disk' => 'unsigned',
+            'disk'                  => 'unsigned',
+            'conversions_disk'      => 'unsigned',
             'generated_conversions' => ['thumbnail' => true],
         ]);
         $fileName = resolve(MediaManager::class)->fileNamer()

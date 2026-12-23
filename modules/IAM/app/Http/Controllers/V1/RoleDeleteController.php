@@ -28,7 +28,7 @@ final readonly class RoleDeleteController extends Controller
     {
         if (! $currentUser->can('delete', $role)) {
             throw new AccessDeniedHttpException(
-                __('general.action_forbidden')
+                __('general.action_forbidden'),
             );
         }
 
@@ -41,7 +41,7 @@ final readonly class RoleDeleteController extends Controller
         }
 
         throw new AccessDeniedHttpException(
-            __('general.resource_delete_error', ['resource' => 'Role'])
+            __('general.resource_delete_error', ['resource' => 'Role']),
         );
     }
 }

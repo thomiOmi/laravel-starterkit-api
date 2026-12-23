@@ -17,8 +17,8 @@ use Modules\Media\Models\Media;
 final readonly class MediaFilesSnapshot
 {
     /**
-     * @param  list<array{path: string, disk: string}>  $files
-     * @param  list<array{directory: string, disk: string}>  $directories
+     * @param list<array{path: string, disk: string}>      $files
+     * @param list<array{directory: string, disk: string}> $directories
      */
     public function __construct(
         public string $mediaId,

@@ -20,8 +20,8 @@ final readonly class MediaStorageService
     /**
      * Disk that holds the file.
      *
-     * @param  Media  $media  Media row that owns the file.
-     * @param  bool  $conversion  True for a derivative file.
+     * @param Media $media      Media row that owns the file.
+     * @param bool  $conversion True for a derivative file.
      */
     public function diskFor(Media $media, bool $conversion = false): FilesystemAdapter
     {
@@ -70,10 +70,11 @@ final readonly class MediaStorageService
      * Uses the native copy on the same disk and the native cross-disk copy
      * otherwise.
      *
-     * @param  Media  $source  Media that owns the source file.
-     * @param  string  $sourcePath  Source path on the source disk.
-     * @param  Media  $target  Media that owns the target file.
-     * @param  string  $targetPath  Target path on the target disk.
+     * @param Media  $source     Media that owns the source file.
+     * @param string $sourcePath Source path on the source disk.
+     * @param Media  $target     Media that owns the target file.
+     * @param string $targetPath Target path on the target disk.
+     *
      * @return bool True when the file was copied.
      */
     public function copyDerivativeFile(Media $source, string $sourcePath, Media $target, string $targetPath): bool

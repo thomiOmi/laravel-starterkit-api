@@ -24,8 +24,8 @@ final readonly class RegisterAction
     {
         $result = DB::transaction(function () use ($payload, $ip, $userAgent): array {
             $user = User::query()->create([
-                'name' => $payload->name,
-                'email' => $payload->email,
+                'name'     => $payload->name,
+                'email'    => $payload->email,
                 'password' => $payload->password,
             ]);
 

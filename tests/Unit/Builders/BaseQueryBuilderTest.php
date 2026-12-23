@@ -16,8 +16,9 @@ covers(BaseQueryBuilder::class);
 /**
  * Build a test builder with the given query string params and metadata config.
  *
- * @param  array<string, mixed>  $query
- * @param  array{allowedFilters?: array<int, string>, allowedSorts?: array<int, string>, allowedFields?: array<int, string>, allowedIncludes?: array<int, string>, searchableColumns?: array<int, string>, exactMatchColumns?: array<int, string>}  $config
+ * @param array<string, mixed>                                                                                                                                                                                                                    $query
+ * @param array{allowedFilters?: array<int, string>, allowedSorts?: array<int, string>, allowedFields?: array<int, string>, allowedIncludes?: array<int, string>, searchableColumns?: array<int, string>, exactMatchColumns?: array<int, string>} $config
+ *
  * @return BaseQueryBuilderFake<User>
  */
 function makeQueryBuilder(array $query = [], array $config = []): BaseQueryBuilderFake

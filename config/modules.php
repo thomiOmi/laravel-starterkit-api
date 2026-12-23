@@ -38,12 +38,12 @@ return [
     */
     'stubs' => [
         'enabled' => true,
-        'path' => base_path('stubs/module-generator'),
-        'files' => [
+        'path'    => base_path('stubs/module-generator'),
+        'files'   => [
             // 'routes/web' => 'routes/web.php',
-            'routes/V1' => 'routes/V1.php',
+            'routes/V1'       => 'routes/V1.php',
             'scaffold/config' => 'config/config.php',
-            'composer' => 'composer.json',
+            'composer'        => 'composer.json',
             // Frontend stubs are intentionally disabled: the kit is backend-only.
             // 'views/index' => 'resources/views/index.blade.php',
             // 'views/master' => 'resources/views/components/layouts/master.blade.php',
@@ -74,11 +74,11 @@ return [
              *
              * Note: Keys should be in UPPERCASE.
              */
-            'routes/web' => ['LOWER_NAME', 'STUDLY_NAME', 'PLURAL_LOWER_NAME', 'KEBAB_NAME', 'MODULE_NAMESPACE', 'CONTROLLER_NAMESPACE'],
-            'routes/V1' => ['LOWER_NAME', 'STUDLY_NAME', 'PLURAL_LOWER_NAME', 'KEBAB_NAME', 'MODULE_NAMESPACE', 'CONTROLLER_NAMESPACE'],
-            'json' => ['LOWER_NAME', 'STUDLY_NAME', 'KEBAB_NAME', 'MODULE_NAMESPACE', 'PROVIDER_NAMESPACE'],
+            'routes/web'      => ['LOWER_NAME', 'STUDLY_NAME', 'PLURAL_LOWER_NAME', 'KEBAB_NAME', 'MODULE_NAMESPACE', 'CONTROLLER_NAMESPACE'],
+            'routes/V1'       => ['LOWER_NAME', 'STUDLY_NAME', 'PLURAL_LOWER_NAME', 'KEBAB_NAME', 'MODULE_NAMESPACE', 'CONTROLLER_NAMESPACE'],
+            'json'            => ['LOWER_NAME', 'STUDLY_NAME', 'KEBAB_NAME', 'MODULE_NAMESPACE', 'PROVIDER_NAMESPACE'],
             'scaffold/config' => ['STUDLY_NAME'],
-            'composer' => [
+            'composer'        => [
                 'LOWER_NAME',
                 'STUDLY_NAME',
                 'VENDOR',
@@ -143,56 +143,56 @@ return [
         */
         'generator' => [
             // app/
-            'actions' => ['path' => 'app/Actions', 'generate' => false],
-            'casts' => ['path' => 'app/Casts', 'generate' => false],
-            'channels' => ['path' => 'app/Broadcasting', 'generate' => false],
-            'class' => ['path' => 'app/Classes', 'generate' => false],
-            'command' => ['path' => 'app/Console/Commands', 'generate' => false],
+            'actions'              => ['path' => 'app/Actions', 'generate' => false],
+            'casts'                => ['path' => 'app/Casts', 'generate' => false],
+            'channels'             => ['path' => 'app/Broadcasting', 'generate' => false],
+            'class'                => ['path' => 'app/Classes', 'generate' => false],
+            'command'              => ['path' => 'app/Console/Commands', 'generate' => false],
             'command_replacements' => ['path' => 'app/Console/Replacements', 'generate' => false],
-            'component-class' => ['path' => 'app/View/Components', 'generate' => false],
-            'emails' => ['path' => 'app/Mail', 'namespace' => 'Mail', 'generate' => false],
-            'event' => ['path' => 'app/Events', 'generate' => false],
-            'enums' => ['path' => 'app/Enums', 'generate' => false],
-            'exceptions' => ['path' => 'app/Exceptions', 'generate' => false],
-            'jobs' => ['path' => 'app/Jobs', 'generate' => false],
-            'helpers' => ['path' => 'app/Support', 'namespace' => 'Support', 'generate' => false],
-            'interfaces' => ['path' => 'app/Contracts', 'namespace' => 'Contracts', 'generate' => false],
-            'listener' => ['path' => 'app/Listeners', 'generate' => false],
-            'model' => ['path' => 'app/Models', 'generate' => false],
-            'notifications' => ['path' => 'app/Notifications', 'generate' => false],
-            'observer' => ['path' => 'app/Observers', 'generate' => false],
-            'policies' => ['path' => 'app/Policies', 'generate' => false],
-            'provider' => ['path' => 'app/Providers', 'generate' => true],
-            'repository' => ['path' => 'app/Repositories', 'generate' => false],
-            'resource' => ['path' => 'app/Http/Resources', 'namespace' => 'Http/Resources', 'generate' => false],
-            'route-provider' => ['path' => 'app/Providers', 'generate' => true],
-            'rules' => ['path' => 'app/Rules', 'generate' => false],
-            'services' => ['path' => 'app/Services', 'generate' => false],
-            'scopes' => ['path' => 'app/Models/Scopes', 'generate' => false],
+            'component-class'      => ['path' => 'app/View/Components', 'generate' => false],
+            'emails'               => ['path' => 'app/Mail', 'namespace' => 'Mail', 'generate' => false],
+            'event'                => ['path' => 'app/Events', 'generate' => false],
+            'enums'                => ['path' => 'app/Enums', 'generate' => false],
+            'exceptions'           => ['path' => 'app/Exceptions', 'generate' => false],
+            'jobs'                 => ['path' => 'app/Jobs', 'generate' => false],
+            'helpers'              => ['path' => 'app/Support', 'namespace' => 'Support', 'generate' => false],
+            'interfaces'           => ['path' => 'app/Contracts', 'namespace' => 'Contracts', 'generate' => false],
+            'listener'             => ['path' => 'app/Listeners', 'generate' => false],
+            'model'                => ['path' => 'app/Models', 'generate' => false],
+            'notifications'        => ['path' => 'app/Notifications', 'generate' => false],
+            'observer'             => ['path' => 'app/Observers', 'generate' => false],
+            'policies'             => ['path' => 'app/Policies', 'generate' => false],
+            'provider'             => ['path' => 'app/Providers', 'generate' => true],
+            'repository'           => ['path' => 'app/Repositories', 'generate' => false],
+            'resource'             => ['path' => 'app/Http/Resources', 'namespace' => 'Http/Resources', 'generate' => false],
+            'route-provider'       => ['path' => 'app/Providers', 'generate' => true],
+            'rules'                => ['path' => 'app/Rules', 'generate' => false],
+            'services'             => ['path' => 'app/Services', 'generate' => false],
+            'scopes'               => ['path' => 'app/Models/Scopes', 'generate' => false],
             // Public cross-module surface (ADR-0052): generate traits under app/Concerns.
             'traits' => ['path' => 'app/Concerns', 'generate' => false],
 
             // app/Http/
             'controller' => ['path' => 'app/Http/Controllers', 'generate' => true],
-            'filter' => ['path' => 'app/Http/Middleware', 'generate' => false],
-            'request' => ['path' => 'app/Http/Requests', 'generate' => false],
+            'filter'     => ['path' => 'app/Http/Middleware', 'generate' => false],
+            'request'    => ['path' => 'app/Http/Requests', 'generate' => false],
 
             // config/
             'config' => ['path' => 'config', 'generate' => true],
 
             // database/
-            'factory' => ['path' => 'database/factories', 'generate' => true],
+            'factory'   => ['path' => 'database/factories', 'generate' => true],
             'migration' => ['path' => 'database/migrations', 'generate' => true],
-            'seeder' => ['path' => 'database/seeders', 'generate' => true],
+            'seeder'    => ['path' => 'database/seeders', 'generate' => true],
 
             // lang/
             'lang' => ['path' => 'lang', 'generate' => false],
 
             // resource/
-            'assets' => ['path' => 'resources/assets', 'generate' => false],
-            'component-view' => ['path' => 'resources/views/components', 'generate' => false],
-            'views' => ['path' => 'resources/views', 'generate' => false],
-            'inertia' => ['path' => 'resources/js/Pages', 'generate' => false],
+            'assets'             => ['path' => 'resources/assets', 'generate' => false],
+            'component-view'     => ['path' => 'resources/views/components', 'generate' => false],
+            'views'              => ['path' => 'resources/views', 'generate' => false],
+            'inertia'            => ['path' => 'resources/js/Pages', 'generate' => false],
             'inertia-components' => ['path' => 'resources/js/Components', 'generate' => false],
 
             // routes/
@@ -200,7 +200,7 @@ return [
 
             // tests/
             'test-feature' => ['path' => 'tests/Feature', 'generate' => true],
-            'test-unit' => ['path' => 'tests/Unit', 'generate' => true],
+            'test-unit'    => ['path' => 'tests/Unit', 'generate' => true],
         ],
     ],
 
@@ -261,7 +261,7 @@ return [
     */
     'scan' => [
         'enabled' => false,
-        'paths' => [
+        'paths'   => [
             base_path('vendor/*/*'),
         ],
     ],
@@ -277,7 +277,7 @@ return [
     'composer' => [
         'vendor' => env('MODULE_VENDOR', 'thomiomi'),
         'author' => [
-            'name' => env('MODULE_AUTHOR_NAME', 'Thomi Syauqi'),
+            'name'  => env('MODULE_AUTHOR_NAME', 'Thomi Syauqi'),
             'email' => env('MODULE_AUTHOR_EMAIL', 'thomisyauqi77@gmail.com'),
         ],
         'composer-output' => false,
@@ -294,7 +294,7 @@ return [
     */
     'activators' => [
         'file' => [
-            'class' => FileActivator::class,
+            'class'         => FileActivator::class,
             'statuses-file' => base_path('modules_statuses.json'),
         ],
     ],

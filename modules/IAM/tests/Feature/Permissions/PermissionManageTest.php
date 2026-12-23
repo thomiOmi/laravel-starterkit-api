@@ -172,7 +172,7 @@ describe('permission management', function (): void {
         assertProblemResponse($this->putJson("/api/v1/permissions/{$permission->id}", ['name' => 'role.edit.changed']), 422, 'validation');
 
         assertSuccessResponse($this->putJson("/api/v1/roles/{$role->id}", [
-            'name' => 'custom-route-role',
+            'name'        => 'custom-route-role',
             'description' => 'Still editable',
         ]), 200);
     });

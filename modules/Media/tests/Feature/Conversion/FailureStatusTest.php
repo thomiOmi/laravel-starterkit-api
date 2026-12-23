@@ -80,7 +80,7 @@ describe('processing status when conversions fail', function (): void {
 
     it('marks a conversion failed when the storage disk returns false', function (): void {
         $media = MediaFactory::new()->createOne([
-            'mime_type' => 'image/png',
+            'mime_type'        => 'image/png',
             'conversions_disk' => 'conversion-failures',
         ]);
         Storage::disk($media->disk)->put(

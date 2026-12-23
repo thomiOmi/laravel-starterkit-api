@@ -20,10 +20,10 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role as SpatieRole;
 
 /**
- * @property string $id
- * @property string $name
+ * @property string      $id
+ * @property string      $name
  * @property string|null $description
- * @property string $guard_name
+ * @property string      $guard_name
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Permission> $permissions

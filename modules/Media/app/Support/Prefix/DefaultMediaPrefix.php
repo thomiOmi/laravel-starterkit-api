@@ -12,7 +12,9 @@ use Override;
  */
 final readonly class DefaultMediaPrefix implements MediaPrefix
 {
-    /** The configured prefix, trimmed, rejecting traversal segments. */
+    /**
+     * The configured prefix, trimmed, rejecting traversal segments.
+     */
     #[Override]
     public function prefix(): string
     {
@@ -25,7 +27,9 @@ final readonly class DefaultMediaPrefix implements MediaPrefix
         return $prefix;
     }
 
-    /** Join segments under the prefix, rejecting traversal segments. */
+    /**
+     * Join segments under the prefix, rejecting traversal segments.
+     */
     #[Override]
     public function join(string ...$segments): string
     {
@@ -54,14 +58,18 @@ final readonly class DefaultMediaPrefix implements MediaPrefix
         return implode('/', $parts);
     }
 
-    /** Storage path of an original file. */
+    /**
+     * Storage path of an original file.
+     */
     #[Override]
     public function basePath(string $collectionName, string $fileName): string
     {
         return $this->join($collectionName, $fileName);
     }
 
-    /** Storage directory of a collection. */
+    /**
+     * Storage directory of a collection.
+     */
     #[Override]
     public function directory(string $collectionName): string
     {

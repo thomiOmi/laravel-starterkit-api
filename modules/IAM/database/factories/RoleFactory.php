@@ -20,8 +20,8 @@ class RoleFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->unique()->word(),
-            'guard_name' => 'sanctum',
+            'name'        => fake()->unique()->word(),
+            'guard_name'  => 'sanctum',
             'description' => fake()->sentence(),
         ];
     }

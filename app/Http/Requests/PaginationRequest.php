@@ -14,7 +14,7 @@ class PaginationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'page' => ['sometimes', 'array'],
+            'page'      => ['sometimes', 'array'],
             'page.size' => [
                 'sometimes',
                 'integer',

@@ -15,7 +15,7 @@ use Tests\Feature\Database\RecordingDatabaseSeeder;
 use Tests\Feature\Database\RecordingSeeder;
 
 /**
- * @param  class-string<Seeder>  $seeder
+ * @param class-string<Seeder> $seeder
  */
 function aliasFixtureSeeder(string $module, string $seeder, bool $fallback = false): void
 {

@@ -29,10 +29,10 @@ describe('Media from helpers', function (): void {
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Test',
-            'email' => 'test-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Test',
+            'email'      => 'test-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -100,10 +100,10 @@ describe('Media from helpers', function (): void {
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Test2',
-            'email' => 'test2-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Test2',
+            'email'      => 'test2-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -130,10 +130,10 @@ describe('Media from helpers', function (): void {
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Test3',
-            'email' => 'test3-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Test3',
+            'email'      => 'test3-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -159,10 +159,10 @@ describe('Media from helpers', function (): void {
         $owner->setAttribute('id', (string) Str::ulid());
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Test4',
-            'email' => 'test4-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Test4',
+            'email'      => 'test4-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

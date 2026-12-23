@@ -41,17 +41,17 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'verified' => EnsureEmailIsVerified::class,
-            'active' => EnsureUserIsActive::class,
-            'abilities' => CheckAbilities::class,
-            'ability' => CheckForAnyAbility::class,
-            'role' => RoleMiddleware::class,
-            'permission' => PermissionMiddleware::class,
+            'verified'           => EnsureEmailIsVerified::class,
+            'active'             => EnsureUserIsActive::class,
+            'abilities'          => CheckAbilities::class,
+            'ability'            => CheckForAnyAbility::class,
+            'role'               => RoleMiddleware::class,
+            'permission'         => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
-            'feature-flag' => EnsureFeatureIsActive::class,
-            'idempotency' => HandleIdempotentRequests::class,
-            'sunset' => AddDeprecationHeaders::class,
-            'trace-id' => AddTraceId::class,
+            'feature-flag'       => EnsureFeatureIsActive::class,
+            'idempotency'        => HandleIdempotentRequests::class,
+            'sunset'             => AddDeprecationHeaders::class,
+            'trace-id'           => AddTraceId::class,
         ]);
 
         $middleware->append(SetLocale::class);
@@ -103,8 +103,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 status: Response::HTTP_FORBIDDEN,
                 detail: match (true) {
                     $e instanceof InvalidSignatureException => __('auth.invalid_signature'),
-                    $e->getMessage() !== '' => $e->getMessage(),
-                    default => __('auth.access_denied'),
+                    $e->getMessage() !== ''                 => $e->getMessage(),
+                    default                                 => __('auth.access_denied'),
                 },
                 headers: $headers,
             );

@@ -81,7 +81,7 @@ final class MediaMimeType
         throw_if(
             $extension !== '' && ! self::extensionMatchesMime($extension, $detected),
             MediaUploadRejected::class,
-            __('validation.media_mime_mismatch')
+            __('validation.media_mime_mismatch'),
         );
 
         return $detected;
