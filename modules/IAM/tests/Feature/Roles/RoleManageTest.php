@@ -219,3 +219,39 @@ describe('canonical role names are immutable', function (): void {
             ->and($reloadedHolder->can('temp.capability'))->toBeFalse();
     });
 });
+
+describe('role permission updates', function (): void {
+    beforeEach(function (): void {
+        $editor = loginAsUser();
+        $editor->givePermissionTo(PermissionEnum::RoleEdit->value);
+
+        $this->role = Role::query()->create(['name' => 'permission-target', 'guard_name' => 'sanctum']);
+        $this->role->givePermissionTo(PermissionEnum::UserView->value);
+    });
+
+    it('clears every permission when the update sends an empty list', function (): void {
+        assertSuccessResponse($this->putJson("/api/v1/roles/{$this->role->id}", [
+            'name'        => 'permission-target',
+            'permissions' => [],
+        ]), 200);
+
+        expect($this->role->refresh()->permissions)->toBeEmpty();
+    });
+
+    it('keeps permissions when the update omits the permissions key', function (): void {
+        assertSuccessResponse($this->putJson("/api/v1/roles/{$this->role->id}", [
+            'name' => 'permission-target',
+        ]), 200);
+
+        expect($this->role->refresh()->permissions)->toHaveCount(1);
+    });
+
+    it('accepts a null permissions value and treats it as an empty set', function (): void {
+        assertSuccessResponse($this->putJson("/api/v1/roles/{$this->role->id}", [
+            'name'        => 'permission-target',
+            'permissions' => null,
+        ]), 200);
+
+        expect($this->role->refresh()->permissions)->toBeEmpty();
+    });
+});

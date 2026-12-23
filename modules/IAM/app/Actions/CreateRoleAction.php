@@ -14,7 +14,7 @@ final readonly class CreateRoleAction
         /** @var Role $role */
         $role = Role::create($payload->toArray());
 
-        if ($payload->permissions !== []) {
+        if ($payload->permissions !== null) {
             $role->syncPermissions($payload->permissions);
         }
 

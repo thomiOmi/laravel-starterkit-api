@@ -14,13 +14,13 @@ final readonly class RolePayload
     /**
      * Create a new RolePayload instance.
      *
-     * @param string             $name        The role name.
-     * @param array<int, string> $permissions The list of permissions.
-     * @param string|null        $description The role description.
+     * @param string                  $name        The role name.
+     * @param array<int, string>|null $permissions The full permission list, or null when the key is absent.
+     * @param string|null             $description The role description.
      */
     public function __construct(
         public string $name,
-        public array $permissions = [],
+        public ?array $permissions = null,
         public ?string $description = null,
     ) {}
 
@@ -33,12 +33,15 @@ final readonly class RolePayload
      */
     public static function fromRequest(RoleRequest $request): self
     {
-        /** @var array<int, string> $permissions */
-        $permissions = $request->safe()->input('permissions', []);
-
         return new self(
             name: $request->safe()->string('name')->trim()->toString(),
-            permissions: $permissions,
+            // Null when absent (leave permissions untouched) and the parsed
+            // list when present, so an explicit empty list can clear them.
+            // The rules only accept strings, the filter narrows the mixed
+            // validated input for the typed constructor.
+            permissions: $request->safe()->has('permissions')
+                ? array_values(array_filter($request->safe()->array('permissions'), is_string(...)))
+                : null,
             description: $request->safe()->string('description')->trim()->toString() ?: null,
         );
     }

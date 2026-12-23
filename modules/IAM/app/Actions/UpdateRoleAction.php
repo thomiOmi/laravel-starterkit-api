@@ -16,7 +16,9 @@ final readonly class UpdateRoleAction
 
         $role->update($attributes);
 
-        if ($payload->permissions !== []) {
+        // Null means the key was absent, anything else (including an empty
+        // list) replaces the whole permission set.
+        if ($payload->permissions !== null) {
             $role->syncPermissions($payload->permissions);
         }
 
