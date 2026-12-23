@@ -9,11 +9,9 @@ use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
-use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +27,7 @@ use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Contracts\MediaAdder;
+use Modules\Media\Contracts\MediaItem;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Enums\MediaVisibility;
 use Modules\Media\MediaCollections\MediaCollection;
@@ -83,7 +82,7 @@ use RuntimeException;
 #[UseFactory(MediaFactory::class)]
 #[UsePolicy(MediaPolicy::class)]
 #[ObservedBy([MediaObserver::class])]
-class Media extends Model
+class Media extends Model implements MediaItem
 {
     use HasDefaultBehavior;
 
@@ -783,19 +782,6 @@ class Media extends Model
                 $model->file_name = $model->name.'.'.$ext;
             }
         });
-    }
-
-    /**
-     * Scope a query to ordered media.
-     *
-     * @param Builder<static> $query
-     *
-     * @return Builder<static>
-     */
-    #[Scope]
-    protected function ordered($query): Builder
-    {
-        return $query->orderBy('order_column')->oldest();
     }
 
     /**

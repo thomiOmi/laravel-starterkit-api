@@ -282,17 +282,17 @@ interface HasMedia
      * @param string                                     $collection Collection name or star for every collection.
      * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
      *
-     * @return Media|null The first matching media item.
+     * @return MediaItem|null The first matching media item.
      */
-    public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media;
+    public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?MediaItem;
 
     /**
      * @param string                                     $collection Collection name or star for every collection.
      * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
      *
-     * @return Media|null The last matching media item.
+     * @return MediaItem|null The last matching media item.
      */
-    public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media;
+    public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?MediaItem;
 
     /**
      * Get the stored path of the first media item or a conversion.

@@ -174,8 +174,14 @@ public function registerMediaCollections(): void
 ```
 
 - `acceptsFile` receives a `File` value object (`name`, `size`, `mimeType` detected from contents) and the owning model.
-- Definitions are rebuilt on every call, so they may depend on the media or, with `public bool $registerMediaConversionsUsingModelInstance = true;` declared on the model, on the persisted owner's attributes (costs one owner query per resolution).
+- Definitions are rebuilt on every call, so they may depend on the media or, when the owner overrides `usesModelInstanceForMediaConversions()`, on the persisted owner's attributes (costs one owner query per resolution).
 - Collection definitions and model-level definitions are merged; a conversion can be restricted with `performOnCollections()`.
+
+### Where to register a conversion
+
+- Use the collection callback for a conversion that belongs to one collection. It receives the media item and runs only while that collection is built, so `performOnCollections()` is not needed.
+- Use the model-level override for a conversion shared by several collections or one that depends on owner state. Restrict it with `performOnCollections()` when it should not apply everywhere.
+- Both run in the same build, the model-level override first and the collection callback after it. A conversion with the same name in the callback replaces the earlier one.
 
 ## Morph map
 

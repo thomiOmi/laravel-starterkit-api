@@ -322,8 +322,10 @@ describe('media phase 3 sources and trait behavior', function (): void {
         $queries = collect(DB::getQueryLog())->pluck('query');
         DB::disableQueryLog();
 
-        expect($first?->order_column)->toBe(1)
-            ->and($last?->order_column)->toBe(2)
+        throw_unless($first instanceof Media && $last instanceof Media, RuntimeException::class, 'First and last media must be the Media model.');
+
+        expect($first->order_column)->toBe(1)
+            ->and($last->order_column)->toBe(2)
             ->and($queries)->toHaveCount(2)
             ->and($queries->every(fn (string $query): bool => str_contains(strtolower($query), 'limit')))->toBeTrue();
     });
@@ -413,9 +415,12 @@ describe('media phase 3 sources and trait behavior', function (): void {
         $owner->addMedia(UploadedFile::fake()->image('one.jpg', 20, 20))->toMediaCollection('avatars');
         $second = $owner->addMedia(UploadedFile::fake()->image('two.jpg', 20, 20))->toMediaCollection('gallery');
 
+        $lastMedia = $owner->getLastMedia('gallery');
+        throw_unless($lastMedia instanceof Media, RuntimeException::class, 'Last media must be the Media model.');
+
         expect($owner->getMedia('*'))->toHaveCount(2)
             ->and($owner->hasMedia('*'))->toBeTrue()
-            ->and($owner->getLastMedia('gallery')?->id)->toBe($second->id)
+            ->and($lastMedia->id)->toBe($second->id)
             ->and($owner->getLastMediaUrl('gallery'))->toBe($second->getUrl());
 
         $owner->loadMedia('gallery');

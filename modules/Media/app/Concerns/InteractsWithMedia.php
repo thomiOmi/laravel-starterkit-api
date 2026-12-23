@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\Media\Concerns;
 
-use Closure;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Arr;
 use InvalidArgumentException;
 use LogicException;
 use Modules\Media\Actions\DeleteMediaAction;
@@ -32,6 +29,10 @@ use Throwable;
  */
 trait InteractsWithMedia
 {
+    use RegistersMediaCollections;
+    use RegistersMediaConversions;
+    use ResolvesMedia;
+
     /** @var list<array{adder: FileAdder, collection: string, disk: string|null}> */
     private array $pendingMedia = [];
 
@@ -224,129 +225,6 @@ trait InteractsWithMedia
     }
 
     /**
-     * Get all media for the given collection, optionally filtered.
-     *
-     * An array filter matches custom properties (nested keys use dot
-     * notation). A callable receives each media item. Array filters with a
-     * dot-free key and a string value are also pushed into the query, while
-     * the exact PHP comparison stays the final word.
-     *
-     * @param string                                     $collection Collection name or star for every collection.
-     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
-     *
-     * @return Collection<int, Media> Ordered media items in the collection.
-     */
-    public function getMedia(string $collection = 'default', array|callable $filters = []): Collection
-    {
-        $query = $this->mediaQuery($collection)->ordered();
-        $baseQuery = $query->getQuery()->toBase();
-
-        foreach ($this->jsonPrefilters($filters) as $property => $value) {
-            // The query grammar renders the JSON selector per database, so
-            // the filter stays portable across MySQL, SQLite, and PostgreSQL.
-            $baseQuery->where('custom_properties->'.$property, $value);
-        }
-
-        $media = $query->get();
-
-        if ($filters === []) {
-            return $media;
-        }
-
-        $callback = is_array($filters)
-            ? static function (Media $item) use ($filters): bool {
-                $properties = is_array($item->custom_properties) ? $item->custom_properties : [];
-
-                return array_all($filters, static fn (mixed $value, int|string $property): bool => Arr::has($properties, (string) $property) && Arr::get($properties, (string) $property) === $value);
-            }
-        : $filters;
-
-        return $media->filter($callback);
-    }
-
-    /**
-     * @param string                                     $collection Collection name or star for every collection.
-     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
-     *
-     * @return Media|null The first matching media item.
-     */
-    public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media
-    {
-        if ($filters === []) {
-            return $this->mediaQuery($collection)->ordered()->first();
-        }
-
-        return $this->getMedia($collection, $filters)->first();
-    }
-
-    /**
-     * @param string                                     $collection Collection name or star for every collection.
-     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
-     *
-     * @return Media|null The last matching media item.
-     */
-    public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media
-    {
-        if ($filters === []) {
-            return $this->mediaQuery($collection)->ordered()->reorder('order_column', 'desc')->latest()->first();
-        }
-
-        return $this->getMedia($collection, $filters)->last();
-    }
-
-    /**
-     * URL of the first media item in a collection.
-     *
-     * Falls back to the collection fallback URL when the collection is empty.
-     *
-     * @param string $collection Collection name.
-     * @param string $conversion Conversion name or empty string for the original.
-     *
-     * @return string|null The URL or null for private media.
-     */
-    public function getFirstMediaUrl(string $collection = 'default', string $conversion = ''): ?string
-    {
-        return $this->mediaItemUrl($this->getFirstMedia($collection), $collection, $conversion);
-    }
-
-    /**
-     * URL of the last media item in a collection.
-     *
-     * Falls back to the collection fallback URL when the collection is empty.
-     *
-     * @param string $collection Collection name.
-     * @param string $conversion Conversion name or empty string for the original.
-     *
-     * @return string|null The URL or null for private media.
-     */
-    public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string
-    {
-        return $this->mediaItemUrl($this->getLastMedia($collection), $collection, $conversion);
-    }
-
-    /**
-     * Eager load the media relation for later access.
-     *
-     * @param string $collection Collection name or star for every collection.
-     *
-     * @return static This model instance.
-     */
-    public function loadMedia(string $collection = 'default'): static
-    {
-        $this->load([
-            'media' => function (MorphMany $query) use ($collection): void {
-                if ($collection !== '*') {
-                    $query->where('collection_name', $collection);
-                }
-
-                $query->ordered();
-            },
-        ]);
-
-        return $this;
-    }
-
-    /**
      * Delete this model while keeping its media records and files.
      *
      * @return bool True when the model was deleted.
@@ -436,49 +314,6 @@ trait InteractsWithMedia
     }
 
     /**
-     * Signed URL for the first media item in a collection.
-     *
-     * @param string   $collection Collection name.
-     * @param int|null $ttlMinutes Lifetime in minutes or null for the media default.
-     *
-     * @return string|null Signed URL or null when the collection is empty.
-     */
-    public function getFirstMediaSignedUrl(string $collection = 'default', ?int $ttlMinutes = null): ?string
-    {
-        return $this->getFirstMedia($collection)?->signedUrl($ttlMinutes);
-    }
-
-    /**
-     * Stored path of the first media item in a collection.
-     *
-     * Falls back to the collection fallback path when the collection is empty.
-     *
-     * @param string $collection Collection name.
-     * @param string $conversion Conversion name or empty string for the original.
-     *
-     * @return string|null The path or null when it cannot be resolved.
-     */
-    public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string
-    {
-        return $this->mediaItemPath($this->getFirstMedia($collection), $collection, $conversion);
-    }
-
-    /**
-     * Stored path of the last media item in a collection.
-     *
-     * Falls back to the collection fallback path when the collection is empty.
-     *
-     * @param string $collection Collection name.
-     * @param string $conversion Conversion name or empty string for the original.
-     *
-     * @return string|null The path or null when it cannot be resolved.
-     */
-    public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string
-    {
-        return $this->mediaItemPath($this->getLastMedia($collection), $collection, $conversion);
-    }
-
-    /**
      * @param array<int, string>|null $keys Null attaches every uploaded file key.
      *
      * @return array<int, FileAdder>
@@ -509,21 +344,6 @@ trait InteractsWithMedia
         }
 
         return $this->addMultipleMediaFromRequest($resolved);
-    }
-
-    /**
-     * @param string                                     $collection Collection name or star for every collection.
-     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
-     *
-     * @return bool True when at least one media item matches.
-     */
-    public function hasMedia(string $collection = 'default', array|callable $filters = []): bool
-    {
-        if ($filters === []) {
-            return $this->mediaQuery($collection)->exists();
-        }
-
-        return $this->getMedia($collection, $filters)->isNotEmpty();
     }
 
     /**
@@ -594,120 +414,14 @@ trait InteractsWithMedia
     }
 
     /**
-     * URL of the first media item or the collection fallback URL.
-     *
-     * @param string $collection Collection name.
-     * @param string $conversion Conversion name or empty string for the original.
-     *
-     * @return string|null The URL or null when no value exists.
-     */
-    public function getFallbackMediaUrl(string $collection, string $conversion = ''): ?string
-    {
-        return $this->fallbackMediaValue($collection, $conversion, false);
-    }
-
-    /**
-     * Path of the first media item or the collection fallback path.
-     *
-     * @param string $collection Collection name.
-     * @param string $conversion Conversion name or empty string for the original.
-     *
-     * @return string|null The path or null when no value exists.
-     */
-    public function getFallbackMediaPath(string $collection, string $conversion = ''): ?string
-    {
-        return $this->fallbackMediaValue($collection, $conversion, true);
-    }
-
-    /**
-     * Register the media collections for the model.
-     * Override in the model to define collections.
-     */
-    public function registerMediaCollections(): void
-    {
-        //
-    }
-
-    /**
-     * Register the media conversions for the model.
-     */
-    public function registerMediaConversions(?Media $media = null): void
-    {
-        //
-    }
-
-    /**
      * Whether conversion definitions use the persisted owner instance.
      *
-     * Owners opt in by declaring
-     * `public bool $registerMediaConversionsUsingModelInstance = true;`.
-     * The flag is read through get_object_vars() because the trait must not
-     * declare the property itself: a model redeclaring it with another
-     * default would be a fatal property conflict.
+     * Override in the owner to opt in, for example when the definitions read
+     * model attributes. Each resolution then costs one owner query.
      */
     public function usesModelInstanceForMediaConversions(): bool
     {
-        return (get_object_vars($this)['registerMediaConversionsUsingModelInstance'] ?? false) === true;
-    }
-
-    /**
-     * Register a media collection and return its definition.
-     *
-     * @param string $name Collection name.
-     *
-     * @return MediaCollection The collection definition.
-     */
-    public function addMediaCollection(string $name): MediaCollection
-    {
-        $collection = new MediaCollection($name);
-        $this->mediaCollections[$name] = $collection;
-
-        return $collection;
-    }
-
-    /**
-     * Register a named conversion and return its definition.
-     *
-     * @param string $name Conversion name.
-     *
-     * @return Conversion The conversion definition.
-     */
-    public function addMediaConversion(string $name): Conversion
-    {
-        $conversion = new Conversion($name);
-        $this->mediaConversions[$name] = $conversion;
-
-        return $conversion;
-    }
-
-    /**
-     * Get a registered collection definition by name.
-     *
-     * @param string $name Collection name.
-     *
-     * @return MediaCollection|null The definition or null when not registered.
-     */
-    public function getMediaCollection(string $name): ?MediaCollection
-    {
-        return $this->buildMediaCollections()[$name] ?? null;
-    }
-
-    /**
-     * @return array<string, MediaCollection>
-     */
-    public function getRegisteredMediaCollections(): array
-    {
-        return $this->buildMediaCollections();
-    }
-
-    /**
-     * @param Media|null $media Media item the definitions are built for.
-     *
-     * @return array<string, Conversion> Conversion definitions by name.
-     */
-    public function getMediaConversions(?Media $media = null): array
-    {
-        return $this->buildMediaConversions($media);
+        return false;
     }
 
     /**
@@ -787,24 +501,6 @@ trait InteractsWithMedia
     }
 
     /**
-     * Media relation restricted to one collection.
-     *
-     * @param string $collection Collection name or star for every collection.
-     *
-     * @return MorphMany<Media, Model> The restricted relation query.
-     */
-    private function mediaQuery(string $collection): MorphMany
-    {
-        $query = $this->media();
-
-        if ($collection !== '*') {
-            $query->where('collection_name', $collection);
-        }
-
-        return $query;
-    }
-
-    /**
      * Array filters that can safely narrow the query.
      *
      * Only simple identifier keys and string values are pushed down. A
@@ -834,21 +530,6 @@ trait InteractsWithMedia
     }
 
     /**
-     * URL of one media item.
-     *
-     * The collection fallback applies only when the item is missing, not when
-     * the item exists but has no URL (private media).
-     */
-    private function mediaItemUrl(?Media $media, string $collection, string $conversion): ?string
-    {
-        if (! $media instanceof Media) {
-            return $this->getFallbackMediaUrl($collection, $conversion);
-        }
-
-        return $conversion !== '' ? $media->getUrl($conversion) : $media->getUrl();
-    }
-
-    /**
      * Whether the using model soft deletes its records.
      *
      * @return bool True when the SoftDeletes trait is present.
@@ -869,106 +550,6 @@ trait InteractsWithMedia
             if (is_string($collection) || is_numeric($collection)) {
                 $this->clearMediaCollection((string) $collection);
             }
-        }
-    }
-
-    /**
-     * Stored path of one media item.
-     *
-     * The collection fallback applies only when the item is missing.
-     */
-    private function mediaItemPath(?Media $media, string $collection, string $conversion): ?string
-    {
-        if (! $media instanceof Media) {
-            return $this->getFallbackMediaPath($collection, $conversion);
-        }
-
-        return $conversion !== '' ? $media->getPath($conversion) : $media->getPath();
-    }
-
-    /**
-     * First media value or the collection fallback value.
-     *
-     * The per-conversion fallback wins over the default fallback.
-     * Both values come from the collection definition properties.
-     */
-    private function fallbackMediaValue(string $collection, string $conversion, bool $wantPath): ?string
-    {
-        $media = $this->getFirstMedia($collection);
-
-        if ($media !== null) {
-            return $wantPath
-                ? ($conversion !== '' ? $media->getPath($conversion) : $media->getPath())
-                : ($conversion !== '' ? $media->getUrl($conversion) : $media->getUrl());
-        }
-
-        if (! $this instanceof Model) {
-            return null;
-        }
-
-        $collectionDef = $this->getMediaCollection($collection);
-
-        if ($collectionDef === null) {
-            return null;
-        }
-
-        $values = $wantPath ? $collectionDef->fallbackPaths : $collectionDef->fallbackUrls;
-        $singleValue = $wantPath ? $collectionDef->fallbackPath : $collectionDef->fallbackUrl;
-
-        return $values[$conversion] ?? $values[''] ?? $singleValue;
-    }
-
-    /**
-     * Build collection definitions from scratch on every call.
-     *
-     * Stateless building avoids the previous per-instance cache, which froze
-     * per-media conditional definitions after the first call on an instance.
-     * Registration writes through addMediaCollection(), so the registry being
-     * built is swapped in for the duration of the registration callbacks.
-     *
-     * @return array<string, MediaCollection>
-     */
-    private function buildMediaCollections(): array
-    {
-        $previous = $this->mediaCollections;
-        $this->mediaCollections = [];
-
-        try {
-            $this->registerMediaCollections();
-
-            return $this->mediaCollections;
-        } finally {
-            $this->mediaCollections = $previous;
-        }
-    }
-
-    /**
-     * Build conversion definitions for one media item.
-     *
-     * @param Media|null $media Media item the definitions are built for.
-     *
-     * @return array<string, Conversion> Conversion definitions by name.
-     */
-    private function buildMediaConversions(?Media $media): array
-    {
-        $previous = $this->mediaConversions;
-        $this->mediaConversions = [];
-
-        try {
-            $this->registerMediaConversions($media);
-
-            if ($media instanceof Media) {
-                $collection = $this->getMediaCollection($media->collection_name);
-                $callback = $collection?->mediaConversionsCallback;
-
-                if ($callback instanceof Closure) {
-                    $callback($media);
-                }
-            }
-
-            return $this->mediaConversions;
-        } finally {
-            $this->mediaConversions = $previous;
         }
     }
 }
