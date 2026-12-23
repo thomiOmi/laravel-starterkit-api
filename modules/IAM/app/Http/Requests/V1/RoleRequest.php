@@ -21,6 +21,9 @@ use Modules\IAM\Payloads\V1\RolePayload;
  */
 final class RoleRequest extends FormRequest
 {
+    /** The route role, resolved once for both authorize() and rules(). */
+    private ?Model $targetRole = null;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -40,19 +43,10 @@ final class RoleRequest extends FormRequest
             return $user->can('create', $roleModel);
         }
 
-        $roleId = $this->route('role');
+        $role = $this->targetRole();
 
-        if (is_string($roleId)) {
-            /** @var class-string<Model> $roleModel */
-            $roleModel = config()->string('permission.models.role');
-            /** @var Model $role */
-            $role = $roleModel::query()->findOrFail($roleId);
-
+        if ($role instanceof Model) {
             return $user->can('update', $role);
-        }
-
-        if ($roleId instanceof Model) {
-            return $user->can('update', $roleId);
         }
 
         return $user->can(PermissionEnum::RoleEdit->value);
@@ -65,22 +59,14 @@ final class RoleRequest extends FormRequest
      */
     public function rules(): array
     {
-        $roleId = $this->route('role');
-        $currentName = null;
-
-        if ($roleId instanceof Model) {
-            $currentName = $roleId->getAttribute('name');
-        } elseif (is_string($roleId)) {
-            /** @var class-string<Model> $roleModel */
-            $roleModel = config()->string('permission.models.role');
-            $currentName = $roleModel::query()->find($roleId)?->getAttribute('name');
-        }
+        $role = $this->targetRole();
+        $currentName = $role?->getAttribute('name');
 
         $nameRules = [
             'required',
             'string',
             'max:255',
-            Rule::unique('roles', 'name')->ignore($roleId),
+            Rule::unique('roles', 'name')->ignore($role),
         ];
 
         // Canonical names are code contracts; keep the current name but reject any rename.
@@ -112,5 +98,25 @@ final class RoleRequest extends FormRequest
     public function payload(): RolePayload
     {
         return RolePayload::fromRequest($this);
+    }
+
+    /**
+     * Resolve the route role once, memoized for authorize() and rules().
+     */
+    private function targetRole(): ?Model
+    {
+        if ($this->targetRole instanceof Model) {
+            return $this->targetRole;
+        }
+
+        $role = $this->route('role');
+
+        if (is_string($role)) {
+            /** @var class-string<Model> $roleModel */
+            $roleModel = config()->string('permission.models.role');
+            $role = $roleModel::query()->findOrFail($role);
+        }
+
+        return $this->targetRole = $role instanceof Model ? $role : null;
     }
 }

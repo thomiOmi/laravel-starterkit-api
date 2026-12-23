@@ -9,6 +9,7 @@ use App\Http\Responses\SuccessResponse;
 use Illuminate\Http\Request;
 use Modules\IAM\Actions\SocialCallbackAction;
 use Modules\IAM\Http\Resources\UserResource;
+use Modules\IAM\Support\SocialState;
 
 final readonly class SocialCallbackController extends Controller
 {
@@ -21,9 +22,12 @@ final readonly class SocialCallbackController extends Controller
      */
     public function __invoke(string $provider, Request $request): SuccessResponse
     {
+        $browserState = $request->cookie(SocialState::COOKIE_NAME);
+
         $result = $this->socialCallback->handle(
             provider: $provider,
             state: $request->string('state')->toString(),
+            browserState: is_string($browserState) ? $browserState : null,
             ipAddress: $request->ip() ?? '0.0.0.0',
             userAgent: $request->userAgent(),
         );

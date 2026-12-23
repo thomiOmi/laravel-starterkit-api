@@ -10,7 +10,6 @@ use Illuminate\Support\Str;
 use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Http\Controllers\V1\UpdateProfileController;
 use Modules\IAM\Models\Role;
-use Modules\Media\Models\Media;
 
 covers(UpdateProfileController::class);
 
@@ -31,7 +30,7 @@ describe('avatar end-to-end flow', function (): void {
 
         expect($avatarUrl)->toContain('avatars/')
             ->and($user->fresh()?->avatar)->toBe($avatarUrl)
-            ->and(Media::query()->where('model_id', $user->id)->where('collection_name', 'avatars')->count())->toBe(1);
+            ->and($user->getMedia('avatars')->count())->toBe(1);
     });
 
     it('resolves the avatar url with the configured prefix', function (): void {
@@ -77,7 +76,7 @@ describe('avatar end-to-end flow', function (): void {
         assertSuccessResponse($second, 200);
 
         expect($second->json('data.user.avatar'))->not->toBe($firstUrl)
-            ->and(Media::query()->where('model_id', $user->id)->where('collection_name', 'avatars')->count())->toBe(1);
+            ->and($user->getMedia('avatars')->count())->toBe(1);
 
         Storage::disk('public')->assertMissing(Str::after($firstPath, '/storage/'));
     });
@@ -160,7 +159,7 @@ describe('email change together with an avatar upload', function (): void {
         expect($fresh?->email)->toBe('new-profile@example.com')
             ->and($fresh?->email_verified_at)->toBeNull()
             ->and($fresh?->avatar)->not->toBeNull()
-            ->and(Media::query()->where('model_id', $actor->id)->where('collection_name', 'avatars')->count())->toBe(1);
+            ->and($actor->getMedia('avatars')->count())->toBe(1);
     });
 
     it('does not store the avatar when the guard rejects the email change', function (): void {
@@ -175,7 +174,7 @@ describe('email change together with an avatar upload', function (): void {
 
         expect($actor->fresh()?->email)->toBe($actor->email)
             ->and($actor->fresh()?->avatar)->toBeNull()
-            ->and(Media::query()->where('model_id', $actor->id)->count())->toBe(0);
+            ->and($actor->getMedia('*')->count())->toBe(0);
 
         Storage::disk('public')->assertDirectoryEmpty('avatars');
     });

@@ -9,12 +9,13 @@ use InvalidArgumentException;
 use JsonException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
+use Modules\IAM\Support\SocialProviders;
 use Modules\IAM\Support\SocialState;
 
 final readonly class SocialRedirectAction
 {
-    /** @var array<int, string> */
-    private const array ALLOWED_PROVIDERS = ['google', 'github'];
+    /** Providers supported by the social flow, shared with the other actions. */
+    private const array ALLOWED_PROVIDERS = SocialProviders::ALLOWED;
 
     /**
      * Build the provider redirect URL for a stateless login.

@@ -6,6 +6,7 @@ namespace Modules\IAM\Actions;
 
 use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -16,13 +17,14 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Modules\IAM\Models\SocialAccount;
 use Modules\IAM\Models\User;
 use Modules\IAM\Services\UserAuthorizationService;
+use Modules\IAM\Support\SocialProviders;
 use Modules\IAM\Support\SocialState;
 use Throwable;
 
 final readonly class SocialCallbackAction
 {
-    /** @var array<int, string> */
-    private const array ALLOWED_PROVIDERS = ['google', 'github'];
+    /** Providers supported by the social flow, shared with the other actions. */
+    private const array ALLOWED_PROVIDERS = SocialProviders::ALLOWED;
 
     public function __construct(
         private UserAuthorizationService $authorization,
@@ -33,6 +35,8 @@ final readonly class SocialCallbackAction
      * link or create the account, and mint an access token.
      *
      *
+     * @param string|null $browserState The state cookie sent by the browser.
+     *
      * @throws InvalidArgumentException When the provider is unsupported or
      *                                  the state cannot be verified.
      * @throws ValidationException      When the resolved account is not allowed to authenticate.
@@ -40,13 +44,13 @@ final readonly class SocialCallbackAction
      *
      * @return array{user: User, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}
      */
-    public function handle(string $provider, string $state, string $ipAddress, ?string $userAgent): array
+    public function handle(string $provider, string $state, ?string $browserState, string $ipAddress, ?string $userAgent): array
     {
         if (! in_array($provider, self::ALLOWED_PROVIDERS, true)) {
             throw new InvalidArgumentException(__('validation.social_provider_invalid'));
         }
 
-        $payload = SocialState::verify($state);
+        $payload = SocialState::verify($state, $browserState);
 
         /** @var AbstractProvider $driver */
         $driver = Socialite::driver($provider);
@@ -108,12 +112,17 @@ final readonly class SocialCallbackAction
             throw new InvalidArgumentException(__('validation.social_account_exists'));
         }
 
-        SocialAccount::query()->create([
-            'user_id'     => $user->id,
-            'provider'    => $provider,
-            'provider_id' => $socialUser->getId(),
-            'avatar'      => $socialUser->getAvatar(),
-        ]);
+        try {
+            SocialAccount::query()->create([
+                'user_id'     => $user->id,
+                'provider'    => $provider,
+                'provider_id' => $socialUser->getId(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Another request linked the same provider to this user between
+            // the check above and this insert.
+            throw new InvalidArgumentException(__('validation.social_account_exists'));
+        }
 
         return $user;
     }
@@ -128,7 +137,7 @@ final readonly class SocialCallbackAction
             ->first();
 
         if ($existing !== null) {
-            $user = $existing->user()->firstOrFail();
+            $user = $existing->user()->withTrashed()->firstOrFail();
 
             $this->ensureCanAuthenticate($user);
 
@@ -138,12 +147,21 @@ final readonly class SocialCallbackAction
         $email = $socialUser->getEmail();
 
         if (is_string($email) && $email !== '') {
-            $user = User::query()
+            // A soft-deleted account keeps its email reserved by the unique
+            // index, so it must be resolved explicitly instead of falling
+            // through to a duplicate insert.
+            $user = User::withTrashed()
                 ->where('email', $email)
                 ->first();
 
             if ($user !== null) {
                 $this->ensureCanAuthenticate($user);
+
+                if (! $this->providerVerifiesEmail($provider, $socialUser)) {
+                    throw ValidationException::withMessages([
+                        'email' => [__('iam::auth.social_email_unverified')],
+                    ]);
+                }
 
                 // The provider proves ownership of the email, so an existing
                 // unverified account is bound and verified on the spot.
@@ -155,7 +173,6 @@ final readonly class SocialCallbackAction
                     'user_id'     => $user->id,
                     'provider'    => $provider,
                     'provider_id' => $providerId,
-                    'avatar'      => $socialUser->getAvatar(),
                 ]);
 
                 return $user;
@@ -178,19 +195,47 @@ final readonly class SocialCallbackAction
             'user_id'     => $user->id,
             'provider'    => $provider,
             'provider_id' => $providerId,
-            'avatar'      => $socialUser->getAvatar(),
         ]);
 
         return $user;
     }
 
     /**
-     * Reject accounts whose status does not allow authentication.
+     * Whether the provider vouches that the returned email is verified.
+     *
+     * Google exposes email_verified in the raw userinfo. GitHub's provider
+     * only returns the primary, verified email (Socialite v5.33), so its
+     * raw payload carries no flag.
+     */
+    private function providerVerifiesEmail(string $provider, SocialiteUser $socialUser): bool
+    {
+        $raw = $socialUser->getRaw();
+
+        $verified = $raw['email_verified'] ?? $raw['verified_email'] ?? null;
+
+        if (is_bool($verified)) {
+            return $verified;
+        }
+
+        return $provider === 'github';
+    }
+
+    /**
+     * Reject accounts that may not authenticate.
+     *
+     * Soft-deleted accounts keep their email and social rows, so they are
+     * rejected here without revealing the deletion.
      *
      * @throws ValidationException
      */
     private function ensureCanAuthenticate(User $user): void
     {
+        if ($user->trashed()) {
+            throw ValidationException::withMessages([
+                'email' => [__('auth.failed')],
+            ]);
+        }
+
         if ($user->status->allowsAuthentication()) {
             return;
         }

@@ -6,6 +6,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
 use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Http\Controllers\V1\SocialLinkController;
+use Modules\IAM\Support\SocialState;
 
 covers(SocialLinkController::class);
 
@@ -21,6 +22,7 @@ describe('GET /api/v1/auth/social/{provider}/link', function (): void {
 
         assertSuccessResponse($response, 200);
         expect($response->json('data.url'))->toContain('https://accounts.google.com');
+        $response->assertCookie(SocialState::COOKIE_NAME);
     });
 
     it('rejects linking an already linked provider', function (): void {

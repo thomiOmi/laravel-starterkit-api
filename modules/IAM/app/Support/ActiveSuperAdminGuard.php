@@ -9,8 +9,8 @@ use App\Enums\UserStatusEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Modules\IAM\Models\Role;
 use Modules\IAM\Models\User;
-use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**

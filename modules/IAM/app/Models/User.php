@@ -111,8 +111,6 @@ class User extends Authenticatable implements HasMedia, Identity
             ->singleFile()
             ->visibility('public')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/bmp']);
-
-        $this->addMediaCollection('default');
     }
 
     /**
@@ -134,7 +132,7 @@ class User extends Authenticatable implements HasMedia, Identity
             ->width(1024)
             ->format('webp')
             ->quality(85)
-            ->performOnCollections(['avatars', 'default']);
+            ->performOnCollections('avatars');
     }
 
     /**
