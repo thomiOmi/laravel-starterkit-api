@@ -980,14 +980,8 @@ it('unit tests do not use the database', function (): void {
 
 // phpunit.xml only runs *Test.php files, so a file that holds tests under
 // another name never runs. Support files are the explicit exceptions below.
-// A support file renamed to the Fake convention can drop its exception.
 it('test files have the Test suffix', function (): void {
     $supportNames = ['Pest.php', 'Helpers.php', 'Expectations.php', 'TestCase.php'];
-
-    $supportPaths = [
-        'tests/Feature/Http/Middleware/RecordingArrayStore.php',
-        'tests/Unit/Builders/TestQueryBuilder.php',
-    ];
 
     $directories = [
         base_path('tests'),
@@ -1013,7 +1007,6 @@ it('test files have the Test suffix', function (): void {
 
             if (str_ends_with($name, 'Test.php')
                 || in_array($name, $supportNames, true)
-                || in_array($relative, $supportPaths, true)
                 || str_contains($path, '/Datasets/')
                 || str_contains($path, '/Support/')
                 || preg_match('/(Fake|Stub|Spy|Seeder)\.php$/', $name) === 1) {

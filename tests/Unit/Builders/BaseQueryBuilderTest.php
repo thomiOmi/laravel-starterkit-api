@@ -18,15 +18,15 @@ covers(BaseQueryBuilder::class);
  *
  * @param  array<string, mixed>  $query
  * @param  array{allowedFilters?: array<int, string>, allowedSorts?: array<int, string>, allowedFields?: array<int, string>, allowedIncludes?: array<int, string>, searchableColumns?: array<int, string>, exactMatchColumns?: array<int, string>}  $config
- * @return TestQueryBuilder<User>
+ * @return BaseQueryBuilderFake<User>
  */
-function makeQueryBuilder(array $query = [], array $config = []): TestQueryBuilder
+function makeQueryBuilder(array $query = [], array $config = []): BaseQueryBuilderFake
 {
     request()->query->replace($query);
 
     $source = User::query();
 
-    $builder = new TestQueryBuilder($source->getQuery())
+    $builder = new BaseQueryBuilderFake($source->getQuery())
         ->configure($config)
         ->setModel($source->getModel());
 
@@ -178,7 +178,7 @@ describe('filter', function (): void {
     it('throws for unknown filter key in non-production', function (): void {
         $builder = makeQueryBuilder(query: ['filter' => ['unknown_field' => 'value']]);
 
-        expect(fn (): TestQueryBuilder => $builder->allowedFilters())
+        expect(fn (): BaseQueryBuilderFake => $builder->allowedFilters())
             ->toThrow(InvalidArgumentException::class, 'BaseQueryBuilder: unknown filter key');
     });
 
@@ -243,7 +243,7 @@ describe('sort', function (): void {
             config: ['allowedSorts' => ['name']],
         );
 
-        expect(fn (): TestQueryBuilder => $builder->allowedSorts())
+        expect(fn (): BaseQueryBuilderFake => $builder->allowedSorts())
             ->toThrow(InvalidArgumentException::class, 'BaseQueryBuilder: unknown sort column');
     });
 });
@@ -279,7 +279,7 @@ describe('fields', function (): void {
             config: ['allowedFields' => ['name']],
         );
 
-        expect(fn (): TestQueryBuilder => $builder->allowedFields())
+        expect(fn (): BaseQueryBuilderFake => $builder->allowedFields())
             ->toThrow(InvalidArgumentException::class, 'BaseQueryBuilder: unknown fields');
     });
 });
@@ -313,7 +313,7 @@ describe('includes', function (): void {
             config: ['allowedIncludes' => ['roles']],
         );
 
-        expect(fn (): TestQueryBuilder => $builder->allowedIncludes())
+        expect(fn (): BaseQueryBuilderFake => $builder->allowedIncludes())
             ->toThrow(InvalidArgumentException::class, 'BaseQueryBuilder: unknown includes');
     });
 });
@@ -368,7 +368,7 @@ describe('report warning', function (): void {
 
         $builder = makeQueryBuilder(query: ['filter' => ['unknown_key' => 'value']]);
 
-        expect(fn (): TestQueryBuilder => $builder->allowedFilters())->not->toThrow(InvalidArgumentException::class);
+        expect(fn (): BaseQueryBuilderFake => $builder->allowedFilters())->not->toThrow(InvalidArgumentException::class);
     });
 });
 

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @extends BaseQueryBuilder<TModel>
  */
-final class TestQueryBuilder extends BaseQueryBuilder
+final class BaseQueryBuilderFake extends BaseQueryBuilder
 {
     /**
      * Override the whitelist metadata with per-test configuration.

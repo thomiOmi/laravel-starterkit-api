@@ -29,7 +29,7 @@ Structured Pest tests with typed helpers; module tests self-contained in `module
    - Specific assertions over `assertStatus`: `assertSuccessful()` not `assertStatus(200)`, `assertNotFound()` not `assertStatus(404)`, `assertForbidden()` not `assertStatus(403)`
    - Fakes over mocks; when mocking, import the helper (`use function Pest\Laravel\mock;`)
    - Run the minimum needed before finishing: `php artisan test --compact --filter=testName`
-10. Every PHP file under `tests/` and `modules/*/tests/` ends with `Test.php`, because phpunit.xml only runs that suffix (guard: test files have the Test suffix). The explicit exceptions are `Pest.php`, `Helpers.php`, `Expectations.php`, `TestCase.php`, files under a `Datasets/` or `Support/` folder, files ending `Fake.php`, `Stub.php`, `Spy.php`, or `Seeder.php`, and `tests/Feature/Http/Middleware/RecordingArrayStore.php` plus `tests/Unit/Builders/TestQueryBuilder.php`. A support file renamed to the `Fake` convention can drop its exception.
+10. Every PHP file under `tests/` and `modules/*/tests/` ends with `Test.php`, because phpunit.xml only runs that suffix (guard: test files have the Test suffix). The explicit exceptions are `Pest.php`, `Helpers.php`, `Expectations.php`, `TestCase.php`, files under a `Datasets/` or `Support/` folder, and files ending `Fake.php`, `Stub.php`, `Spy.php`, or `Seeder.php`.
 
 ## Forbidden
 
