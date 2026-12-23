@@ -25,7 +25,7 @@ This starterkit is pre-1.0 (alpha): breaking changes to public APIs, schema, con
 |---|---|
 | **Production-ready, not overengineered** | Every abstraction must solve a real problem. Do not build config files, middleware, or services for scenarios that do not exist yet. Prefer inline code with a default over a configurable flag that is never changed. |
 | **Laravel-native first** | Use built-in Laravel features before introducing custom code or new dependencies. Convention over configuration is the default — only extract to config when the value changes between environments or is consumed by 3+ call sites. |
-| **Module isolation** | A module may depend on another module only when it declares the dependency in `module.json` `requires`, and the graph must be acyclic (ADR-0045). Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; every other layer is internal. Tests enforce that allow-list over every non-public layer, and enforce that dependencies are declared. Media must not import IAM. Today IAM requires Media. |
+| **Module isolation** | The boundary rules live in `mortise.json` and are checked by the Mortise preset (ADR-0052). A module may use another only as `allowed-use` permits, with no cycles, and cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`. Every other layer is internal. Media must not import IAM. Today IAM may use Media, and Media may use no other module. |
 | **Explicit over magic** | Route middleware, authorization, and validation should be visible in the route definition and Form Request, not hidden in service providers or auto-discovery. |
 | **Maintainability over cleverness** | Favor flat structures, final readonly classes, and explicit type hints. Code is written once and read many times. |
 
@@ -68,6 +68,7 @@ Area-specific conventions (testing, controllers, actions, models, routes, respon
 - Before pushing: `composer ci:check` (runs rector:dry -> lint:check -> types:check -> test -> test:profanity in order)
 - Coverage runs locally via `composer test:coverage`; CI has no coverage, mutation, or type-coverage gates
 - Fix all errors in code (do NOT modify `phpstan.neon`); do NOT use `@phpstan-ignore` — fix the root cause instead
+- One documented exception: the Larch expectations in `tests/Architecture/ArchitectureTest.php` carry scoped `@phpstan-ignore method.notFound` because Larch registers them as Pest macros at runtime and the Pest PHPStan extension cannot see them. Remove the ignores when Larch ships PHPStan support. Do not copy the pattern elsewhere.
 - Follow existing code conventions — check sibling files and `.ai/rules/` before creating new ones
 - Behavior changes must have a corresponding test; pure copy, styling, and layout-only changes do not require new or updated tests.
 

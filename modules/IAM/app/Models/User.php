@@ -29,7 +29,6 @@ use Modules\IAM\Observers\UserObserver;
 use Modules\IAM\Policies\UserPolicy;
 use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
-use Modules\Media\Models\Media;
 use SensitiveParameter;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -116,7 +115,12 @@ class User extends Authenticatable implements HasMedia, Identity
         $this->addMediaCollection('default');
     }
 
-    public function registerMediaConversions(?Media $media = null): void
+    /**
+     * The parameter is the Media model, typed as object because that model is
+     * internal to the Media module (ADR-0052). The conversions here do not
+     * read it.
+     */
+    public function registerMediaConversions(?object $media = null): void
     {
         $this->addMediaConversion('thumbnail')
             ->width(320)

@@ -12,7 +12,7 @@ use Illuminate\Cache\ArrayStore;
  * The middleware derives a private hashed cache key, so tests learn the real
  * key from the store instead of duplicating the key derivation formula.
  */
-final class RecordingArrayStore extends ArrayStore
+final class RecordingArrayStoreSpy extends ArrayStore
 {
     /** @var list<string> */
     public array $writtenKeys = [];

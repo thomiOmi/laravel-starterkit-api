@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use Illuminate\Database\Seeder;
-use LogicException;
 use Nwidart\Modules\Contracts\RepositoryInterface;
 use Nwidart\Modules\Module;
 
@@ -22,58 +21,22 @@ class DatabaseSeeder extends Seeder
     }
 
     /**
-     * Order enabled modules by their declared requires graph, then by name.
+     * Enabled modules ordered by priority, then by name.
      *
-     * Dependencies that are not enabled are ignored; cycle validation belongs
-     * to module:check-dependencies, so a cycle fails here rather than seeding
-     * in an undefined order.
+     * Priority follows the nwidart convention for database commands: a lower
+     * value runs first, so a module that others build on gets the lower
+     * value. The name keeps the order deterministic when priorities match.
      *
      * @return list<Module>
      */
     private function orderedModules(): array
     {
-        /** @var array<string, Module> $modules */
-        $modules = [];
-        foreach (resolve(RepositoryInterface::class)->allEnabled() as $module) {
-            $modules[strtolower($module->getStudlyName())] = $module;
-        }
+        $modules = array_values(resolve(RepositoryInterface::class)->allEnabled());
 
-        $names = array_keys($modules);
-        sort($names);
+        usort($modules, static fn (Module $left, Module $right): int => [(int) $left->getPriority(), $left->getStudlyName()]
+            <=> [(int) $right->getPriority(), $right->getStudlyName()]);
 
-        $visited = [];
-        $visiting = [];
-        /** @var list<Module> $ordered */
-        $ordered = [];
-
-        $visit = function (string $name) use (&$visit, &$visited, &$visiting, &$ordered, $modules): void {
-            if (isset($visited[$name])) {
-                return;
-            }
-
-            if (isset($visiting[$name])) {
-                throw new LogicException('Circular module dependency: '.implode(' -> ', [...array_keys($visiting), $name]));
-            }
-
-            $visiting[$name] = true;
-            $requires = $modules[$name]->get('requires', []);
-
-            foreach (is_array($requires) ? $requires : [] as $dependency) {
-                if (is_string($dependency) && isset($modules[strtolower($dependency)])) {
-                    $visit(strtolower($dependency));
-                }
-            }
-
-            unset($visiting[$name]);
-            $visited[$name] = true;
-            $ordered[] = $modules[$name];
-        };
-
-        foreach ($names as $name) {
-            $visit($name);
-        }
-
-        return $ordered;
+        return $modules;
     }
 
     /**

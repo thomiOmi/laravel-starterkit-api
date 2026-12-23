@@ -12,7 +12,7 @@ This section is maintained by the tests automatically; the part to read carefull
 
 | Rule | Enforced by | Why (ADR) |
 |---|---|---|
-| [Module boundaries: cross-module references only through the public seams](../.ai/rules/contracts.md) | `modules should be isolated`, `modules only reference other modules through public layers` | [ADR-0045](adr/0045-module-boundaries.md) |
+| [Module boundaries: cross-module references only through the public surface](../.ai/rules/contracts.md) | `preset → mortise` (`public-surface-only`), `app should not use module internals` | [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md) |
 | [App contracts are interfaces](../.ai/rules/contracts.md) | `app contracts should be interfaces` | - |
 | [Models extend Eloquent Model, are not final, and carry no Model suffix](../.ai/rules/models.md) | `app models should extend Eloquent Model`, `module models should extend Eloquent Model`, `models should not be final`, `app models should not have Model suffix` | - |
 | [Models stay out of Form Requests and Payloads](../.ai/rules/models.md) | `module models should not be used in form requests`, `module models should not be used in payloads` | - |
@@ -28,17 +28,17 @@ This section is maintained by the tests automatically; the part to read carefull
 | [Providers extend ServiceProvider and are suffixed ServiceProvider](../.ai/rules/providers.md) | `app providers should extend ServiceProvider`, `module providers should extend ServiceProvider`, `app providers should have ServiceProvider suffix` | [ADR-0029](adr/0029-nwidart-laravel-modules.md) |
 | [Commands extend Command, are suffixed Command, and define handle](../.ai/rules/commands.md) | `app commands should extend Command and have handle`, `app commands should have Command suffix` | - |
 | [Notifications extend Notification](../.ai/rules/notifications.md) | `app notifications should extend Notification` | - |
-| [Seeders define run and never call another module's seeder](../.ai/rules/database.md) | `seeders should have run method`, `module seeders should have run method`, `module seeders do not call seeders from other modules` | - |
+| [Seeders define run](../.ai/rules/database.md) | `seeders should have run method`, `module seeders should have run method` | - |
 | [Factories extend Factory and define definition](../.ai/rules/database.md) | `module factories should extend Factory`, `module factories should have definition method` | - |
 | [Enums live only in Enums namespaces](../.ai/rules/enums.md) | `app enums should be enums`, `app classes should not be enums outside App\Enums` | [ADR-0007](adr/0007-iam-enums-in-app.md) |
 | [App concerns are traits](../.ai/rules/concerns.md) | `app concerns should be traits` | - |
 | [env() is used only in config files](../.ai/rules/config.md) | `env should only be used in config` | - |
 | [App middleware define handle and carry no Middleware suffix](../.ai/rules/middleware.md) | `app http middleware should have handle method`, `app http middleware should not have Middleware suffix` | - |
 | [App responses implement Responsable](../.ai/rules/responses.md) | `app http responses should implement Responsable` | - |
-| [Modules follow the required folder layout and name](../.ai/rules/modules-structure.md) | `module scaffolds follow the kit folder structure`, `module folder name matches module.json name field exactly` | [ADR-0029](adr/0029-nwidart-laravel-modules.md) |
-| [Module dependencies are declared and valid](../.ai/rules/modules-structure.md) | `module dependencies are declared in module.json`, `module dependencies pass validation (installed, enabled, acyclic)`, `modules.core config key is explicitly defined` | [ADR-0045](adr/0045-module-boundaries.md) |
-| [Core modules do not depend on business modules](../.ai/rules/modules-structure.md) | `core modules do not depend on business modules` | - |
-| [Unit tests do not use the database and tests do not use PHPUnit assertions](../.ai/rules/tests.md) | `unit tests do not use the database`, `tests should not use PHPUnit assertions` | - |
+| [Module boundaries follow mortise.json](../.ai/rules/modules-structure.md) | `preset → mortise` (`public-surface-only`, `allowed-use`, `no-circular-use`), `every module is listed in mortise allowed-use`, `app should not use module internals` | [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md) |
+| [Module layers mirror the app conventions](../.ai/rules/modules-structure.md) | every `module ...` arch test that mirrors an app rule, for example `module contracts should be interfaces`, `module requests should extend FormRequest and have rules`, `module commands should extend Command and have handle` | [ADR-0029](adr/0029-nwidart-laravel-modules.md) |
+| [Module namespace placement mirrors app](../.ai/rules/modules-structure.md) | `module traits should only live in Concerns or Traits`, `module enums should only live in Enums`, `module throwables should only live in Exceptions`, `module models should only extend Model in Models`, `module form requests should only extend FormRequest in Http Requests`, `module commands should only extend Command in Console Commands`, `module providers should only extend ServiceProvider in Providers`, `module Controller suffix should only be used in Http Controllers`, `module ServiceProvider suffix should only be used in Providers` | - |
+| [Unit tests do not use the database and tests do not use PHPUnit assertions](../.ai/rules/tests.md) | `unit tests do not use the database`, `tests should not use PHPUnit assertions`, `test files have the Test suffix` | - |
 | [Used translation keys exist](../.ai/rules/lang.md) | `phpstan` | - |
 
 ## Convention only
@@ -48,8 +48,9 @@ Selected with one criterion: violating the rule causes a bug, a security hole, o
 | Rule | Enforced by | Why (ADR) |
 |---|---|---|
 | [Multi-step writes are wrapped in a transaction](../.ai/rules/actions.md) | convention (not enforced) | - |
+| [Modules follow the required folder layout and name](../.ai/rules/modules-structure.md) | convention (not enforced) | [ADR-0029](adr/0029-nwidart-laravel-modules.md) |
 | [Validation lives in Form Requests, not actions or controllers](../.ai/rules/requests.md) | convention (not enforced) | - |
-| [Cross-module behaviour uses contracts in app/Contracts](../.ai/rules/contracts.md) | convention (not enforced) | [ADR-0045](adr/0045-module-boundaries.md) |
+| [Cross-module behaviour uses contracts in app/Contracts](../.ai/rules/contracts.md) | convention (not enforced) | [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md) |
 | [lang/en and lang/id keep the same key set](../.ai/rules/lang.md) | convention (not enforced) | - |
 | [Exception mapping to ProblemResponse happens only in the handler](../.ai/rules/error-handling.md) | convention (not enforced) | - |
 | [Module providers extend the nwidart ModuleServiceProvider](../.ai/rules/providers.md) | convention (not enforced) | [ADR-0029](adr/0029-nwidart-laravel-modules.md) |

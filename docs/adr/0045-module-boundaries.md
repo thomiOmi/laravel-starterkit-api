@@ -1,8 +1,8 @@
 ---
-status: accepted
+status: superseded
 date: 2026-11-07
 supersedes: [ADR-0004, ADR-0005]
-superseded_by: null
+superseded_by: ADR-0052
 tags: [architecture]
 ---
 

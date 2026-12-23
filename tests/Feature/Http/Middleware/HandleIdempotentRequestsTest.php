@@ -9,21 +9,21 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Modules\IAM\Database\Factories\UserFactory;
 use Symfony\Component\HttpFoundation\Response;
-use Tests\Feature\Http\Middleware\RecordingArrayStore;
+use Tests\Feature\Http\Middleware\RecordingArrayStoreSpy;
 
 covers(HandleIdempotentRequests::class);
 
 /**
  * Make the recording store the default cache for the current test.
  */
-function useRecordingCacheStore(): RecordingArrayStore
+function useRecordingCacheStore(): RecordingArrayStoreSpy
 {
-    $store = new RecordingArrayStore;
+    $store = new RecordingArrayStoreSpy;
 
     config()->set('cache.stores.recording', ['driver' => 'recording']);
     config()->set('cache.default', 'recording');
 
-    Cache::extend('recording', fn (): RecordingArrayStore => $store);
+    Cache::extend('recording', fn (): RecordingArrayStoreSpy => $store);
 
     return $store;
 }
@@ -33,7 +33,7 @@ function useRecordingCacheStore(): RecordingArrayStore
  *
  * @throws LogicException When the middleware stored nothing.
  */
-function firstRecordedCacheKey(RecordingArrayStore $store): string
+function firstRecordedCacheKey(RecordingArrayStoreSpy $store): string
 {
     return $store->writtenKeys[0] ?? throw new LogicException('The middleware did not cache the response.');
 }

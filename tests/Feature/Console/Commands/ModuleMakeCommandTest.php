@@ -12,17 +12,17 @@ use Nwidart\Modules\Commands\Make\ModuleMakeCommand;
 covers(ModuleMakeCommand::class);
 
 beforeEach(function (): void {
-    $root = base_path('tests/Fixtures/module-make');
+    $root = dependencyCheckFixtureRoot();
     $files = resolve(Filesystem::class);
 
     $files->makeDirectory($root, 0755, true);
     $files->put($root.'/statuses.json', '{}');
 
-    bindFixtureModulePaths('tests/Fixtures/module-make');
+    bindFixtureModulePaths();
 });
 
 afterEach(function (): void {
-    clearFixtureModules('tests/Fixtures/module-make');
+    clearFixtureModules();
 });
 
 describe('module:make command', function (): void {
@@ -35,7 +35,7 @@ describe('module:make command', function (): void {
 
         Process::assertRan('composer dump-autoload');
 
-        $modulePath = base_path('tests/Fixtures/module-make/modules/Blog');
+        $modulePath = dependencyCheckFixtureRoot().'/modules/Blog';
 
         foreach ([
             'module.json',
@@ -114,7 +114,7 @@ describe('module:make command', function (): void {
 
         $json = file_get_contents($modulePath.'/module.json');
         expect($json)->toContain('"alias": "blog"')
-            ->toContain('"requires": []')
+            ->not->toContain('"requires"')
             ->toContain('Providers\\\\BlogServiceProvider');
 
         $composer = decodeModuleJson($modulePath.'/composer.json');
@@ -131,7 +131,7 @@ describe('module:make command', function (): void {
             ->expectsOutputToContain('Module [Gadget] created successfully.')
             ->assertSuccessful();
 
-        $modulePath = base_path('tests/Fixtures/module-make/modules/Gadget');
+        $modulePath = dependencyCheckFixtureRoot().'/modules/Gadget';
 
         expect($modulePath.'/module.json')->toBeFile();
 
@@ -150,7 +150,7 @@ describe('module:make command', function (): void {
 
         $json = decodeModuleJson($modulePath.'/module.json');
         expect($json['providers'])->toBeEmpty()
-            ->and($json['requires'])->toBe([]);
+            ->and($json)->not->toHaveKey('requires');
     });
 
     it('can delete a generated module', function (): void {
@@ -159,20 +159,20 @@ describe('module:make command', function (): void {
         artisanCommand($this, 'module:make', ['name' => ['Shop'], '--disabled' => true])
             ->assertSuccessful();
 
-        expect(base_path('tests/Fixtures/module-make/modules/Shop'))->toBeDirectory();
+        expect(dependencyCheckFixtureRoot().'/modules/Shop')->toBeDirectory();
 
         forgetModuleSingletons();
 
         artisanCommand($this, 'module:delete', ['module' => ['Shop'], '--force' => true])
             ->assertSuccessful();
 
-        expect(base_path('tests/Fixtures/module-make/modules/Shop'))->not->toBeDirectory();
+        expect(dependencyCheckFixtureRoot().'/modules/Shop')->not->toBeDirectory();
 
-        $statuses = decodeModuleJson(base_path('tests/Fixtures/module-make/statuses.json'));
+        $statuses = decodeModuleJson(dependencyCheckFixtureRoot().'/statuses.json');
         expect($statuses)->not->toHaveKey('Shop');
     });
 
-    it('generates a trait into the public Traits seam', function (): void {
+    it('generates a trait into the public Concerns surface', function (): void {
         Process::fake();
 
         artisanCommand($this, 'module:make', ['name' => ['Widget'], '--disabled' => true])
@@ -183,11 +183,11 @@ describe('module:make command', function (): void {
         artisanCommand($this, 'module:make-trait', ['name' => 'HasSlug', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $traitPath = base_path('tests/Fixtures/module-make/modules/Widget/app/Traits/HasSlug.php');
+        $traitPath = dependencyCheckFixtureRoot().'/modules/Widget/app/Concerns/HasSlug.php';
         expect($traitPath)->toBeFile();
 
         $trait = file_get_contents($traitPath);
-        expect($trait)->toContain('namespace Modules\Widget\Traits;')
+        expect($trait)->toContain('namespace Modules\Widget\Concerns;')
             ->toContain('trait HasSlug {}');
     });
 
@@ -197,7 +197,7 @@ describe('module:make command', function (): void {
         artisanCommand($this, 'module:make', ['name' => ['Probe'], '--disabled' => true])
             ->assertSuccessful();
 
-        $path = base_path('tests/Fixtures/module-make/modules/Probe/app/Http/Controllers/ProbeController.php');
+        $path = dependencyCheckFixtureRoot().'/modules/Probe/app/Http/Controllers/ProbeController.php';
 
         expect($path)->toBeFile();
 

@@ -19,17 +19,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Core modules
-    |--------------------------------------------------------------------------
-    |
-    | Modules that are part of the platform core. Any module may depend on
-    | them, but they must not depend back on business modules.
-    |
-    */
-    'core' => ['IAM', 'Media'],
-
-    /*
-    |--------------------------------------------------------------------------
     | Vapor Maintenance Mode
     |--------------------------------------------------------------------------
     |
@@ -180,8 +169,8 @@ return [
             'rules' => ['path' => 'app/Rules', 'generate' => false],
             'services' => ['path' => 'app/Services', 'generate' => false],
             'scopes' => ['path' => 'app/Models/Scopes', 'generate' => false],
-            // Public cross-module seam (ADR-0045): generate traits under app/Traits.
-            'traits' => ['path' => 'app/Traits', 'generate' => false],
+            // Public cross-module surface (ADR-0052): generate traits under app/Concerns.
+            'traits' => ['path' => 'app/Concerns', 'generate' => false],
 
             // app/Http/
             'controller' => ['path' => 'app/Http/Controllers', 'generate' => true],

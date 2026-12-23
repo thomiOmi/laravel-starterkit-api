@@ -34,6 +34,7 @@
         "laravel/pint": "^1.32.3",
         "mockery/mockery": "^1.6.15",
         "nunomaduro/collision": "^8.9.6",
+        "nwidart/larch": "^0.3.0",
         "pestphp/pest": "^5.4",
         "pestphp/pest-plugin-agent": "^5.0",
         "pestphp/pest-plugin-laravel": "^5.0.1",
@@ -91,11 +92,6 @@
         "lint:autoload": [
             "@composer dump-autoload --optimize --strict-psr --strict-ambiguous"
         ],
-        "lint:fix": [
-            "@php vendor/bin/rector --memory-limit=512M",
-            "@php vendor/bin/pint --parallel --repair",
-            "@php vendor/bin/phpstan analyse --fix --memory-limit=512M"
-        ],
         "types:check": [
             "@php vendor/bin/phpstan analyse --memory-limit=512M"
         ],
@@ -103,8 +99,7 @@
             "Composer\\Config::disableProcessTimeout",
             "@putenv XDEBUG_MODE=off",
             "@php artisan config:clear --ansi",
-            "@php vendor/bin/pest --parallel --testsuite=Unit,Feature,Modules",
-            "@php vendor/bin/pest --testsuite=Architecture"
+            "@php vendor/bin/pest --parallel"
         ],
         "test:coverage": [
             "Composer\\Config::disableProcessTimeout",
@@ -171,7 +166,6 @@
         "lint:staged": "Auto-fix code style for staged files (pre-commit)",
         "lint:check": "Check code style without modifications",
         "lint:autoload": "Check that every class maps to its PSR-4 path and no class is ambiguous",
-        "lint:fix": "Apply Rector refactors, Pint fixes, and auto-fixable PHPStan errors",
         "types:check": "Run PHPStan static analysis",
         "test": "Run the test suite (unit and feature tests)",
         "test:coverage": "Run the test suite with Xdebug coverage enabled",

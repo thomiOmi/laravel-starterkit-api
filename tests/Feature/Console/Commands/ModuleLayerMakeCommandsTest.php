@@ -2,35 +2,15 @@
 
 declare(strict_types=1);
 
-use Illuminate\Filesystem\Filesystem;
-
 beforeEach(function (): void {
-    clearFixtureModules('tests/Fixtures/modules');
+    clearFixtureModules();
 
-    $files = resolve(Filesystem::class);
-    $modulePath = base_path('tests/Fixtures/modules/Widget');
-
-    config()->set('modules.paths.modules', base_path('tests/Fixtures/modules'));
-    forgetModuleSingletons();
-
-    $files->makeDirectory($modulePath, 0755, true);
-
-    $moduleJson = json_encode([
-        'name' => 'Widget',
-        'alias' => 'widget',
-        'priority' => 0,
-        'providers' => [],
-    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
-
-    throw_if($moduleJson === false, RuntimeException::class, 'Failed to encode the module.json fixture.');
-
-    $files->put($modulePath.'/module.json', $moduleJson);
-
-    $files->put($modulePath.'/composer.json', '{}');
+    writeFixtureModule('Widget');
+    bindFixtureModulePaths();
 });
 
 afterEach(function (): void {
-    resolve(Filesystem::class)->deleteDirectory(base_path('tests/Fixtures/modules'));
+    clearFixtureModules();
 });
 
 describe('module layer commands generate convention-compliant files', function (): void {
@@ -38,7 +18,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-model', ['model' => 'Product', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $model = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Models/Product.php'));
+        $model = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Models/Product.php');
 
         expect($model)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Models;')
@@ -54,7 +34,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-scope', ['name' => 'ActiveProduct', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $scope = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Models/Scopes/ActiveProduct.php'));
+        $scope = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Models/Scopes/ActiveProduct.php');
 
         expect($scope)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Models\Scopes;')
@@ -65,7 +45,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-action', ['name' => 'RegisterProduct', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $action = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Actions/RegisterProduct.php'));
+        $action = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Actions/RegisterProduct.php');
 
         expect($action)->toContain('declare(strict_types=1)')
             ->toContain('final readonly class RegisterProduct')
@@ -76,7 +56,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-action', ['name' => 'PublishProduct', 'module' => 'Widget', '--invokable' => true])
             ->assertSuccessful();
 
-        $action = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Actions/PublishProduct.php'));
+        $action = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Actions/PublishProduct.php');
 
         expect($action)->toContain('final readonly class PublishProduct')
             ->toContain('public function __invoke(): void');
@@ -86,7 +66,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-service', ['name' => 'ProductService', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $service = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Services/ProductService.php'));
+        $service = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Services/ProductService.php');
 
         expect($service)->toContain('declare(strict_types=1)')
             ->toContain('final readonly class ProductService')
@@ -97,7 +77,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-helper', ['name' => 'StringHelper', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $helper = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Support/StringHelper.php'));
+        $helper = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Support/StringHelper.php');
 
         expect($helper)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Support;')
@@ -108,7 +88,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-interface', ['name' => 'ProductContract', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $interface = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Contracts/ProductContract.php'));
+        $interface = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Contracts/ProductContract.php');
 
         expect($interface)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Contracts;')
@@ -119,7 +99,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-resource', ['name' => 'ProductResource', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $resource = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Http/Resources/ProductResource.php'));
+        $resource = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Http/Resources/ProductResource.php');
 
         expect($resource)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Http\Resources;')
@@ -130,7 +110,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-request', ['name' => 'StoreProductRequest', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $request = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Http/Requests/StoreProductRequest.php'));
+        $request = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Http/Requests/StoreProductRequest.php');
 
         expect($request)->toContain('declare(strict_types=1)')
             ->toContain('class StoreProductRequest extends FormRequest')
@@ -141,7 +121,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-middleware', ['name' => 'EnsureProductIsVisible', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $middleware = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Http/Middleware/EnsureProductIsVisible.php'));
+        $middleware = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Http/Middleware/EnsureProductIsVisible.php');
 
         expect($middleware)->toContain('declare(strict_types=1)')
             ->toContain('class EnsureProductIsVisible')
@@ -152,7 +132,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-command', ['name' => 'SeedProducts', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $command = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Console/Commands/SeedProducts.php'));
+        $command = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Console/Commands/SeedProducts.php');
 
         expect($command)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Console\Commands;')
@@ -168,7 +148,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-mail', ['name' => 'OrderShipped', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $mail = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Mail/OrderShipped.php'));
+        $mail = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Mail/OrderShipped.php');
 
         expect($mail)->toContain('declare(strict_types=1)')
             ->toContain('namespace Modules\Widget\Mail;')
@@ -179,7 +159,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-factory', ['name' => 'Product', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $factory = file_get_contents(base_path('tests/Fixtures/modules/Widget/database/factories/ProductFactory.php'));
+        $factory = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/database/factories/ProductFactory.php');
 
         expect($factory)->toContain('declare(strict_types=1)')
             ->toContain('class ProductFactory extends Factory')
@@ -190,7 +170,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-migration', ['name' => 'create_products_table', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $migrationFiles = glob(base_path('tests/Fixtures/modules/Widget/database/migrations/*_create_products_table.php'));
+        $migrationFiles = glob(dependencyCheckFixtureRoot().'/modules/Widget/database/migrations/*_create_products_table.php');
 
         if ($migrationFiles === false || $migrationFiles === []) {
             $this->fail('Migration file was not generated.');
@@ -206,7 +186,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-controller', ['controller' => 'ProductController', 'module' => 'Widget', '--api' => true])
             ->assertSuccessful();
 
-        $controller = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Http/Controllers/ProductController.php'));
+        $controller = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Http/Controllers/ProductController.php');
 
         expect($controller)->toContain('declare(strict_types=1)')
             ->toContain('final readonly class ProductController extends Controller')
@@ -221,7 +201,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-controller', ['controller' => 'ProductShowController', 'module' => 'Widget', '--invokable' => true])
             ->assertSuccessful();
 
-        $controller = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Http/Controllers/ProductShowController.php'));
+        $controller = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Http/Controllers/ProductShowController.php');
 
         expect($controller)->toContain('final readonly class ProductShowController extends Controller')
             ->toContain('public function __invoke(Request $request): SuccessResponse')
@@ -232,7 +212,7 @@ describe('module layer commands generate convention-compliant files', function (
         artisanCommand($this, 'module:make-controller', ['controller' => 'PlainProductController', 'module' => 'Widget', '--plain' => true])
             ->assertSuccessful();
 
-        $controller = file_get_contents(base_path('tests/Fixtures/modules/Widget/app/Http/Controllers/PlainProductController.php'));
+        $controller = file_get_contents(dependencyCheckFixtureRoot().'/modules/Widget/app/Http/Controllers/PlainProductController.php');
 
         expect($controller)->toContain('declare(strict_types=1)')
             ->toContain('final readonly class PlainProductController extends Controller');

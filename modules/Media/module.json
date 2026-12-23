@@ -4,7 +4,6 @@
     "description": "Polymorphic media library with collections, conversions, responsive images, and signed streaming.",
     "keywords": [],
     "priority": 0,
-    "requires": [],
     "providers": [
         "Modules\\Media\\Providers\\MediaServiceProvider"
     ],

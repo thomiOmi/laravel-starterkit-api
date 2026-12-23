@@ -6,6 +6,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
+use function Nwidart\Larch\larch;
+
 /*
 |--------------------------------------------------------------------------
 | Test Case
@@ -51,6 +53,14 @@ pest()
 foreach (glob(__DIR__.'/../modules/*/tests/Pest.php') ?: [] as $modulePestFile) {
     include_once $modulePestFile;
 }
+
+// Larch reads the modules from nwidart/laravel-modules. The Mortise preset
+// takes its public surface and allowed dependencies from mortise.json, so no
+// publicApi() is set here. Paths include the module folders so module route
+// files belong to their module.
+larch()
+    ->modules()
+    ->paths('app', 'modules');
 
 pest()->beforeEach(function (): void {
     // Prevent BaseQueryBuilder::reportWarning from writing to storage/logs/laravel.log
