@@ -185,7 +185,7 @@ public function registerMediaCollections(): void
 
 ## Morph map
 
-`model_type` and `uploaded_by_type` store the morph class: the alias when a morph map is configured, the FQCN otherwise. `custom_path_generators` keys match that stored value, so both forms work:
+`model_type` and `uploaded_by_type` store the morph alias. Each module registers aliases for its models through `App\Concerns\HasModuleMorphMap`, which delegates to `App\Support\MorphMapRegistry`. The kit registers `user` for the IAM `User`, and a data migration normalized rows written before the map. `Relation::requireMorphMap()` is on, so a polymorphic target without an alias throws `ClassMorphViolationException` instead of storing its class name. `custom_path_generators` keys match the stored alias:
 
 ```php
 Relation::enforceMorphMap(['member' => User::class]);

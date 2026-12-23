@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Http\Resources;
 
 use App\Concerns\FormatDate;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Modules\Media\Contracts\HasMedia;
@@ -222,11 +223,11 @@ class MediaResource extends JsonResource
              */
             'order_column' => $media->order_column,
             /**
-             * Owning model morph class (alias when a morph map is used).
+             * Owning model class.
              *
              * @example App\Models\Post
              */
-            'model_type' => $media->model_type,
+            'model_type' => $this->morphClassName($media->model_type),
             /**
              * Owning model key.
              *
@@ -234,11 +235,11 @@ class MediaResource extends JsonResource
              */
             'model_id' => $media->model_id,
             /**
-             * Uploader morph class.
+             * Uploader model class.
              *
              * @example Modules\IAM\Models\User
              */
-            'uploaded_by_type' => $media->uploaded_by_type,
+            'uploaded_by_type' => $this->morphClassName($media->uploaded_by_type),
             /**
              * Uploader key.
              *
@@ -260,6 +261,25 @@ class MediaResource extends JsonResource
      * Resources are constructed directly, not through the container, so the
      * dependency is resolved here instead of injected.
      */
+    /**
+     * Resolve a stored morph alias back to its class name.
+     *
+     * The database stores the short alias, while the API contract keeps
+     * exposing class names for its consumers.
+     *
+     * @param string|null $type Stored morph type.
+     *
+     * @return string|null Class name, the stored value when it is not an alias, or null.
+     */
+    private function morphClassName(?string $type): ?string
+    {
+        if ($type === null) {
+            return null;
+        }
+
+        return Relation::getMorphedModel($type) ?? $type;
+    }
+
     private function presentation(): MediaPresentationService
     {
         return resolve(MediaPresentationService::class);
