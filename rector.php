@@ -56,7 +56,4 @@ return RectorConfig::configure()
     ->withSkip([
         // Carbon::parse with its InvalidFormatException catch is intentional here.
         __DIR__.'/app/Concerns/FormatDate.php',
-        // The morph migration keeps literal class names: a renamed class
-        // must not change which stored values it normalizes.
-        __DIR__.'/database/migrations/2026_12_24_000001_normalize_morph_types_to_aliases.php',
     ]);
