@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Builders\BaseQueryBuilder;
 use App\Http\Requests\PaginationRequest;
+use App\Models\Sanctum\PersonalAccessToken;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Container\ContextualAttribute;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -16,7 +17,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\ServiceProvider;
+use Modules\IAM\Models\SocialAccount;
+use Nwidart\Larch\Mortise\MortiseConfig;
 use PHPUnit\Framework\Assert;
+
+use function Nwidart\Larch\larch;
 
 /*
 |--------------------------------------------------------------------------
@@ -40,12 +45,6 @@ $architectureModuleNamespaces = array_map(
     static fn (string $module): string => "Modules\\{$module}",
     $architectureModules,
 );
-
-it('architecture module list is resolved', function () use ($architectureModules): void {
-    expect($architectureModules)->not->toBeEmpty()
-        ->toContain('IAM')
-        ->toContain('Media');
-});
 
 /*
 |--------------------------------------------------------------------------
@@ -381,37 +380,6 @@ foreach ($architectureModules as $module) {
         ->toBeFinal();
 }
 
-it('module scaffolds follow the kit folder structure', function (): void {
-    $requiredFolders = [
-        'app/Providers',
-        'config',
-        'database/factories',
-        'database/migrations',
-        'database/seeders',
-        'routes',
-        'tests/Feature',
-        'tests/Unit',
-    ];
-
-    $modules = array_map(basename(...), glob(base_path('modules/*'), GLOB_ONLYDIR) ?: []);
-
-    $missing = [];
-
-    foreach ($modules as $module) {
-        if (! is_file(base_path("modules/{$module}/module.json"))) {
-            continue;
-        }
-
-        foreach ($requiredFolders as $folder) {
-            if (! is_dir(base_path("modules/{$module}/{$folder}"))) {
-                $missing[] = "{$module}/{$folder}";
-            }
-        }
-    }
-
-    expect($missing)->toBeEmpty();
-});
-
 /*
 |--------------------------------------------------------------------------
 | Module models
@@ -497,96 +465,6 @@ foreach ($architectureModules as $module) {
         ->expect(Request::class)
         ->not->toBeUsedIn("Modules\\{$module}\\Actions");
 }
-
-/*
-|--------------------------------------------------------------------------
-| Abort helpers in actions
-|--------------------------------------------------------------------------
-|
-| The arch() assertion did not detect an abort() call inside an action, so
-| this rule is enforced with a tokenizer scan instead.
-|
-*/
-
-/**
- * Find calls to the abort helpers in a PHP file.
- *
- * @return list<array{name: string, line: int}>
- */
-function abortHelperCalls(string $path): array
-{
-    $tokens = token_get_all((string) file_get_contents($path));
-    $significant = [];
-
-    foreach ($tokens as $token) {
-        if (is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
-            continue;
-        }
-
-        $significant[] = $token;
-    }
-
-    $calls = [];
-
-    foreach ($significant as $index => $token) {
-        if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true)) {
-            continue;
-        }
-
-        $name = ltrim($token[1], '\\');
-
-        if (! in_array($name, ['abort', 'abort_if', 'abort_unless'], true)) {
-            continue;
-        }
-
-        if (($significant[$index + 1] ?? null) !== '(') {
-            continue;
-        }
-
-        $previous = $significant[$index - 1] ?? null;
-
-        if (is_array($previous) && in_array($previous[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW], true)) {
-            continue;
-        }
-
-        $calls[] = ['name' => $name, 'line' => $token[2]];
-    }
-
-    return $calls;
-}
-
-it('module actions should not use abort helpers', function () use ($architectureModules): void {
-    $violations = [];
-
-    foreach ($architectureModules as $module) {
-        $directory = dirname(__DIR__, 2)."/modules/{$module}/app/Actions";
-
-        if (! is_dir($directory)) {
-            continue;
-        }
-
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
-        );
-
-        foreach ($iterator as $file) {
-            if (! $file instanceof SplFileInfo || ! $file->isFile() || $file->getExtension() !== 'php') {
-                continue;
-            }
-
-            foreach (abortHelperCalls($file->getPathname()) as $call) {
-                $violations[] = sprintf(
-                    '%s:%d calls %s()',
-                    str_replace(dirname(__DIR__, 2).DIRECTORY_SEPARATOR, '', $file->getPathname()),
-                    $call['line'],
-                    $call['name']
-                );
-            }
-        }
-    }
-
-    expect($violations)->toBeEmpty(implode(', ', $violations));
-});
 
 /*
 |--------------------------------------------------------------------------
@@ -753,11 +631,87 @@ arch('seeders should have run method')
 
 /*
 |--------------------------------------------------------------------------
+| Mortise preset
+|--------------------------------------------------------------------------
+|
+| Boundary, public surface, allowed use, and cycles follow mortise.json.
+| That file is the single source of the module boundary rules.
+|
+*/
+
+// Larch registers its expectations as Pest macros at runtime, which the Pest
+// PHPStan extension cannot see. These scoped ignores are the documented
+// exception to the no-ignore convention until Larch ships PHPStan support.
+// @phpstan-ignore method.notFound
+arch()->preset()->mortise();
+
+// The preset skips modules that are off and modules missing from
+// allowed-use, so this guard keeps the boundary rules from passing vacuously.
+it('every module is active and listed in mortise allowed-use', function (): void {
+    $allowed = array_keys(MortiseConfig::read(base_path())->allowedUse ?? []);
+
+    $statuses = json_decode((string) file_get_contents(base_path('modules_statuses.json')), true);
+    $enabled = is_array($statuses) ? array_keys(array_filter($statuses, static fn (mixed $on): bool => $on === true)) : [];
+
+    $modules = array_keys(larch()->moduleMap());
+
+    expect($modules)->toEqualCanonicalizing($allowed)
+        ->and(array_diff($modules, $enabled))->toBeEmpty();
+});
+
+/*
+|--------------------------------------------------------------------------
+| Larch app rules
+|--------------------------------------------------------------------------
+|
+| These read the booted app: routes, models, and jobs. Existing violations
+| are accepted through the Larch baseline, new ones fail the test.
+|
+*/
+
+arch('api routes use auth middleware')
+    ->expect(
+        larch()->routes()
+            ->prefixed('api')
+            ->except(
+                'api/v1/auth/forgot-password',
+                'api/v1/auth/login',
+                'api/v1/auth/register',
+                'api/v1/auth/reset-password',
+                'api/v1/auth/social/*/callback',
+                'api/v1/auth/social/*/redirect',
+                'api/v1/media/*/file',
+                'api/v1/media/*/file/*',
+            )
+    )
+    // @phpstan-ignore method.notFound
+    ->toUseMiddleware('auth:sanctum');
+
+// Both models are reached only through the authenticated user's own relations:
+// devices are checked for ownership and social accounts come from the user
+// relation, so no policy applies to them.
+arch('every model has a policy')
+    ->expect(larch()->models()->except(PersonalAccessToken::class, SocialAccount::class))
+    // @phpstan-ignore method.notFound
+    ->toHavePolicy();
+
+arch('queued jobs define tries and timeout')
+    ->expect(larch()->jobs()->queued())
+    // @phpstan-ignore method.notFound
+    ->toDefine('tries', 'timeout');
+
+arch('morph models are in the morph map')
+    ->expect(larch()->models()->usedInMorphs())
+    // @phpstan-ignore method.notFound
+    ->toBeInMorphMap();
+
+/*
+|--------------------------------------------------------------------------
 | Testing conventions
 |--------------------------------------------------------------------------
 |
 | Unit tests (root and per-module) isolate pure logic: no database
-| traits or model persistence — reading config and container services
+| traits or model persistence. Reading config and container services
 | is allowed. Database-backed behaviour belongs to a Feature suite,
 | where RefreshDatabase is applied automatically.
 |

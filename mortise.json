@@ -1,0 +1,16 @@
+{
+    "rules": {
+        "no-circular-use": true,
+        "public-surface-only": {
+            "enabled": true,
+            "folders": ["Contracts", "Traits", "Concerns", "Rules"]
+        },
+        "allowed-use": {
+            "enabled": true,
+            "modules": {
+                "IAM": ["Media"],
+                "Media": []
+            }
+        }
+    }
+}

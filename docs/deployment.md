@@ -336,12 +336,10 @@ Run these against the production environment values before or during deploy:
 
 ```bash
 php artisan security:check
-php artisan module:check-dependencies
 ```
 
 - `security:check` exits 1 when any check fails and prints a PASS/FAIL table. It checks configuration values only: debug mode, environment, URLs, trusted hosts, app key format, cache/session/queue stores, secure/same-site cookies, mailer, log channel and mail sender.
 - It does not check database connectivity, storage, media configuration, CORS, or whether `APP_URL` matches the trusted hosts. Verify those separately.
-- `module:check-dependencies` validates `requires` declarations and that the module graph is acyclic.
 
 At boot in production the application also runs the same checks but only writes warnings to the log; it never stops the application (a failing check, including a wrongly typed value, is caught and logged).
 

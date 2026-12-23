@@ -36,8 +36,7 @@ This section is maintained by the tests automatically; the part to read carefull
 | [App middleware define handle and carry no Middleware suffix](../.ai/rules/middleware.md) | `app http middleware should have handle method`, `app http middleware should not have Middleware suffix` | - |
 | [App responses implement Responsable](../.ai/rules/responses.md) | `app http responses should implement Responsable` | - |
 | [Modules follow the required folder layout and name](../.ai/rules/modules-structure.md) | `module scaffolds follow the kit folder structure`, `module folder name matches module.json name field exactly` | [ADR-0029](adr/0029-nwidart-laravel-modules.md) |
-| [Module dependencies are declared and valid](../.ai/rules/modules-structure.md) | `module dependencies are declared in module.json`, `module dependencies pass validation (installed, enabled, acyclic)`, `modules.core config key is explicitly defined` | [ADR-0045](adr/0045-module-boundaries.md) |
-| [Core modules do not depend on business modules](../.ai/rules/modules-structure.md) | `core modules do not depend on business modules` | - |
+| [Module boundaries follow mortise.json](../.ai/rules/modules-structure.md) | `preset → mortise` (`public-surface-only`, `allowed-use`, `no-circular-use`) | [ADR-0045](adr/0045-module-boundaries.md) |
 | [Unit tests do not use the database and tests do not use PHPUnit assertions](../.ai/rules/tests.md) | `unit tests do not use the database`, `tests should not use PHPUnit assertions` | - |
 | [Used translation keys exist](../.ai/rules/lang.md) | `phpstan` | - |
 

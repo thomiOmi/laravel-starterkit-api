@@ -68,24 +68,24 @@ The status lives in `modules_statuses.json` (nwidart FileActivator). A module th
 
 Controller convention: controllers are single-action invokable classes (`.ai/rules/controllers.md`), and the `module:make` scaffold generates the same shape.
 
-## 4. Declaring dependencies
+## 4. Module boundaries
 
-A module declares its dependencies in `module.json`:
+Modules do not declare dependencies in `module.json`. The boundary rules live in `mortise.json` at the project root and are checked by the Mortise preset in `tests/Architecture/ArchitectureTest.php`:
 
 ```json
 {
-    "name": "IAM",
-    "requires": ["Media"]
+    "rules": {
+        "allowed-use": {
+            "modules": {
+                "IAM": ["Media"],
+                "Media": []
+            }
+        }
+    }
 }
 ```
 
-`requires` is a kit convention on top of nwidart, not an nwidart feature. Validate the graph with:
-
-```bash
-php artisan module:check-dependencies
-```
-
-The command checks every module on disk (including disabled ones): each dependency must be installed and enabled, and the graph must be acyclic. Cross-module references are allowed only into the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; everything else is internal to its module ([ADR-0045](adr/0045-module-boundaries.md)). Today IAM (core) requires Media (core).
+Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; everything else is internal to its module ([ADR-0045](adr/0045-module-boundaries.md)). Today IAM uses Media, and Media uses no other module. The one accepted exception, IAM's `User` model using the Media model, is recorded in `larch-baseline.json`.
 
 ## 5. Seeding
 
@@ -94,7 +94,7 @@ The command checks every module on disk (including disabled ones): each dependen
 - Preferred class: `Modules\{Module}\Database\Seeders\{Module}Seeder`.
 - Fallback class: `Modules\{Module}\Database\Seeders\{Module}DatabaseSeeder` (what `module:make` generates, see [ADR-0020](adr/0020-single-iam-seeder.md)).
 
-Enabled modules are ordered by their `requires` graph first and then by name, so a dependency seeds before its consumer. Disabled modules are ignored, and a `requires` entry that points to a disabled module is ignored for seeding. A cycle throws `LogicException`, for example `Circular module dependency: alpha -> beta -> alpha`.
+Enabled modules are seeded by the `priority` field of `module.json`, lowest first, then by module name. A module that others build on gets the lower value. Disabled modules are skipped.
 
 Use the root seeder:
 
@@ -147,7 +147,6 @@ A private module is kept on disk, added to `.gitignore`, and left disabled in `m
 | `php artisan migrate` | Its migrations do **not** run while it is disabled; enabling the module runs them. Disabling a module does not roll back tables. |
 | `php artisan route:list` | Its routes are not loaded while it is disabled. |
 | Composer autoload | Its classes are still loadable (the merge plugin registers its PSR-4 prefixes). |
-| `module:check-dependencies` | Its `requires` are still validated, and dependencies must be enabled. |
 
 Warning: `.gitignore` only affects version control. A private module that is present locally is tested and analyzed locally even when CI (without the folder) never sees it. If it must not run, remove it from disk or adjust the tool paths; do not rely on the ignore entry. Its migrations and routes only apply when it is enabled.
 

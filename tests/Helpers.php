@@ -317,13 +317,11 @@ function dependencyCheckFixtureRoot(): string
 }
 
 /**
- * Scaffold a fixture module under the per-worker dependency-check fixture
- * root for module tooling tests. Never touches the real modules/ directory
- * or the real modules_statuses.json.
- *
- * @param  list<string>  $requires
+ * Scaffold a fixture module under the per-worker module fixture root for
+ * module tooling tests. Never touches the real modules/ directory or the
+ * real modules_statuses.json.
  */
-function writeFixtureModule(string $name, array $requires = [], bool $enabled = true): string
+function writeFixtureModule(string $name, bool $enabled = true, int $priority = 0): string
 {
     $root = dependencyCheckFixtureRoot();
     $files = resolve(Filesystem::class);
@@ -334,13 +332,9 @@ function writeFixtureModule(string $name, array $requires = [], bool $enabled = 
     $manifest = [
         'name' => $name,
         'alias' => strtolower($name),
-        'priority' => 0,
+        'priority' => $priority,
         'providers' => [],
     ];
-
-    if ($requires !== []) {
-        $manifest['requires'] = $requires;
-    }
 
     $manifestJson = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 

@@ -3,8 +3,7 @@
     "alias": "iam",
     "description": "Identity and access management: authentication, RBAC authorization, profiles, devices, and social login.",
     "keywords": [],
-    "priority": 0,
-    "requires": ["Media"],
+    "priority": 1,
     "providers": [
         "Modules\\IAM\\Providers\\IAMServiceProvider"
     ],

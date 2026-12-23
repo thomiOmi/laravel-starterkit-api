@@ -54,14 +54,13 @@ foreach (glob(__DIR__.'/../modules/*/tests/Pest.php') ?: [] as $modulePestFile) 
     include_once $modulePestFile;
 }
 
-// Larch reads the modules from nwidart/laravel-modules and follows its
-// activation status. Models stay internal: the few cross-module model links
-// are accepted through the Larch baseline. Paths include Modules so module
-// route files belong to their module.
+// Larch reads the modules from nwidart/laravel-modules. The Mortise preset
+// takes its public surface and allowed dependencies from mortise.json, so no
+// publicApi() is set here. Paths include the module folders so module route
+// files belong to their module.
 larch()
     ->modules()
-    ->publicApi('Contracts', 'Traits', 'Concerns', 'Rules')
-    ->paths('app', 'Modules');
+    ->paths('app', 'modules');
 
 pest()->beforeEach(function (): void {
     // Prevent BaseQueryBuilder::reportWarning from writing to storage/logs/laravel.log

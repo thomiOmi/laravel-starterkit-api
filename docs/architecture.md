@@ -184,7 +184,7 @@ project/
 │   ├── Builders/                # BaseQueryBuilder (filter/sort/search/include whitelist)
 │   ├── Concerns/                # Shared traits (HasDefaultBehavior, FormatDate, etc.)
 │   ├── Console/
-│   │   └── Commands/            # Global Artisan commands (security:check, module:check-dependencies)
+│   │   └── Commands/            # Global Artisan commands (security:check)
 │   ├── Contracts/               # Cross-module interfaces (Identity)
 │   ├── Enums/                   # Shared vocabulary enums (RoleEnum, PermissionEnum)
 │   ├── Features/                # Pennant class-based features used by 2+ modules
@@ -574,27 +574,9 @@ php artisan module:enable Blog    # or module:disable
 
 `php artisan module:disable {Module}` (status `false` in `modules_statuses.json`). Module data stays in the database (migrations are not rolled back automatically); the schema stays, behavior is off.
 
-### 6.4 Declaring module dependencies
+### 6.4 Module boundaries
 
-`module.json` carries an optional `requires` array listing the module names a module depends on (TitleCase folder names):
-
-```json
-{
-    "name": "IAM",
-    "alias": "iam",
-    "priority": 0,
-    "requires": ["Media"],
-    "providers": ["Modules\\IAM\\Providers\\IAMServiceProvider"]
-}
-```
-
-IAM (core) requires Media (core); dependency rules: see [.ai/rules/modules-structure.md](../.ai/rules/modules-structure.md). Validate the declarations with:
-
-```bash
-php artisan module:check-dependencies
-```
-
-See [.ai/rules/modules-structure.md](../.ai/rules/modules-structure.md) for the validation rules and the generator default.
+`module.json` declares no dependencies. The allowed dependencies between modules are one architecture rule in `mortise.json` at the project root, checked by the Mortise preset in `tests/Architecture/ArchitectureTest.php`. Today IAM may use Media, and Media may use no other module. Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; everything else is internal to its module. See [.ai/rules/modules-structure.md](../.ai/rules/modules-structure.md) and [ADR-0045](adr/0045-module-boundaries.md) for the intent.
 
 ### 6.5 Private modules
 

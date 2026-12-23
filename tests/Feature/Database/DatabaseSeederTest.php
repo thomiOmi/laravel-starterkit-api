@@ -30,11 +30,11 @@ function aliasFixtureSeeder(string $module, string $seeder, bool $fallback = fal
 it('seeds every enabled module that ships a seeder', function (): void {
     $iam = Mockery::mock(Module::class);
     $iam->shouldReceive('getStudlyName')->andReturn('IAM');
-    $iam->shouldReceive('get')->with('requires', [])->andReturn([]);
+    $iam->shouldReceive('getPriority')->andReturn('0');
 
     $ghost = Mockery::mock(Module::class);
     $ghost->shouldReceive('getStudlyName')->andReturn('Ghost');
-    $ghost->shouldReceive('get')->with('requires', [])->andReturn([]);
+    $ghost->shouldReceive('getPriority')->andReturn('0');
 
     $repository = Mockery::mock(RepositoryInterface::class);
     $repository->shouldReceive('allEnabled')->andReturn([$iam, $ghost]);
@@ -56,38 +56,24 @@ describe('deterministic module seeder order', function (): void {
         clearFixtureModules();
     });
 
-    it('seeds a dependency before its dependent even when the names sort the other way', function (): void {
-        writeFixtureModule('Alpha', ['Zeta']);
-        writeFixtureModule('Zeta');
-        aliasFixtureSeeder('Alpha', RecordingSeeder::class);
-        aliasFixtureSeeder('Zeta', RecordingSeeder::class);
-
-        (new RecordingDatabaseSeeder)->run();
-
-        expect(RecordingDatabaseSeeder::$calls)->toBe([
-            'Modules\Zeta\Database\Seeders\ZetaSeeder',
-            'Modules\Alpha\Database\Seeders\AlphaSeeder',
-        ]);
-    });
-
-    it('follows a three-module dependency chain', function (): void {
-        writeFixtureModule('Alpha', ['Zeta']);
-        writeFixtureModule('Zeta', ['Mid']);
-        writeFixtureModule('Mid');
-        foreach (['Alpha', 'Zeta', 'Mid'] as $name) {
+    it('seeds lower priorities first and breaks ties by studly name', function (): void {
+        writeFixtureModule('Alpha', priority: 1);
+        writeFixtureModule('Beta', priority: 0);
+        writeFixtureModule('Zeta', priority: 1);
+        foreach (['Alpha', 'Beta', 'Zeta'] as $name) {
             aliasFixtureSeeder($name, RecordingSeeder::class);
         }
 
         (new RecordingDatabaseSeeder)->run();
 
         expect(RecordingDatabaseSeeder::$calls)->toBe([
-            'Modules\Mid\Database\Seeders\MidSeeder',
-            'Modules\Zeta\Database\Seeders\ZetaSeeder',
+            'Modules\Beta\Database\Seeders\BetaSeeder',
             'Modules\Alpha\Database\Seeders\AlphaSeeder',
+            'Modules\Zeta\Database\Seeders\ZetaSeeder',
         ]);
     });
 
-    it('breaks unrelated modules by studly name', function (): void {
+    it('orders modules by studly name', function (): void {
         writeFixtureModule('Beta');
         writeFixtureModule('Alpha');
         aliasFixtureSeeder('Beta', RecordingSeeder::class);
@@ -101,9 +87,9 @@ describe('deterministic module seeder order', function (): void {
         ]);
     });
 
-    it('skips disabled modules and ignores requires pointing to disabled or missing modules', function (): void {
-        writeFixtureModule('Disabled', [], false);
-        writeFixtureModule('Alpha', ['Disabled', 'Ghost']);
+    it('skips disabled modules', function (): void {
+        writeFixtureModule('Disabled', false);
+        writeFixtureModule('Alpha');
         aliasFixtureSeeder('Disabled', RecordingSeeder::class);
         aliasFixtureSeeder('Alpha', RecordingSeeder::class);
 
@@ -112,30 +98,6 @@ describe('deterministic module seeder order', function (): void {
         expect(RecordingDatabaseSeeder::$calls)->toBe([
             'Modules\Alpha\Database\Seeders\AlphaSeeder',
         ]);
-    });
-
-    it('matches requires names case-insensitively', function (): void {
-        writeFixtureModule('Alpha', ['zeta']);
-        writeFixtureModule('Zeta');
-        aliasFixtureSeeder('Alpha', RecordingSeeder::class);
-        aliasFixtureSeeder('Zeta', RecordingSeeder::class);
-
-        (new RecordingDatabaseSeeder)->run();
-
-        expect(RecordingDatabaseSeeder::$calls)->toBe([
-            'Modules\Zeta\Database\Seeders\ZetaSeeder',
-            'Modules\Alpha\Database\Seeders\AlphaSeeder',
-        ]);
-    });
-
-    it('fails with a clear exception on a dependency cycle', function (): void {
-        writeFixtureModule('Alpha', ['Zeta']);
-        writeFixtureModule('Zeta', ['Alpha']);
-        aliasFixtureSeeder('Alpha', RecordingSeeder::class);
-        aliasFixtureSeeder('Zeta', RecordingSeeder::class);
-
-        expect(fn () => (new RecordingDatabaseSeeder)->run())
-            ->toThrow(LogicException::class, 'Circular module dependency: alpha -> zeta -> alpha');
     });
 
     it('prefers {Module}Seeder over {Module}DatabaseSeeder', function (): void {
@@ -151,7 +113,7 @@ describe('deterministic module seeder order', function (): void {
     });
 });
 
-it('orders Media before IAM in the real kit', function (): void {
+it('seeds the real kit modules by priority', function (): void {
     restoreDefaultModulePaths();
 
     $method = new ReflectionMethod(DatabaseSeeder::class, 'orderedModules');
