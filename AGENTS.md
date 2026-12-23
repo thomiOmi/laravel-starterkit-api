@@ -67,7 +67,7 @@ Area-specific conventions (testing, controllers, actions, models, routes, respon
 - Run tests: `composer test` (pest, unit + feature) and `composer test:profanity`
 - Before pushing: `composer ci:check` (runs rector:dry -> lint:check -> types:check -> test -> test:profanity in order)
 - Coverage runs locally via `composer test:coverage`; CI has no coverage, mutation, or type-coverage gates
-- Fix all errors in code (do NOT modify `phpstan.neon`); do NOT use `@phpstan-ignore` — fix the root cause instead
+- Fix all errors in code (do NOT modify `phpstan.neon`, `pint.json`, `rector.php`, or other dev tool configs without approval); do NOT use `@phpstan-ignore` — fix the root cause instead
 - One documented exception: the Larch expectations in `tests/Architecture/` carry scoped `@phpstan-ignore method.notFound` because Larch registers them as Pest macros at runtime and the Pest PHPStan extension cannot see them. Remove the ignores when Larch ships PHPStan support. Do not copy the pattern elsewhere.
 - Follow existing code conventions — check sibling files and `.ai/rules/` before creating new ones
 - Behavior changes must have a corresponding test; pure copy, styling, and layout-only changes do not require new or updated tests.
