@@ -12,9 +12,9 @@ Module contracts in `modules/{Module}/app/Contracts/`; cross-module contracts (s
 
 ## Rules
 
-1. A module may use another module only as `mortise.json` `allowed-use` permits, with no cycles (ADR-0052). Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; every layer other than those is internal. The Mortise preset in `tests/Architecture/ArchitectureTest.php` enforces both, and a guard keeps every module listed in `allowed-use`. Media must not import IAM. Today IAM may use Media, and Media may use no other module. The one accepted exception, IAM's `User` model importing the Media model, is in `larch-baseline.json`.
+1. A module may use another module only as `mortise.json` `allowed-use` permits, with no cycles (ADR-0052). Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; every layer other than those is internal. The Mortise preset in `tests/Architecture/` enforces both, and a guard keeps every module listed in `allowed-use`. Media must not import IAM. Today IAM may use Media, and Media may use no other module. The one accepted exception, IAM's `User` model importing the Media model, is in `larch-baseline.json`.
 2. `app/Contracts` is only for interfaces used by 2+ modules or by core
-3. Eloquent models, contracts, traits, and rules are a module's public API seam: they may be imported directly by other modules. Today IAM imports `Modules\Media\Contracts\HasMedia`, `Modules\Media\Models\Media`, `Modules\Media\Concerns\InteractsWithMedia`, and `Modules\Media\Rules\AllowedFileName`; classes from every layer other than those public seams are internal and forbidden (enforced by `tests/Architecture/ArchitectureTest.php`)
+3. Eloquent models, contracts, traits, and rules are a module's public API seam: they may be imported directly by other modules. Today IAM imports `Modules\Media\Contracts\HasMedia`, `Modules\Media\Models\Media`, `Modules\Media\Concerns\InteractsWithMedia`, and `Modules\Media\Rules\AllowedFileName`; classes from every layer other than those public seams are internal and forbidden (enforced by `tests/Architecture/`)
 
 Communication paths between modules (4 paths, most preferred first):
 
@@ -33,7 +33,7 @@ Rule of thumb for base class/interface per layer: only if (1) there is logic exe
 
 ## Forbidden
 
-- No importing internal classes across modules (every layer other than the public seams, enforced by `tests/Architecture/ArchitectureTest.php`); contract, model, trait, and rule imports are allowed (public API seam, rule 3)
+- No importing internal classes across modules (every layer other than the public seams, enforced by `tests/Architecture/`); contract, model, trait, and rule imports are allowed (public API seam, rule 3)
 - No base class/interface for mere "consistency" (structure conventions are enforced by ArchitectureTest, not inheritance)
 
 ## Cross-module ports: capability contracts in the shared kernel

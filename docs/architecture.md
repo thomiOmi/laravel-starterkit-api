@@ -1,6 +1,6 @@
 # Modularization Architecture: Laravel Starterkit API
 
-Status: **Final**. This document is the single, canonical architecture document for the Laravel Starterkit API. The enforceable rules live in `tests/Architecture/ArchitectureTest.php` and `.ai/rules/` (they take precedence); this document must stay in sync with them. All decisions are explained directly here.
+Status: **Final**. This document is the single, canonical architecture document for the Laravel Starterkit API. The enforceable rules live in `tests/Architecture/` and `.ai/rules/` (they take precedence); this document must stay in sync with them. All decisions are explained directly here.
 
 ---
 
@@ -580,7 +580,7 @@ php artisan module:enable Blog    # or module:disable
 
 ### 6.4 Module boundaries
 
-`module.json` declares no dependencies. The allowed dependencies between modules are one architecture rule in `mortise.json` at the project root, checked by the Mortise preset in `tests/Architecture/ArchitectureTest.php`. Today IAM may use Media, and Media may use no other module. Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; everything else is internal to its module. See [.ai/rules/modules-structure.md](../.ai/rules/modules-structure.md) and [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md) for the intent.
+`module.json` declares no dependencies. The allowed dependencies between modules are one architecture rule in `mortise.json` at the project root, checked by the Mortise preset in `tests/Architecture/`. Today IAM may use Media, and Media may use no other module. Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; everything else is internal to its module. See [.ai/rules/modules-structure.md](../.ai/rules/modules-structure.md) and [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md) for the intent.
 
 ### 6.5 Private modules
 

@@ -57,7 +57,7 @@ Three tiers:
 - Local order: `composer rector` -> `composer lint` -> `composer types:check` -> `composer test` -> `composer test:profanity` (Rector refactors first, Pint formats the result, then PHPStan and Pest validate)
 - Format: `./vendor/bin/pint --dirty --format agent` (preset `laravel` + `declare_strict_types`, `strict_comparison`, `no_superfluous_elseif`, `no_useless_else`, `array_push`, `backtick_to_shell_exec`, `visibility_required`, `modernize_types_casting`; `config/database.php` excluded via `notPath`)
 - Static analysis: `./vendor/bin/phpstan analyse --memory-limit=512M` (level max, test files included via `pest-plugin-phpstan`; no baseline; `@phpstan-ignore` is not allowed except the documented ones in `tests/Expectations.php`, see `docs/testing.md`)
-- Rector: `composer rector` (`PestSetList::CODING_STYLE`, `withComposerBased(laravel: true, phpunit: true)`, PHP sets resolved from `composer.json`, `withImportNames(removeUnusedImports: true)`, `phpstan.neon` auto-loaded by Rector, prepared sets for deadCode/codeQuality/typeDeclarations/privatization/codingStyle, `SafeDeclareStrictTypesRector` for `declare(strict_types=1)`, Laravel sets incl. `LARAVEL_CODE_QUALITY`/`LARAVEL_COLLECTION`/`LARAVEL_IF_HELPERS`/`LARAVEL_TESTING`/`LARAVEL_TYPE_DECLARATIONS`, and `RemoveDumpDataDeadCodeRector` for `dd`/`dump`/`ray`), parallel with 4 processes; `composer ci:check` runs it as `rector:dry`; skips `CarbonToDateFacadeRector` (for `app/Concerns/FormatDate.php`), `tests/Architecture/ArchitectureTest.php`, and `config/database.php`
+- Rector: `composer rector` (`PestSetList::CODING_STYLE`, `withComposerBased(laravel: true, phpunit: true)`, PHP sets resolved from `composer.json`, `withImportNames(removeUnusedImports: true)`, `phpstan.neon` auto-loaded by Rector, prepared sets for deadCode/codeQuality/typeDeclarations/privatization/codingStyle, `SafeDeclareStrictTypesRector` for `declare(strict_types=1)`, Laravel sets incl. `LARAVEL_CODE_QUALITY`/`LARAVEL_COLLECTION`/`LARAVEL_IF_HELPERS`/`LARAVEL_TESTING`/`LARAVEL_TYPE_DECLARATIONS`, and `RemoveDumpDataDeadCodeRector` for `dd`/`dump`/`ray`), parallel with 4 processes; `composer ci:check` runs it as `rector:dry`; skips `CarbonToDateFacadeRector` (for `app/Concerns/FormatDate.php`) and `config/database.php`
 - Clear PHPStan cache with `phpstan clear-result-cache` (prefix `PAO_DISABLE=1` — the `laravel/pao` wrapper breaks non-analyse commands)
 - No `dd()`, `dump()`, `console.log()` in committed code
 - Production security gate: `php artisan security:check`
@@ -79,7 +79,7 @@ Three tiers:
 Some tools are invoked directly but are not listed in `require-dev`, because a declared direct dependency requires them with a hard constraint. Do not "fix" this by adding them, that only creates a second constraint to maintain.
 
 - `phpstan/phpstan` - required by `larastan/larastan` and `rector/rector`. Larastan is a PHPStan extension and cannot exist without it.
-- `pestphp/pest-plugin-arch` - required by `pestphp/pest` at `^5.0.0`. Used by `tests/Architecture/ArchitectureTest.php`.
+- `pestphp/pest-plugin-arch` - required by `pestphp/pest` at `^5.0.0`. Used by `tests/Architecture/`.
 - `pestphp/pest-plugin-mutate` - required by `pestphp/pest` at `^5.0.2`. Unused for now; mutation gates are suspended.
 
 The Pest plugins deliberately sit at mixed minor versions. That is each plugin's own release cadence, not drift. `^5.0` is the correct constraint for all of them; pinning them to a common minor would be unsatisfiable.
