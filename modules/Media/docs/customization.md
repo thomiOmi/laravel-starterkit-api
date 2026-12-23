@@ -185,7 +185,7 @@ public function registerMediaCollections(): void
 
 ## Morph map
 
-`model_type` and `uploaded_by_type` store the morph class: the alias when a morph map is configured, the FQCN otherwise. `custom_path_generators` keys match that stored value, so both forms work:
+`model_type` and `uploaded_by_type` store the morph class: the alias when a morph map is configured, the FQCN otherwise. The kit registers `user` for the IAM `User`, and a data migration normalized rows written before the map. `custom_path_generators` keys match that stored value, so both forms work:
 
 ```php
 Relation::enforceMorphMap(['member' => User::class]);

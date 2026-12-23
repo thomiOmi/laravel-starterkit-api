@@ -144,7 +144,11 @@ class Media extends Model implements MediaItem
             return false;
         }
 
-        return $modelType === $model->getMorphClass()
+        // Rows written before the morph map hold the class name, newer rows
+        // hold the alias, so both forms match.
+        $morphClass = $model->getMorphClass();
+
+        return ($modelType === $morphClass || $modelType === $model::class)
             && $modelId === (string) $key;
     }
 

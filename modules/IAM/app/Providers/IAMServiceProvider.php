@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Modules\IAM\Providers;
 
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\IAM\Models\User;
 use Nwidart\Modules\Support\ModuleServiceProvider;
+use Override;
 
 /**
  * Wires the IAM module into the framework.
@@ -31,6 +34,31 @@ class IAMServiceProvider extends ModuleServiceProvider
         EventServiceProvider::class,
         RouteServiceProvider::class,
     ];
+
+    /**
+     * Bootstrap any application services.
+     */
+    #[Override]
+    public function boot(): void
+    {
+        parent::boot();
+
+        $this->configureMorphMap();
+    }
+
+    /**
+     * Register the morph aliases stored in polymorphic columns.
+     *
+     * Aliases keep the stored values short and stable when a class is
+     * renamed. Rows written before the map existed hold class names, and a
+     * data migration normalizes them.
+     */
+    protected function configureMorphMap(): void
+    {
+        Relation::morphMap([
+            'user' => User::class,
+        ]);
+    }
 
     /**
      * Register any application services.
