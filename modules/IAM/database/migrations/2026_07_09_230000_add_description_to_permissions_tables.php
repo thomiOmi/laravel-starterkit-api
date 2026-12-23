@@ -29,13 +29,12 @@ return new class extends Migration
     }
 
     /**
-     * @return array{permissions: string, roles: string}
+     * @return array{permissions: string}
      */
     private function tableNames(): array
     {
         return [
             'permissions' => config()->string('permission.table_names.permissions', 'permissions'),
-            'roles'       => config()->string('permission.table_names.roles', 'roles'),
         ];
     }
 };

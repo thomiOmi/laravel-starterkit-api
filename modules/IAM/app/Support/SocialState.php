@@ -38,10 +38,11 @@ final readonly class SocialState
      */
     public static function create(string $action, array $payload = []): string
     {
+        // The payload goes first so it cannot override the action or expiry.
         $state = Crypt::encryptString(json_encode([
+            ...$payload,
             'action' => $action,
             'exp'    => now()->addMinutes(self::TTL_MINUTES)->getTimestamp(),
-            ...$payload,
         ], JSON_THROW_ON_ERROR));
 
         cookie()->queue(cookie(

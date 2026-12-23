@@ -15,6 +15,9 @@ use Modules\IAM\Payloads\V1\PermissionPayload;
 
 final class PermissionRequest extends FormRequest
 {
+    /** The route permission, resolved once for both authorize() and rules(). */
+    private ?Model $targetPermission = null;
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -34,19 +37,10 @@ final class PermissionRequest extends FormRequest
             return $user->can('create', $permissionModel);
         }
 
-        $permissionId = $this->route('permission');
+        $permission = $this->targetPermission();
 
-        if (is_string($permissionId)) {
-            /** @var class-string<Model> $permissionModel */
-            $permissionModel = config()->string('permission.models.permission');
-            /** @var Model $permission */
-            $permission = $permissionModel::query()->findOrFail($permissionId);
-
+        if ($permission instanceof Model) {
             return $user->can('update', $permission);
-        }
-
-        if ($permissionId instanceof Model) {
-            return $user->can('update', $permissionId);
         }
 
         return $user->can(PermissionEnum::PermissionEdit->value);
@@ -57,22 +51,14 @@ final class PermissionRequest extends FormRequest
      */
     public function rules(): array
     {
-        $permissionId = $this->route('permission');
-        $currentName = null;
-
-        if ($permissionId instanceof Model) {
-            $currentName = $permissionId->getAttribute('name');
-        } elseif (is_string($permissionId)) {
-            /** @var class-string<Model> $permissionModel */
-            $permissionModel = config()->string('permission.models.permission');
-            $currentName = $permissionModel::query()->find($permissionId)?->getAttribute('name');
-        }
+        $permission = $this->targetPermission();
+        $currentName = $permission?->getAttribute('name');
 
         $nameRules = [
             'required',
             'string',
             'max:255',
-            Rule::unique('permissions', 'name')->ignore($permissionId),
+            Rule::unique('permissions', 'name')->ignore($permission),
         ];
 
         // Canonical names are code contracts; keep the current name but reject any rename.
@@ -96,5 +82,25 @@ final class PermissionRequest extends FormRequest
     public function payload(): PermissionPayload
     {
         return PermissionPayload::fromRequest($this);
+    }
+
+    /**
+     * Resolve the route permission once, memoized for authorize() and rules().
+     */
+    private function targetPermission(): ?Model
+    {
+        if ($this->targetPermission instanceof Model) {
+            return $this->targetPermission;
+        }
+
+        $permission = $this->route('permission');
+
+        if (is_string($permission)) {
+            /** @var class-string<Model> $permissionModel */
+            $permissionModel = config()->string('permission.models.permission');
+            $permission = $permissionModel::query()->findOrFail($permission);
+        }
+
+        return $this->targetPermission = $permission instanceof Model ? $permission : null;
     }
 }

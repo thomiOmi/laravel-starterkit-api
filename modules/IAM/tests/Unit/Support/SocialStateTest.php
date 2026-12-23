@@ -39,6 +39,15 @@ describe('SocialState', function (): void {
             ->toThrow(InvalidArgumentException::class, __('validation.social_state_invalid'));
     });
 
+    it('keeps the action and expiry authoritative over the payload', function (): void {
+        $state = SocialState::create('login', ['action' => 'link', 'exp' => '1']);
+
+        $payload = SocialState::verify($state, $state);
+
+        expect($payload['action'])->toBe('login')
+            ->and($payload['exp'])->toBeGreaterThan(now()->getTimestamp());
+    });
+
     it('rejects an expired state', function (): void {
         Date::setTestNow(Date::parse('2026-01-01 12:00:00'));
         $state = SocialState::create('login');

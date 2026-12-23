@@ -18,7 +18,7 @@ final readonly class RegisterController extends Controller
     ) {}
 
     /**
-     * @return SuccessResponse<array{user: UserResource, access_token: string, token_type: string}>
+     * @return SuccessResponse<array{user: UserResource, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}>
      */
     public function __invoke(RegisterRequest $request): SuccessResponse
     {
@@ -34,6 +34,8 @@ final readonly class RegisterController extends Controller
                 'user'         => new UserResource($result['user']),
                 'access_token' => $result['access_token'],
                 'token_type'   => $result['token_type'],
+                'expires_at'   => $result['expires_at'],
+                'expires_in'   => $result['expires_in'],
             ],
             title: 'Created',
             detail: __('iam::auth.register_success'),

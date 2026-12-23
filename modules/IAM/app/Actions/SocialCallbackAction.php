@@ -6,6 +6,7 @@ namespace Modules\IAM\Actions;
 
 use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -16,13 +17,14 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Modules\IAM\Models\SocialAccount;
 use Modules\IAM\Models\User;
 use Modules\IAM\Services\UserAuthorizationService;
+use Modules\IAM\Support\SocialProviders;
 use Modules\IAM\Support\SocialState;
 use Throwable;
 
 final readonly class SocialCallbackAction
 {
-    /** @var array<int, string> */
-    private const array ALLOWED_PROVIDERS = ['google', 'github'];
+    /** Providers supported by the social flow, shared with the other actions. */
+    private const array ALLOWED_PROVIDERS = SocialProviders::ALLOWED;
 
     public function __construct(
         private UserAuthorizationService $authorization,
@@ -110,12 +112,18 @@ final readonly class SocialCallbackAction
             throw new InvalidArgumentException(__('validation.social_account_exists'));
         }
 
-        SocialAccount::query()->create([
-            'user_id'     => $user->id,
-            'provider'    => $provider,
-            'provider_id' => $socialUser->getId(),
-            'avatar'      => $socialUser->getAvatar(),
-        ]);
+        try {
+            SocialAccount::query()->create([
+                'user_id'     => $user->id,
+                'provider'    => $provider,
+                'provider_id' => $socialUser->getId(),
+                'avatar'      => $socialUser->getAvatar(),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // Another request linked the same provider to this user between
+            // the check above and this insert.
+            throw new InvalidArgumentException(__('validation.social_account_exists'));
+        }
 
         return $user;
     }
