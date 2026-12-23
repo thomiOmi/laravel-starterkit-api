@@ -30,10 +30,10 @@ use function Nwidart\Larch\larch;
 |--------------------------------------------------------------------------
 |
 | Resolved at collection time from the modules directory itself:
-| base_path() is not available yet, and config('modules.paths.modules') is
-| overridden to tests/Fixtures by module tooling tests. Modules that are on
-| disk but disabled (for example a private module) are included on purpose,
-| because the kit's static tools scan them too.
+| base_path() is not available yet, and module tooling tests point
+| config('modules.paths.modules') at a per-worker temp root. Modules that
+| are on disk but disabled (for example a private module) are included on
+| purpose, because the kit's static tools scan them too.
 |
 */
 
@@ -925,6 +925,13 @@ arch('queued jobs define tries and timeout')
     ->expect(larch()->jobs()->queued())
     // @phpstan-ignore method.notFound
     ->toDefine('tries', 'timeout');
+
+// Listeners of our own events must be queued. Framework listeners are out of
+// scope: the email verification listener is not queued and is not ours.
+arch('listeners are queued')
+    ->expect(larch()->listenersOf('App\Events\*', 'Modules\*\Events\*'))
+    // @phpstan-ignore method.notFound
+    ->toBeQueued();
 
 /*
 |--------------------------------------------------------------------------
