@@ -92,4 +92,12 @@ class MediaBuilder extends BaseQueryBuilder
 
         return $this;
     }
+
+    /**
+     * Order media by their position in the collection.
+     */
+    public function ordered(): static
+    {
+        return $this->orderBy('order_column')->oldest();
+    }
 }

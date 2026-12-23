@@ -9,11 +9,9 @@ use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
-use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseEloquentBuilder;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -784,19 +782,6 @@ class Media extends Model implements MediaItem
                 $model->file_name = $model->name.'.'.$ext;
             }
         });
-    }
-
-    /**
-     * Scope a query to ordered media.
-     *
-     * @param Builder<static> $query
-     *
-     * @return Builder<static>
-     */
-    #[Scope]
-    protected function ordered($query): Builder
-    {
-        return $query->orderBy('order_column')->oldest();
     }
 
     /**
