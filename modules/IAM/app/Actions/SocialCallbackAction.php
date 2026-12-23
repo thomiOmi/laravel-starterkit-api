@@ -33,6 +33,8 @@ final readonly class SocialCallbackAction
      * link or create the account, and mint an access token.
      *
      *
+     * @param string|null $browserState The state cookie sent by the browser.
+     *
      * @throws InvalidArgumentException When the provider is unsupported or
      *                                  the state cannot be verified.
      * @throws ValidationException      When the resolved account is not allowed to authenticate.
@@ -40,13 +42,13 @@ final readonly class SocialCallbackAction
      *
      * @return array{user: User, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}
      */
-    public function handle(string $provider, string $state, string $ipAddress, ?string $userAgent): array
+    public function handle(string $provider, string $state, ?string $browserState, string $ipAddress, ?string $userAgent): array
     {
         if (! in_array($provider, self::ALLOWED_PROVIDERS, true)) {
             throw new InvalidArgumentException(__('validation.social_provider_invalid'));
         }
 
-        $payload = SocialState::verify($state);
+        $payload = SocialState::verify($state, $browserState);
 
         /** @var AbstractProvider $driver */
         $driver = Socialite::driver($provider);

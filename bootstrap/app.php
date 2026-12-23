@@ -13,6 +13,7 @@ use App\Http\Middleware\SetLocale;
 use App\Http\Responses\ProblemResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -57,6 +58,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(SetLocale::class);
         $middleware->prependToGroup('api', AddTraceId::class);
         $middleware->prependToGroup('api', AddSecurityHeaders::class);
+        // The API sets the OAuth state-binding cookie, and Laravel only sends
+        // queued cookies through the web group by default.
+        $middleware->appendToGroup('api', AddQueuedCookiesToResponse::class);
 
         $middleware->redirectGuestsTo(null);
 

@@ -42,6 +42,8 @@ Seeded roles: `super-admin` (Gate::before bypass), `admin` (full CRUD), `user` (
 **Google:** https://console.cloud.google.com/apis/credentials → OAuth 2.0 Client ID → Authorized redirect `http://localhost:8000/api/v1/auth/social/google/callback`
 **GitHub:** https://github.com/settings/developers → OAuth Apps → Callback `http://localhost:8000/api/v1/auth/social/github/callback`
 
+**State binding:** the redirect and link endpoints set an HttpOnly `social_state` cookie, and the callback only accepts a `state` query parameter that matches it. The browser must send that cookie on the callback, so start the flow and complete it in the same browser. A cross-origin frontend must call the redirect endpoint with credentials (for example `credentials: 'include'` in fetch) so the cookie is stored.
+
 Add to `.env`:
 ```env
 GOOGLE_CLIENT_ID=xxx

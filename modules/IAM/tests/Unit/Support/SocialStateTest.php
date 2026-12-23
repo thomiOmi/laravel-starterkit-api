@@ -11,7 +11,7 @@ describe('SocialState', function (): void {
     it('round-trips a login state', function (): void {
         $state = SocialState::create('login');
 
-        $payload = SocialState::verify($state);
+        $payload = SocialState::verify($state, $state);
 
         expect($payload['action'])->toBe('login');
     });
@@ -19,10 +19,24 @@ describe('SocialState', function (): void {
     it('round-trips a link state with the target user id', function (): void {
         $state = SocialState::create('link', ['user_id' => '01USER']);
 
-        $payload = SocialState::verify($state);
+        $payload = SocialState::verify($state, $state);
 
         expect($payload)->toHaveKey('user_id', '01USER')
             ->and($payload['action'])->toBe('link');
+    });
+
+    it('rejects a state presented by another browser', function (): void {
+        $state = SocialState::create('login');
+
+        expect(fn (): array => SocialState::verify($state, 'another-browser-state'))
+            ->toThrow(InvalidArgumentException::class, __('validation.social_state_invalid'));
+    });
+
+    it('rejects a state without a browser cookie', function (): void {
+        $state = SocialState::create('login');
+
+        expect(fn (): array => SocialState::verify($state, null))
+            ->toThrow(InvalidArgumentException::class, __('validation.social_state_invalid'));
     });
 
     it('rejects an expired state', function (): void {
@@ -30,14 +44,14 @@ describe('SocialState', function (): void {
         $state = SocialState::create('login');
         Date::setTestNow(Date::parse('2026-01-01 12:10:01'));
 
-        expect(fn (): array => SocialState::verify($state))
+        expect(fn (): array => SocialState::verify($state, $state))
             ->toThrow(InvalidArgumentException::class, __('validation.social_state_expired'));
 
         Date::setTestNow();
     });
 
     it('rejects tampered or garbage tokens', function (string $bad): void {
-        expect(fn (): array => SocialState::verify($bad))
+        expect(fn (): array => SocialState::verify($bad, $bad))
             ->toThrow(InvalidArgumentException::class, __('validation.social_state_invalid'));
     })->with([
         'random text' => 'not-a-token',

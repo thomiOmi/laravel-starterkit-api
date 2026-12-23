@@ -52,7 +52,8 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         $provider->shouldReceive('stateless->user')->andReturn($socialUser);
         Socialite::shouldReceive('driver')->with('google')->andReturn($provider);
 
-        $response = $this->getJson("/api/v1/auth/social/google/callback?state={$state}");
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
 
         assertSuccessResponse($response, 200);
         expect($response->json('data.user.email'))->toBe('social@example.com')
@@ -80,7 +81,8 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         assertProblemResponse($loginResponse, 422, 'validation');
 
         $oauthState = SocialState::create('login');
-        $response = $this->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $oauthState)
+            ->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
 
         assertProblemResponse($response, 422, 'validation');
         expect($response->json('detail'))->toBe($loginResponse->json('detail'))
@@ -101,7 +103,8 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         mockSocialiteUserForCallback('google', 'google-banned-email-match', $user->email);
 
         $oauthState = SocialState::create('login');
-        $response = $this->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $oauthState)
+            ->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
 
         assertProblemResponse($response, 422, 'validation');
 
@@ -122,7 +125,8 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         mockSocialiteUserForCallback('google', 'google-banned-link', 'banned-link@example.com');
 
         $oauthState = SocialState::create('link', ['user_id' => $user->id]);
-        $response = $this->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $oauthState)
+            ->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
 
         assertProblemResponse($response, 422, 'validation');
 
@@ -141,7 +145,8 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         mockSocialiteUserForCallback('google', 'google-pending-email-match', $user->email);
 
         $oauthState = SocialState::create('login');
-        $response = $this->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $oauthState)
+            ->getJson("/api/v1/auth/social/google/callback?state={$oauthState}");
 
         assertSuccessResponse($response, 200);
 
@@ -159,7 +164,10 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
 
         mockSocialiteUserForCallback('google', 'google-deleted-email', 'deleted-email@example.com');
 
-        $response = $this->getJson('/api/v1/auth/social/google/callback?state='.SocialState::create('login'));
+        $state = SocialState::create('login');
+
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
 
         assertProblemResponse($response, 422, 'validation');
         expect(User::withTrashed()->where('email', 'deleted-email@example.com')->count())->toBe(1)
@@ -173,10 +181,31 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
 
         mockSocialiteUserForCallback('google', $providerId, $user->email);
 
-        $response = $this->getJson('/api/v1/auth/social/google/callback?state='.SocialState::create('login'));
+        $state = SocialState::create('login');
+
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
 
         assertProblemResponse($response, 422, 'validation');
         expect($response->json('data.access_token'))->toBeNull();
+    });
+
+    it('rejects a callback without the browser state cookie', function (): void {
+        $state = SocialState::create('login');
+
+        $response = $this->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertProblemResponse($response, 400);
+    });
+
+    it('rejects a callback whose state belongs to another browser', function (): void {
+        $state = SocialState::create('login');
+        $otherBrowserState = SocialState::create('login');
+
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $otherBrowserState)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertProblemResponse($response, 400);
     });
 
     it('rejects invalid state', function (): void {
