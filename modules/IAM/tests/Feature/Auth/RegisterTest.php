@@ -33,7 +33,8 @@ describe('POST /api/v1/auth/register', function (): void {
         assertSuccessResponse($response, 201);
         expect($response->json('data.user.email'))->toBe('jane@example.com')
             ->and($response->json('data.user.roles'))->toContain(RoleEnum::User->value)
-            ->and($response->json('data.access_token'))->not->toBeEmpty();
+            ->and($response->json('data.access_token'))->not->toBeEmpty()
+            ->and($response->json('data'))->toHaveKeys(['expires_at', 'expires_in']);
 
         Event::assertDispatched(Registered::class);
     });

@@ -38,7 +38,7 @@ describe('UserBuilder', function (): void {
         $exact = $reflection->getProperty('exactMatchColumns')->getValue($instance);
 
         expect($sorts)->toContain('name', 'email', 'created_at')
-            ->and($fields)->toContain('id', 'name', 'email', 'avatar')
+            ->and($fields)->toContain('id', 'name', 'email', 'avatar', 'status')
             ->and($searchable)->toContain('name', 'email')
             ->and($exact)->toContain('status');
     });

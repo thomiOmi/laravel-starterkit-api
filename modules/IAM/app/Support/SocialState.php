@@ -19,11 +19,17 @@ use JsonException;
  */
 final readonly class SocialState
 {
+    /** Browser cookie that binds a state token to the client that started the flow. */
+    public const string COOKIE_NAME = 'social_state';
+
     /** Minutes a state token stays valid. */
     private const int TTL_MINUTES = 10;
 
     /**
-     * Create a signed state token.
+     * Create a signed state token and bind it to the browser.
+     *
+     * The token is double-submitted in an HttpOnly cookie, so a callback URL
+     * opened in another browser cannot complete the flow (login CSRF).
      *
      * @param array<string, string> $payload The payload to embed.
      *
@@ -32,23 +38,40 @@ final readonly class SocialState
      */
     public static function create(string $action, array $payload = []): string
     {
-        return Crypt::encryptString(json_encode([
+        // The payload goes first so it cannot override the action or expiry.
+        $state = Crypt::encryptString(json_encode([
+            ...$payload,
             'action' => $action,
             'exp'    => now()->addMinutes(self::TTL_MINUTES)->getTimestamp(),
-            ...$payload,
         ], JSON_THROW_ON_ERROR));
+
+        cookie()->queue(cookie(
+            name: self::COOKIE_NAME,
+            value: $state,
+            minutes: self::TTL_MINUTES,
+            httpOnly: true,
+            sameSite: 'lax',
+        ));
+
+        return $state;
     }
 
     /**
-     * Verify a state token and return its payload.
+     * Verify a state token against the browser cookie and return its payload.
      *
+     * @param string|null $browserState The state cookie sent by the browser.
      *
-     * @throws InvalidArgumentException When the token is invalid or expired.
+     * @throws InvalidArgumentException When the token is invalid, expired,
+     *                                  or belongs to another browser.
      *
      * @return array{action: string, user_id?: string, exp: int}
      */
-    public static function verify(string $state): array
+    public static function verify(string $state, ?string $browserState): array
     {
+        if ($browserState === null || ! hash_equals($state, $browserState)) {
+            throw new InvalidArgumentException(__('validation.social_state_invalid'));
+        }
+
         try {
             $payload = json_decode((string) Crypt::decryptString($state), true, 512, JSON_THROW_ON_ERROR);
         } catch (DecryptException|JsonException) {

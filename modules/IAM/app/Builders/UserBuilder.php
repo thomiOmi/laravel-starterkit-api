@@ -35,6 +35,7 @@ class UserBuilder extends BaseQueryBuilder
         'name',
         'email',
         'avatar',
+        'status',
         'email_verified_at',
         'created_at',
         'updated_at',

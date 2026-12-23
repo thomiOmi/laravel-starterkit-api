@@ -20,15 +20,12 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->enum('status', UserStatusEnum::cases())->default(UserStatusEnum::Pending->value);
             $table->string('password')->nullable();
-            $table->string('provider')->nullable();
-            $table->string('provider_id')->nullable();
             $table->string('avatar')->nullable();
             $table->rememberToken();
             $table->timestamp('email_verified_at')->nullable();
             $table->timestamps();
             $table->softDeletes();
 
-            $table->index(['provider', 'provider_id']);
             $table->index('deleted_at');
             $table->index('created_at');
         });
