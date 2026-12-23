@@ -169,7 +169,7 @@ return [
             'rules' => ['path' => 'app/Rules', 'generate' => false],
             'services' => ['path' => 'app/Services', 'generate' => false],
             'scopes' => ['path' => 'app/Models/Scopes', 'generate' => false],
-            // Public cross-module seam (ADR-0045): generate traits under app/Traits.
+            // Public cross-module surface (ADR-0052): generate traits under app/Traits.
             'traits' => ['path' => 'app/Traits', 'generate' => false],
 
             // app/Http/

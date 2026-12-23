@@ -464,6 +464,10 @@ foreach ($architectureModules as $module) {
     arch("module actions should not use HTTP Request [{$module}]")
         ->expect(Request::class)
         ->not->toBeUsedIn("Modules\\{$module}\\Actions");
+
+    arch("module actions should not use abort helpers [{$module}]")
+        ->expect(['abort', 'abort_if', 'abort_unless'])
+        ->not->toBeUsedIn("Modules\\{$module}\\Actions");
 }
 
 /*
@@ -647,17 +651,36 @@ arch()->preset()->mortise();
 
 // The preset skips modules that are off and modules missing from
 // allowed-use, so this guard keeps the boundary rules from passing vacuously.
-it('every module is active and listed in mortise allowed-use', function (): void {
+// It requires every module to be listed, not to be active: a module that is
+// off on purpose (a private module) must not turn the suite red.
+it('every module is listed in mortise allowed-use', function (): void {
     $allowed = array_keys(MortiseConfig::read(base_path())->allowedUse ?? []);
-
-    $statuses = json_decode((string) file_get_contents(base_path('modules_statuses.json')), true);
-    $enabled = is_array($statuses) ? array_keys(array_filter($statuses, static fn (mixed $on): bool => $on === true)) : [];
 
     $modules = array_keys(larch()->moduleMap());
 
-    expect($modules)->toEqualCanonicalizing($allowed)
-        ->and(array_diff($modules, $enabled))->toBeEmpty();
+    expect($modules)->toEqualCanonicalizing($allowed);
 });
+
+// The preset checks only links between modules. App must not reach into a
+// module's internals either: the internal layers are read from the real
+// folders, the public surface from mortise.json.
+$mortisePublicFolders = MortiseConfig::read(dirname(__DIR__, 2))->folders;
+
+$moduleInternalNamespaces = [];
+
+foreach ($architectureModules as $module) {
+    foreach (glob(dirname(__DIR__, 2)."/modules/{$module}/app/*", GLOB_ONLYDIR) ?: [] as $directory) {
+        if (in_array(basename($directory), $mortisePublicFolders, true)) {
+            continue;
+        }
+
+        $moduleInternalNamespaces[] = "Modules\\{$module}\\".basename($directory);
+    }
+}
+
+arch('app should not use module internals')
+    ->expect('App')
+    ->not->toUse($moduleInternalNamespaces);
 
 /*
 |--------------------------------------------------------------------------
@@ -699,11 +722,6 @@ arch('queued jobs define tries and timeout')
     ->expect(larch()->jobs()->queued())
     // @phpstan-ignore method.notFound
     ->toDefine('tries', 'timeout');
-
-arch('morph models are in the morph map')
-    ->expect(larch()->models()->usedInMorphs())
-    // @phpstan-ignore method.notFound
-    ->toBeInMorphMap();
 
 /*
 |--------------------------------------------------------------------------

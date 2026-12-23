@@ -49,13 +49,14 @@ This directory records architecture decisions (ADR) for the Laravel Starterkit A
 | [0042](0042-tenancy-deferred-organization-module-removed.md) | Tenancy Deferred: Organization Module Removed | Accepted | 2026-10-19 | architecture |
 | [0043](0043-scramble-generates-the-openapi-document.md) | Scramble Generates the OpenAPI Document | Superseded by ADR-0048 | 2026-10-19 | - |
 | [0044](0044-adopter-target-and-customization-points.md) | Adopter Target and Customization Points | Proposed | 2026-10-26 | - |
-| [0045](0045-module-boundaries.md) | Module Boundaries | Accepted | 2026-11-07 | architecture |
+| [0045](0045-module-boundaries.md) | Module Boundaries | Superseded by ADR-0052 | 2026-11-07 | architecture |
 | [0046](0046-wrapper-classification.md) | First-Party Wrapper Classification (G2) | Accepted | 2026-11-23 | - |
 | [0047](0047-media-readiness-decisions.md) | Media Readiness Decisions for 1.0.0 | Accepted | 2026-11-25 | media |
 | [0048](0048-remove-scramble.md) | Remove Scramble for 1.0.0 | Accepted | 2026-12-02 | - |
 | [0049](0049-module-policies-use-policy-attribute.md) | Module Policies Bound with #[UsePolicy] | Accepted | 2026-12-08 | architecture |
 | [0050](0050-single-action-controllers.md) | Single-Action Controllers | Accepted | 2026-12-12 | - |
 | [0051](0051-first-party-media-library.md) | First-Party Media Library as a Starterkit Feature | Accepted | 2026-12-15 | media |
+| [0052](0052-module-boundaries-follow-mortisejson.md) | Module boundaries follow mortise.json | Accepted | 2026-12-23 | architecture |
 <!-- adr-index:end -->
 
 ## Process

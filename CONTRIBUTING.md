@@ -55,7 +55,7 @@ A pre-commit hook runs `composer lint:staged` automatically.
 
 - Create a module with `php artisan module:make`; see `docs/module-generator.md`.
 - Modules are self-contained under `modules/{Module}/` and activated via `php artisan module:enable` (status in `modules_statuses.json`). Do not register module routes, models, or migrations in the shared `app/` or `routes/` areas.
-- A module may depend on another module only when it declares the dependency in `module.json` `requires`, and the graph must be acyclic (ADR-0045). Cross-module references are allowed only to the public seams `Contracts`, `Models`, `Concerns`/`Traits` (legacy), and `Rules`; every other layer is internal. Media must not import IAM. Today IAM requires Media.
+- The module boundary rules live in `mortise.json` and are checked by the Mortise preset (ADR-0052). A module may use another only as `allowed-use` permits, with no cycles, and cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`. Every other layer is internal. Media must not import IAM. Today IAM may use Media, and Media may use no other module.
 - Read `.ai/rules/` before creating or editing module code; conventions are settled there.
 
 ## Documentation

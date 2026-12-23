@@ -4,7 +4,7 @@ Step-by-step guide for someone who forks or clones the kit to build an API produ
 
 ## 1. Who this is for and the adoption model
 
-This guide is for adopters, not for end users of an API. The adoption model is **copy once**: after a fork or clone the code belongs to the adopter, and the kit does not promise upstream upgrades that merge cleanly. That position is recorded in [ADR-0044](adr/0044-adopter-target-and-customization-points.md), which is still **Proposed**, so treat it as provisional until a real vertical proves the stable surface. Module boundaries and the public seams are decided in [ADR-0045](adr/0045-module-boundaries.md).
+This guide is for adopters, not for end users of an API. The adoption model is **copy once**: after a fork or clone the code belongs to the adopter, and the kit does not promise upstream upgrades that merge cleanly. That position is recorded in [ADR-0044](adr/0044-adopter-target-and-customization-points.md), which is still **Proposed**, so treat it as provisional until a real vertical proves the stable surface. Module boundaries and the public surface are decided in [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md).
 
 ## 2. Install and first run
 
@@ -85,7 +85,7 @@ Modules do not declare dependencies in `module.json`. The boundary rules live in
 }
 ```
 
-Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; everything else is internal to its module ([ADR-0045](adr/0045-module-boundaries.md)). Today IAM uses Media, and Media uses no other module. The one accepted exception, IAM's `User` model using the Media model, is recorded in `larch-baseline.json`.
+Cross-module references are allowed only into the public surface `Contracts`, `Traits`, `Concerns`, and `Rules`; everything else is internal to its module ([ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md)). Today IAM uses Media, and Media uses no other module. The one accepted exception, IAM's `User` model using the Media model, is recorded in `larch-baseline.json`.
 
 ## 5. Seeding
 
@@ -113,7 +113,7 @@ Generated modules do use the fallback name, so `module:seed {Module}` works for 
 
 ## 6. Permissions and roles for a new module
 
-Shared vocabulary lives in `app/` ([ADR-0007](adr/0007-iam-enums-in-app.md), [ADR-0045](adr/0045-module-boundaries.md)). Permissions are cases of `App\Enums\PermissionEnum` and roles are cases of `App\Enums\RoleEnum`.
+Shared vocabulary lives in `app/` ([ADR-0007](adr/0007-iam-enums-in-app.md), [ADR-0052](adr/0052-module-boundaries-follow-mortisejson.md)). Permissions are cases of `App\Enums\PermissionEnum` and roles are cases of `App\Enums\RoleEnum`.
 
 `Modules\IAM\Database\Seeders\IAMSeeder` creates one permission row for every `PermissionEnum` case, gives the `admin` role every permission, and grants the `user` role only what the seeder explicitly grants (read the seeder for the current list). To add a permission:
 
@@ -140,7 +140,7 @@ A private module is kept on disk, added to `.gitignore`, and left disabled in `m
 | Tool | Behavior with a disabled, gitignored module |
 |---|---|
 | Pest | Its tests still run: the `Modules` suite globs `modules/*/tests`. |
-| ArchitectureTest | Path-based tests scan it; an illegal cross-module import is reported. |
+| ArchitectureTest | Path-based rules scan it. The Mortise boundary check skips it while it is off, and it must still be listed in `mortise.json` allowed-use. |
 | PHPStan | It is analyzed; errors inside it are reported. |
 | Rector | Dry-run proposes changes inside it. |
 | Pint | Its files are checked and reported. |
@@ -148,7 +148,7 @@ A private module is kept on disk, added to `.gitignore`, and left disabled in `m
 | `php artisan route:list` | Its routes are not loaded while it is disabled. |
 | Composer autoload | Its classes are still loadable (the merge plugin registers its PSR-4 prefixes). |
 
-Warning: `.gitignore` only affects version control. A private module that is present locally is tested and analyzed locally even when CI (without the folder) never sees it. If it must not run, remove it from disk or adjust the tool paths; do not rely on the ignore entry. Its migrations and routes only apply when it is enabled.
+Warning: `.gitignore` only affects version control. A private module that is present locally is tested and analyzed locally even when CI (without the folder) never sees it. If it must not run, remove it from disk or adjust the tool paths; do not rely on the ignore entry. Its migrations and routes only apply when it is enabled. While it is disabled the Mortise preset does not check its imports, so enable it locally when you change its boundary code.
 
 ## 9. Where to go next
 

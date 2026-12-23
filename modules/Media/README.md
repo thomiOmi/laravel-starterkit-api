@@ -29,7 +29,7 @@ The file count changes often; list the directory (`modules/Media/app`) instead o
 
 ## Public seams and owner usage
 
-Cross-module references are allowed only into `Contracts`, `Models`, `Traits`, `Concerns`, and `Rules` (ADR-0045; `Traits` stays allowed as a legacy seam).
+Cross-module references are allowed only into `Contracts`, `Traits`, `Concerns`, and `Rules` (ADR-0052).
 
 - `HasMedia` contract: morph relation `media()`, fluent `addMedia()` (uploaded file or path), `addMediaFromDisk()`, `addMediaFromRequest()`, `addMediaFromUrl()`, `addMediaFromBase64()`, `addMediaFromStream()`, `addMediaFromString()`, `copyMedia()`, reads `getMedia()` (including `'*'`), `getFirstMedia()`, `getLastMedia()`, `loadMedia()`, URL helpers `getFirstMediaUrl()`/`getLastMediaUrl()` with collection fallbacks, ordering `reorderMedia()`, lifecycle `deletePreservingMedia()`, model registration hooks.
 - `InteractsWithMedia` implements the contract: all of the above plus `getFirstMediaPath()`, `getFirstMediaSignedUrl()`, `clearMediaCollection()`, `clearMediaCollectionExcept()`, `registerMediaCollections()`, `registerMediaConversions()`, `addMediaCollection()`, `addMediaConversion()`. Owners may declare `public bool $registerMediaConversionsUsingModelInstance = true` to let definitions read the persisted owner's attributes (at the cost of one owner query per resolution). Definitions are built statelessly on every call.
@@ -37,7 +37,7 @@ Cross-module references are allowed only into `Contracts`, `Models`, `Traits`, `
 
 Owner example: `User` implements the contract and uses the trait. It registers a single-file public `avatars` collection accepting image types and a `default` collection, plus `thumbnail` 320x320 cover webp q80 and `medium` width 1024 webp q85 for avatars and default.
 
-Boundary rule: Media must not import IAM (ADR-0045). No production file under `modules/Media` references `Modules\IAM`.
+Boundary rule: Media must not import IAM (ADR-0052). No production file under `modules/Media` references `Modules\IAM`.
 
 ## Storage and URLs
 
@@ -133,4 +133,4 @@ Module tests live under `tests/Feature` and `tests/Unit` only. Feature tests are
 - [ADR-0039: Path generator owns the original path only (superseded by ADR-0040)](../../docs/adr/0039-media-path-generator-owns-original-path-only.md)
 - [ADR-0040: Path generator owns derivative directories](../../docs/adr/0040-media-path-generator-owns-derivative-directories.md)
 - [ADR-0041: Upload original resolves through the path generator](../../docs/adr/0041-upload-original-writes-through-path-generator.md)
-- [ADR-0045: Module boundaries](../../docs/adr/0045-module-boundaries.md)
+- [ADR-0052: Module boundaries follow mortise.json](../../docs/adr/0052-module-boundaries-follow-mortisejson.md)
