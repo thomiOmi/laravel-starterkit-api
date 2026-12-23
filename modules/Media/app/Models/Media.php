@@ -19,10 +19,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Number;
-use InvalidArgumentException;
-use League\Flysystem\Local\LocalFilesystemAdapter;
 use Modules\Media\Builders\MediaBuilder;
 use Modules\Media\Contracts\ConversionDefinition;
 use Modules\Media\Contracts\HasMedia;
@@ -36,7 +33,7 @@ use Modules\Media\Policies\MediaPolicy;
 use Modules\Media\Services\MediaTransferService;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
-use Modules\Media\Support\PathGenerator\MediaPathGenerator;
+use Modules\Media\Support\PathGenerator\MediaPathResolver;
 use RuntimeException;
 
 /**
@@ -381,17 +378,7 @@ class Media extends Model implements MediaItem
      */
     public function getUrl(?string $conversion = null): ?string
     {
-        if (! $this->isPublic()) {
-            return null;
-        }
-
-        $url = resolve(MediaManager::class)->urlGenerator()->getUrl($this, $conversion ?? '');
-
-        if ($url === null) {
-            return null;
-        }
-
-        return $this->versionedUrl($url);
+        return (new MediaPathResolver($this))->getUrl($conversion);
     }
 
     /**
@@ -404,21 +391,7 @@ class Media extends Model implements MediaItem
      */
     public function signedUrl(?int $ttlMinutes = null, string $conversion = ''): string
     {
-        $ttlMinutes ??= config()->integer('media.urls.temporary_lifetime', 10);
-
-        if ($conversion !== '') {
-            return (string) URL::temporarySignedRoute(
-                'api.v1.media.file.conversion',
-                now()->addMinutes($ttlMinutes),
-                ['media' => $this->getKey(), 'conversion' => $conversion],
-            );
-        }
-
-        return (string) URL::temporarySignedRoute(
-            'api.v1.media.file',
-            now()->addMinutes($ttlMinutes),
-            ['media' => $this->getKey()],
-        );
+        return (new MediaPathResolver($this))->signedUrl($ttlMinutes, $conversion);
     }
 
     /**
@@ -431,7 +404,7 @@ class Media extends Model implements MediaItem
      */
     public function getTemporaryUrl(DateTimeInterface $expiration, string $conversion = ''): string
     {
-        return resolve(MediaManager::class)->urlGenerator()->getTemporaryUrl($this, $expiration, $conversion);
+        return (new MediaPathResolver($this))->getTemporaryUrl($expiration, $conversion);
     }
 
     /**
@@ -447,9 +420,7 @@ class Media extends Model implements MediaItem
      */
     public function getFullUrl(?string $conversion = null): ?string
     {
-        $url = $this->getUrl($conversion);
-
-        return $url === null ? null : url($url);
+        return (new MediaPathResolver($this))->getFullUrl($conversion);
     }
 
     /**
@@ -461,11 +432,7 @@ class Media extends Model implements MediaItem
      */
     public function getPath(?string $conversion = null): ?string
     {
-        if ($conversion === null || $conversion === '') {
-            return $this->resolvePathGenerator()->getPath($this);
-        }
-
-        return $this->conversionPath($conversion);
+        return (new MediaPathResolver($this))->getPath($conversion);
     }
 
     /**
@@ -476,9 +443,7 @@ class Media extends Model implements MediaItem
      */
     public function getConversionsDisk(): string
     {
-        return is_string($this->conversions_disk) && $this->conversions_disk !== ''
-            ? $this->conversions_disk
-            : $this->disk;
+        return (new MediaPathResolver($this))->getConversionsDisk();
     }
 
     /**
@@ -494,21 +459,7 @@ class Media extends Model implements MediaItem
      */
     public function getAbsolutePath(?string $conversion = null): string
     {
-        $path = $this->getPath($conversion);
-
-        throw_if($path === null || $path === '', RuntimeException::class, 'Media path is missing.');
-
-        $disk = Storage::disk($conversion === null || $conversion === ''
-            ? $this->disk
-            : $this->getConversionsDisk());
-
-        throw_unless(
-            $disk->getAdapter() instanceof LocalFilesystemAdapter,
-            RuntimeException::class,
-            'The media disk has no local filesystem path.',
-        );
-
-        return $disk->path($path);
+        return (new MediaPathResolver($this))->getAbsolutePath($conversion);
     }
 
     /**
@@ -519,7 +470,7 @@ class Media extends Model implements MediaItem
      */
     public function getConversionsDirectory(): string
     {
-        return $this->resolvePathGenerator()->getPathForConversions($this);
+        return (new MediaPathResolver($this))->getConversionsDirectory();
     }
 
     /**
@@ -530,7 +481,7 @@ class Media extends Model implements MediaItem
      */
     public function getDerivedConversionsDirectory(): string
     {
-        return $this->resolvePathGenerator()->getPathForDerivedConversions($this);
+        return (new MediaPathResolver($this))->getDerivedConversionsDirectory();
     }
 
     /**
@@ -541,7 +492,7 @@ class Media extends Model implements MediaItem
      */
     public function getResponsiveImagesDirectory(): string
     {
-        return $this->resolvePathGenerator()->getPathForResponsiveImages($this);
+        return (new MediaPathResolver($this))->getResponsiveImagesDirectory();
     }
 
     /**
@@ -556,15 +507,7 @@ class Media extends Model implements MediaItem
      */
     public function getAvailableUrl(array $conversions = []): ?string
     {
-        foreach ($conversions as $conversion) {
-            $url = $this->getUrl($conversion);
-
-            if ($url !== null) {
-                return $url;
-            }
-        }
-
-        return $this->getUrl();
+        return (new MediaPathResolver($this))->getAvailableUrl($conversions);
     }
 
     /**
@@ -836,39 +779,5 @@ class Media extends Model implements MediaItem
         return $definition instanceof ConversionDefinition
             ? $definition->outputExtension($this->mime_type)
             : null;
-    }
-
-    /**
-     * Resolve the path generator, honoring per-model overrides from
-     * the media.storage.custom_path_generators config (keyed by model class
-     * or morph alias as stored in media.model_type).
-     *
-     *
-     * @throws InvalidArgumentException When a configured generator class is invalid.
-     *
-     * @return MediaPathGenerator The resolved path generator for this media.
-     */
-    private function resolvePathGenerator(): MediaPathGenerator
-    {
-        return resolve(MediaManager::class)->pathGenerator($this->model_type);
-    }
-
-    /**
-     * Attach a ?v=xx cache-busting query string when version_urls is enabled.
-     *
-     * @param string $url URL without the version query string.
-     *
-     * @return string URL with the version query string when enabled.
-     */
-    private function versionedUrl(string $url): string
-    {
-        if (! config()->boolean('media.urls.versioned', false)) {
-            return $url;
-        }
-
-        $version = $this->updated_at->timestamp ?? time();
-        $separator = str_contains($url, '?') ? '&' : '?';
-
-        return $url.$separator.'v='.$version;
     }
 }
