@@ -10,15 +10,19 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\ServiceProvider;
+use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Http\Controllers\V1\MediaListController;
 use Modules\Media\Http\Controllers\V1\MediaUploadController;
 use Modules\Media\Payloads\V1\MediaUploadPayload;
+
+use function Nwidart\Larch\larch;
 
 $architectureModules = architectureModules();
 
@@ -514,3 +518,29 @@ foreach ($architectureModules as $module) {
         ->not->toHaveSuffix('ServiceProvider')
         ->ignoring("{$namespace}\\Providers");
 }
+
+/*
+|--------------------------------------------------------------------------
+| Morph aliases
+|--------------------------------------------------------------------------
+|
+| requireMorphMap throws for a polymorphic target without an alias, so every
+| media owner must be registered. Anonymous test owners are excluded: their
+| aliases are registered per test.
+|
+*/
+
+it('maps every media owner to a morph alias', function (): void {
+    $owners = array_filter(
+        array_keys(larch()->graph()->classes),
+        static fn (string $class): bool => ! str_contains($class, 'anonymous')
+            && class_exists($class)
+            && in_array(InteractsWithMedia::class, class_uses_recursive($class), true),
+    );
+
+    expect($owners)->not->toBeEmpty();
+
+    foreach ($owners as $owner) {
+        expect(array_values(Relation::morphMap()))->toContain($owner);
+    }
+});
