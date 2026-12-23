@@ -15,6 +15,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -130,6 +131,10 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         Model::shouldBeStrict(! app()->isProduction());
+
+        // Every polymorphic target must have a morph alias, so raw class
+        // names are never persisted into *_type columns.
+        Relation::requireMorphMap();
 
         FormRequest::failOnUnknownFields(! app()->isProduction());
 

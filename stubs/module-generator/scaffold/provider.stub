@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace $NAMESPACE$;
 
+use App\Concerns\HasModuleMorphMap;
 use Illuminate\Console\Command;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class $CLASS$ extends ModuleServiceProvider
 {
+    use HasModuleMorphMap;
+
     /**
      * The name of the module.
      */

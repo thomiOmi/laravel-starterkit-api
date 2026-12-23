@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\IAM\Providers;
 
-use Illuminate\Database\Eloquent\Relations\Relation;
+use App\Concerns\HasModuleMorphMap;
 use Modules\IAM\Models\User;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 use Override;
@@ -19,6 +19,8 @@ use Override;
  */
 class IAMServiceProvider extends ModuleServiceProvider
 {
+    use HasModuleMorphMap;
+
     /** The name of the module. */
     protected string $name = 'IAM';
 
@@ -55,7 +57,7 @@ class IAMServiceProvider extends ModuleServiceProvider
      */
     protected function configureMorphMap(): void
     {
-        Relation::morphMap([
+        $this->registerMorphMap([
             'user' => User::class,
         ]);
     }
