@@ -246,9 +246,13 @@ project/
 │   └── web.php                  # Web routes
 └── tests/                       # Global app tests
     ├── Architecture/            # Architecture tests (conventions)
+    ├── Datasets/                # Shared named datasets (2+ uses)
     ├── Feature/                 # Infrastructure tests (middleware, responses, etc.)
     ├── Unit/                    # App unit tests
-    └── Helpers.php              # Shared helper seam (module models may be imported directly)
+    ├── Expectations.php         # Custom Pest expectations (pipe only)
+    ├── Helpers.php              # Shared helper seam (module models may be imported directly)
+    ├── Pest.php                 # Groups, RefreshDatabase, beforeEach
+    └── TestCase.php             # Base test case
 ```
 
 **Mirror principle (1.1):** `modules/{Module}/app/` is a mirror of the built-in `app/` skeleton; the container folders `Http/` and `Console/` host HTTP/CLI layers exactly like `app/Http` and `app/Console`.
