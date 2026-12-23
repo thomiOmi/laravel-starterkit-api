@@ -117,7 +117,6 @@ final readonly class SocialCallbackAction
                 'user_id'     => $user->id,
                 'provider'    => $provider,
                 'provider_id' => $socialUser->getId(),
-                'avatar'      => $socialUser->getAvatar(),
             ]);
         } catch (UniqueConstraintViolationException) {
             // Another request linked the same provider to this user between
@@ -174,7 +173,6 @@ final readonly class SocialCallbackAction
                     'user_id'     => $user->id,
                     'provider'    => $provider,
                     'provider_id' => $providerId,
-                    'avatar'      => $socialUser->getAvatar(),
                 ]);
 
                 return $user;
@@ -197,7 +195,6 @@ final readonly class SocialCallbackAction
             'user_id'     => $user->id,
             'provider'    => $provider,
             'provider_id' => $providerId,
-            'avatar'      => $socialUser->getAvatar(),
         ]);
 
         return $user;

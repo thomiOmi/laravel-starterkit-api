@@ -18,7 +18,6 @@ return new class extends Migration
             $table->foreignUlid('user_id')->constrained()->cascadeOnDelete();
             $table->string('provider');
             $table->string('provider_id');
-            $table->string('avatar')->nullable();
             $table->timestamps();
 
             $table->unique(['provider', 'provider_id']);

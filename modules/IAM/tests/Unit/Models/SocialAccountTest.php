@@ -9,7 +9,7 @@ covers(SocialAccount::class);
 describe('SocialAccount', function (): void {
     it('has expected fillable attributes', function (): void {
         expect((new SocialAccount)->getFillable())
-            ->toContain('user_id', 'provider', 'provider_id', 'avatar');
+            ->toContain('user_id', 'provider', 'provider_id');
     });
 
     it('belongs to a user', function (): void {

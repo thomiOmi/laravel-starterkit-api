@@ -136,7 +136,6 @@ class UserFactory extends Factory
             $user->socialAccounts()->create([
                 'provider'    => $provider,
                 'provider_id' => fake()->numerify($provider.'-######'),
-                'avatar'      => fake()->imageUrl(),
             ]);
         });
     }
