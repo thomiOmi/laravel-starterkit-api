@@ -132,7 +132,7 @@ function loginAsUserRole(?User $user = null, array $abilities = ['*']): User
 
 /**
  * Ensure a permission row exists, without Media tests importing IAM
- * classes themselves (see the module-requires rule in ArchitectureTest).
+ * classes themselves (see the module boundary rules in mortise.json).
  */
 function ensurePermissionExists(string $permission, string $guard = 'sanctum'): void
 {
@@ -141,7 +141,7 @@ function ensurePermissionExists(string $permission, string $guard = 'sanctum'): 
 
 /**
  * Ensure a role row exists, without Media tests importing IAM classes
- * themselves (see the module-requires rule in ArchitectureTest).
+ * themselves (see the module boundary rules in mortise.json).
  */
 function ensureRoleExists(string $role, string $guard = 'sanctum'): void
 {
@@ -294,6 +294,35 @@ function decodeModuleJson(string $path): array
     throw_unless(is_array($json), RuntimeException::class, "Invalid JSON in {$path}");
 
     return $json;
+}
+
+/**
+ * Names of the modules on disk, from their module.json files.
+ *
+ * Resolved from the modules directory itself: base_path() is not available
+ * at collection time, and module tooling tests point
+ * config('modules.paths.modules') at a per-worker temp root. Modules that are
+ * on disk but disabled (for example a private module) are included on
+ * purpose, because the kit's static tools scan them too.
+ *
+ * @return list<string>
+ */
+function architectureModules(): array
+{
+    return array_map(
+        static fn (string $path): string => basename(dirname($path)),
+        glob(__DIR__.'/../modules/*/module.json') ?: [],
+    );
+}
+
+/**
+ * Namespace of each module on disk.
+ *
+ * @return list<string>
+ */
+function architectureModuleNamespaces(): array
+{
+    return array_map(static fn (string $module): string => "Modules\\{$module}", architectureModules());
 }
 
 /**
