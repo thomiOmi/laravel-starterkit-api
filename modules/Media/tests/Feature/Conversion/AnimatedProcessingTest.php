@@ -40,10 +40,10 @@ describe('animated media in a converting collection', function (): void {
 
         $ownerId = (string) Str::ulid();
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Animated owner',
-            'email' => 'animated-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Animated owner',
+            'email'      => 'animated-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -98,8 +98,8 @@ describe('animated media in a converting collection', function (): void {
 
         Event::assertNotDispatched(MediaProcessingFailed::class);
     })->with([
-        'animated gif' => ['image/gif', 'gif', tinyAnimatedGif()],
-        'animated png' => ['image/png', 'png', pngWithActlBytes()],
+        'animated gif'  => ['image/gif', 'gif', tinyAnimatedGif()],
+        'animated png'  => ['image/png', 'png', pngWithActlBytes()],
         'animated webp' => ['image/webp', 'webp', tinyAnimatedWebp()],
     ]);
 

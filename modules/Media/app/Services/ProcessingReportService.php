@@ -23,7 +23,8 @@ final readonly class ProcessingReportService
      * flag means failure. Anything else is still in progress, or pending when
      * nothing was attempted yet.
      *
-     * @param  array<int, string>  $plannedNames  Conversion names planned for this media.
+     * @param array<int, string> $plannedNames Conversion names planned for this media.
+     *
      * @return array{status: MediaProcessingStatus, failed: list<string>} Derived status and failed names.
      */
     public function report(Media $media, array $plannedNames): array
@@ -45,9 +46,9 @@ final readonly class ProcessingReportService
         }
 
         $status = match (true) {
-            ! $complete => $flags === [] ? MediaProcessingStatus::Pending : MediaProcessingStatus::Processing,
+            ! $complete    => $flags === [] ? MediaProcessingStatus::Pending : MediaProcessingStatus::Processing,
             $failed !== [] => MediaProcessingStatus::Failed,
-            default => MediaProcessingStatus::Processed,
+            default        => MediaProcessingStatus::Processed,
         };
 
         return ['status' => $status, 'failed' => $failed];

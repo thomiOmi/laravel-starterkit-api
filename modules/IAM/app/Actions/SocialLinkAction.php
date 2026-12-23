@@ -22,8 +22,8 @@ final readonly class SocialLinkAction
      *
      * @throws InvalidArgumentException When the provider is unsupported or
      *                                  the account is already linked.
-     * @throws EncryptException When the state token cannot be encrypted.
-     * @throws JsonException When the state payload cannot be JSON-encoded.
+     * @throws EncryptException         When the state token cannot be encrypted.
+     * @throws JsonException            When the state payload cannot be JSON-encoded.
      */
     public function handle(string $provider, User $user): string
     {

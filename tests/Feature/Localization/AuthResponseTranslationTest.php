@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Modules\IAM\Database\Factories\UserFactory;
 
 describe('translated auth responses', function (): void {
-
     it('renders a translated access denied response for banned users', function (string $locale, string $title, string $detail): void {
         loginAsUser(UserFactory::new()->banned()->createOne(['email_verified_at' => now()]));
 
@@ -22,7 +21,7 @@ describe('translated auth responses', function (): void {
     it('renders a translated validation failure for failed logins', function (string $locale, string $title, string $detailFragment): void {
         $response = $this->withHeader('Accept-Language', $locale)
             ->postJson('/api/v1/auth/login', [
-                'email' => 'ghost@example.com',
+                'email'    => 'ghost@example.com',
                 'password' => 'password123',
             ]);
 
@@ -36,5 +35,4 @@ describe('translated auth responses', function (): void {
         'en' => ['en', 'Validation Failed', 'Invalid email or password. Please try again.'],
         'id' => ['id', 'Validasi gagal', 'Email atau kata sandi tidak valid. Silakan coba lagi.'],
     ]);
-
 });

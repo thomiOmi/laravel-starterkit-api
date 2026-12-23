@@ -28,10 +28,10 @@ final readonly class ActiveSuperAdminGuard
      * REPEATABLE READ snapshot and the lock no longer protects the decision.
      * The lock is held until the surrounding transaction ends.
      *
-     * @param  array<int, string|int>  $userIds
+     * @param array<int, string|int> $userIds
      *
      * @throws ConflictHttpException When no active, verified super-admin would remain.
-     * @throws LogicException When called outside a database transaction.
+     * @throws LogicException        When called outside a database transaction.
      */
     public static function assertRemaining(array $userIds): void
     {

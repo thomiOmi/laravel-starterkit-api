@@ -73,10 +73,10 @@ describe('media phase 4 conversion engine', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Phase4',
-            'email' => 'phase4-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Phase4',
+            'email'      => 'phase4-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -93,7 +93,7 @@ describe('media phase 4 conversion engine', function (): void {
 
         $decoded = base64_decode(
             $valueStart === false || $valueEnd === false ? '' : substr($source, $valueStart + 1, $valueEnd - $valueStart - 1),
-            true
+            true,
         );
         throw_unless(is_string($decoded), RuntimeException::class, 'Animated GIF fixture could not be decoded.');
 
@@ -153,7 +153,9 @@ describe('media phase 4 conversion engine', function (): void {
                 $this->addMediaCollection('gallery');
             }
 
-            /** @return array<string, CustomConversionDefinitionFake> */
+            /**
+             * @return array<string, CustomConversionDefinitionFake>
+             */
             public function getMediaConversions(?Media $media = null): array
             {
                 return ['custom' => new CustomConversionDefinitionFake];
@@ -178,7 +180,9 @@ describe('media phase 4 conversion engine', function (): void {
                 $this->addMediaCollection('gallery');
             }
 
-            /** @return array<string, CustomConversionDefinitionFake> */
+            /**
+             * @return array<string, CustomConversionDefinitionFake>
+             */
             public function getMediaConversions(?Media $media = null): array
             {
                 return ['custom' => new CustomConversionDefinitionFake];
@@ -188,10 +192,10 @@ describe('media phase 4 conversion engine', function (): void {
         $owner->setAttribute('id', $ownerId);
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Custom',
-            'email' => 'custom-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Custom',
+            'email'      => 'custom-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -226,7 +230,9 @@ describe('media phase 4 conversion engine', function (): void {
                 $this->addMediaCollection('gallery');
             }
 
-            /** @return array<string, CustomConversionDefinitionFake> */
+            /**
+             * @return array<string, CustomConversionDefinitionFake>
+             */
             public function getMediaConversions(?Media $media = null): array
             {
                 return ['custom' => new CustomConversionDefinitionFake];
@@ -236,10 +242,10 @@ describe('media phase 4 conversion engine', function (): void {
         $owner->setAttribute('id', $ownerId);
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Custom',
-            'email' => 'custom-job-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Custom',
+            'email'      => 'custom-job-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -299,10 +305,10 @@ describe('media phase 4 conversion engine', function (): void {
         $queuedOwner->setAttribute('id', $queuedOwnerId);
         $queuedOwner->exists = true;
         DB::table('users')->insert([
-            'id' => $queuedOwnerId,
-            'name' => 'Queued',
-            'email' => 'queued-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $queuedOwnerId,
+            'name'       => 'Queued',
+            'email'      => 'queued-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -328,10 +334,10 @@ describe('media phase 4 conversion engine', function (): void {
         $owner->setAttribute('id', $ownerId);
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Deferred',
-            'email' => 'deferred-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Deferred',
+            'email'      => 'deferred-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -368,10 +374,10 @@ describe('media phase 4 conversion engine', function (): void {
         $owner->setAttribute('name', 'AlphaBeta');
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'AlphaBeta',
-            'email' => 'instance-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'AlphaBeta',
+            'email'      => 'instance-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -400,7 +406,7 @@ describe('media phase 4 conversion engine', function (): void {
     it('uses a custom conversion job from config', function (): void {
         config([
             'media.queue.conversions_by_default' => true,
-            'media.jobs.generate_conversion' => CustomGenerateConversionJob::class,
+            'media.jobs.generate_conversion'     => CustomGenerateConversionJob::class,
         ]);
         Bus::fake();
 
@@ -432,7 +438,7 @@ describe('media phase 4 conversion engine', function (): void {
         $staleVersion = (string) $stale->file_name;
 
         $media->forceFill([
-            'file_name' => 'replacement.png',
+            'file_name'             => 'replacement.png',
             'generated_conversions' => (object) [],
         ])->save();
 

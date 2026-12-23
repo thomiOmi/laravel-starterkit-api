@@ -51,10 +51,10 @@ describe('Media model', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Copy Owner',
-            'email' => $owner->getAttribute('email'),
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Copy Owner',
+            'email'      => $owner->getAttribute('email'),
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -86,10 +86,10 @@ describe('Media model', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Converting Owner',
-            'email' => $owner->getAttribute('email'),
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Converting Owner',
+            'email'      => $owner->getAttribute('email'),
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -216,8 +216,8 @@ describe('Media model', function (): void {
     it('resolves the full url against the application url', function (): void {
         config(['filesystems.disks.relative' => [
             'driver' => 'local',
-            'root' => storage_path('app/relative'),
-            'url' => '/relative',
+            'root'   => storage_path('app/relative'),
+            'url'    => '/relative',
         ]]);
 
         $media = MediaFactory::new()->public()->createOne(['disk' => 'relative']);
@@ -255,8 +255,8 @@ describe('Media model', function (): void {
         // A disk without serving support forces the fallback to a Laravel signed route.
         config(['filesystems.disks.unsigned' => [
             'driver' => 'local',
-            'root' => storage_path('app/private'),
-            'serve' => false,
+            'root'   => storage_path('app/private'),
+            'serve'  => false,
         ]]);
 
         $media = MediaFactory::new()->createOne(['disk' => 'unsigned']);

@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 /**
  * Reject authenticated requests whose email is not yet verified.
  *
- * @throws AuthenticationException When the request has no authenticated user.
+ * @throws AuthenticationException   When the request has no authenticated user.
  * @throws AccessDeniedHttpException When the user's email is not verified.
  */
 final readonly class EnsureEmailIsVerified

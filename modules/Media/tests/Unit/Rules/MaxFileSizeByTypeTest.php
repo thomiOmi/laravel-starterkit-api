@@ -47,8 +47,8 @@ function maxSizeByTypeFailures(UploadedFile $file): array
 it('ships the approved per-type defaults in bytes', function (): void {
     expect(config('media.limits.max_file_size_by_type'))->toBe([
         'document' => 10 * 1024 * 1024,
-        'audio' => 20 * 1024 * 1024,
-        'video' => 50 * 1024 * 1024,
+        'audio'    => 20 * 1024 * 1024,
+        'video'    => 50 * 1024 * 1024,
     ])
         ->and(config('media.limits.max_file_size'))->toBe(1024 * 1024 * 10);
 });
@@ -57,10 +57,10 @@ describe('MaxFileSizeByType', function (): void {
     beforeEach(function (): void {
         config()->set('media.limits.max_file_size', 2048 * 1024);
         config()->set('media.limits.max_file_size_by_type', [
-            'image' => 2048 * 1024,
+            'image'    => 2048 * 1024,
             'document' => 10240 * 1024,
-            'audio' => 20480 * 1024,
-            'video' => 51200 * 1024,
+            'audio'    => 20480 * 1024,
+            'video'    => 51200 * 1024,
         ]);
     });
 
@@ -92,7 +92,7 @@ describe('MaxFileSizeByType', function (): void {
 
         expect(maxSizeByTypeFailures($file))->not->toBeEmpty();
     })->with([
-        'map is not an array' => 'nope',
+        'map is not an array'        => 'nope',
         'per-type value is negative' => [['image' => -5]],
     ]);
 
@@ -104,7 +104,7 @@ describe('MaxFileSizeByType', function (): void {
 
         expect(fn (): array => maxSizeByTypeFailures($file))->toThrow(InvalidArgumentException::class);
     })->with([
-        'non-numeric' => 'nope',
+        'non-numeric'             => 'nope',
         'numeric string from env' => '2048',
     ]);
 
@@ -118,7 +118,7 @@ describe('MaxFileSizeByType', function (): void {
         expect($failures)->toHaveCount(1)
             ->and($failures[0])->toBe(__('validation.max.file', [
                 'attribute' => 'file',
-                'max' => 2048,
+                'max'       => 2048,
             ]));
     });
 });

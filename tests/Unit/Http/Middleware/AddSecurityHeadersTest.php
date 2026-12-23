@@ -14,7 +14,6 @@ function handleMiddleware(Request $request): Response
 }
 
 describe('AddSecurityHeaders', function (): void {
-
     it('sets X-Content-Type-Options header', function (): void {
         expect(handleMiddleware(new Request)->headers->get('X-Content-Type-Options'))->toBe('nosniff');
     });
@@ -48,5 +47,4 @@ describe('AddSecurityHeaders', function (): void {
 
         expect($response->getContent())->toBe('Original body');
     });
-
 });

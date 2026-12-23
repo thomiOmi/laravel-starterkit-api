@@ -14,9 +14,7 @@ use Modules\Media\Models\Media;
  */
 class MediaFactory extends Factory
 {
-    /**
-     * The name of the factory's corresponding model.
-     */
+    /** The name of the factory's corresponding model. */
     protected $model = Media::class;
 
     /**
@@ -28,26 +26,26 @@ class MediaFactory extends Factory
         $ext = 'png';
 
         return [
-            'model_type' => null,
-            'model_id' => null,
-            'collection_name' => 'default',
-            'name' => $name,
-            'file_name' => $name.'.'.$ext,
-            'disk' => 'public',
-            'conversions_disk' => 'public',
-            'mime_type' => 'image/png',
-            'size' => fake()->numberBetween(1024, 512_000),
-            'visibility' => MediaVisibility::Private,
-            'original_name' => $name.'.'.$ext,
-            'sha256' => hash('sha256', (string) fake()->unique()->md5()),
-            'manipulations' => [],
-            'custom_properties' => null,
+            'model_type'            => null,
+            'model_id'              => null,
+            'collection_name'       => 'default',
+            'name'                  => $name,
+            'file_name'             => $name.'.'.$ext,
+            'disk'                  => 'public',
+            'conversions_disk'      => 'public',
+            'mime_type'             => 'image/png',
+            'size'                  => fake()->numberBetween(1024, 512_000),
+            'visibility'            => MediaVisibility::Private,
+            'original_name'         => $name.'.'.$ext,
+            'sha256'                => hash('sha256', (string) fake()->unique()->md5()),
+            'manipulations'         => [],
+            'custom_properties'     => null,
             'generated_conversions' => [],
-            'responsive_images' => [],
-            'metadata' => null,
-            'order_column' => 0,
-            'uploaded_by_type' => null,
-            'uploaded_by_id' => null,
+            'responsive_images'     => [],
+            'metadata'              => null,
+            'order_column'          => 0,
+            'uploaded_by_type'      => null,
+            'uploaded_by_id'        => null,
         ];
     }
 
@@ -57,8 +55,8 @@ class MediaFactory extends Factory
     public function forModel(Model $model, string $collection = 'default'): static
     {
         return $this->state(fn (): array => [
-            'model_type' => $model->getMorphClass(),
-            'model_id' => $model->getKey(),
+            'model_type'      => $model->getMorphClass(),
+            'model_id'        => $model->getKey(),
             'collection_name' => $collection,
         ]);
     }
@@ -70,7 +68,7 @@ class MediaFactory extends Factory
     {
         return $this->state(fn (): array => [
             'uploaded_by_type' => $uploader->getMorphClass(),
-            'uploaded_by_id' => $uploader->getKey(),
+            'uploaded_by_id'   => $uploader->getKey(),
         ]);
     }
 

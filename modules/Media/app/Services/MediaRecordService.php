@@ -32,7 +32,7 @@ final readonly class MediaRecordService
     /**
      * Persist one stored file as a media row.
      *
-     * @param  array<string, mixed>  $metadata
+     * @param array<string, mixed> $metadata
      *
      * @throws Throwable When the media row cannot be persisted. The stored
      *                   file is removed again so no orphan is left behind.
@@ -80,21 +80,21 @@ final readonly class MediaRecordService
                         $name = pathinfo($fileName, PATHINFO_FILENAME);
 
                         $existing->forceFill([
-                            'name' => $name,
-                            'file_name' => $fileName,
-                            'disk' => $disk,
-                            'conversions_disk' => $conversionsDisk,
-                            'mime_type' => $mimeType,
-                            'size' => $size,
-                            'visibility' => $this->diskResolver->resolveVisibility($payload->collectionName, $model)->value,
-                            'original_name' => $file->getClientOriginalName(),
-                            'sha256' => $this->hashStoredFile($disk, $fullPath),
-                            'metadata' => $metadata,
-                            'manipulations' => $payload->manipulations,
-                            'custom_properties' => $existing->custom_properties,
+                            'name'                  => $name,
+                            'file_name'             => $fileName,
+                            'disk'                  => $disk,
+                            'conversions_disk'      => $conversionsDisk,
+                            'mime_type'             => $mimeType,
+                            'size'                  => $size,
+                            'visibility'            => $this->diskResolver->resolveVisibility($payload->collectionName, $model)->value,
+                            'original_name'         => $file->getClientOriginalName(),
+                            'sha256'                => $this->hashStoredFile($disk, $fullPath),
+                            'metadata'              => $metadata,
+                            'manipulations'         => $payload->manipulations,
+                            'custom_properties'     => $existing->custom_properties,
                             'generated_conversions' => (object) [],
-                            'responsive_images' => (object) [],
-                            'order_column' => $existing->order_column,
+                            'responsive_images'     => (object) [],
+                            'order_column'          => $existing->order_column,
                         ]);
 
                         if ($uploader instanceof Model) {
@@ -135,22 +135,22 @@ final readonly class MediaRecordService
                 $name = pathinfo($fileName, PATHINFO_FILENAME);
 
                 $media = Media::query()->forceCreate([
-                    'collection_name' => $payload->collectionName,
-                    'name' => $name,
-                    'file_name' => $fileName,
-                    'disk' => $disk,
-                    'conversions_disk' => $conversionsDisk,
-                    'mime_type' => $mimeType,
-                    'size' => $size,
-                    'visibility' => $this->diskResolver->resolveVisibility($payload->collectionName, $model)->value,
-                    'original_name' => $file->getClientOriginalName(),
-                    'sha256' => $this->hashStoredFile($disk, $fullPath),
-                    'manipulations' => $payload->manipulations,
+                    'collection_name'       => $payload->collectionName,
+                    'name'                  => $name,
+                    'file_name'             => $fileName,
+                    'disk'                  => $disk,
+                    'conversions_disk'      => $conversionsDisk,
+                    'mime_type'             => $mimeType,
+                    'size'                  => $size,
+                    'visibility'            => $this->diskResolver->resolveVisibility($payload->collectionName, $model)->value,
+                    'original_name'         => $file->getClientOriginalName(),
+                    'sha256'                => $this->hashStoredFile($disk, $fullPath),
+                    'manipulations'         => $payload->manipulations,
                     'generated_conversions' => (object) [],
-                    'responsive_images' => (object) [],
-                    'metadata' => $metadata,
-                    'custom_properties' => null,
-                    'order_column' => $nextOrder,
+                    'responsive_images'     => (object) [],
+                    'metadata'              => $metadata,
+                    'custom_properties'     => null,
+                    'order_column'          => $nextOrder,
                 ]);
 
                 $media->model()->associate($model);
@@ -272,7 +272,7 @@ final readonly class MediaRecordService
      * replacement row is committed, a storage failure must leave the old files
      * as orphans for media:cleanup instead of failing the upload.
      *
-     * @param  array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null  $replacedResponsive
+     * @param array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null $replacedResponsive
      */
     private function cleanupReplacedFiles(
         Model $model,
@@ -324,14 +324,14 @@ final readonly class MediaRecordService
                 Log::warning('Media replacement cleanup incomplete.', [
                     'media_id' => $media->getKey(),
                     'old_disk' => $oldDisk,
-                    'paths' => $leftovers,
+                    'paths'    => $leftovers,
                 ]);
             }
         } catch (Throwable $throwable) {
             Log::warning('Media replacement cleanup failed.', [
                 'media_id' => $media->getKey(),
                 'old_disk' => $oldDisk,
-                'error' => $throwable->getMessage(),
+                'error'    => $throwable->getMessage(),
             ]);
         }
     }

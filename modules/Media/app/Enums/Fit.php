@@ -26,9 +26,9 @@ enum Fit: string
         $normalized = strtolower(trim($name));
 
         return match ($normalized) {
-            'inside' => self::Contain,
+            'inside'  => self::Contain,
             'outside' => self::Cover,
-            default => self::tryFrom($normalized) ?? throw new InvalidArgumentException('Fit must be one of: '.implode(', ', self::names()).'.'),
+            default   => self::tryFrom($normalized) ?? throw new InvalidArgumentException('Fit must be one of: '.implode(', ', self::names()).'.'),
         };
     }
 

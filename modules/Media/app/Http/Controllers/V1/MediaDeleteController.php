@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class MediaDeleteController extends Controller
 {
     public function __construct(
-        private DeleteMediaAction $deleteMedia
+        private DeleteMediaAction $deleteMedia,
     ) {}
 
     /**

@@ -17,7 +17,6 @@ beforeEach(function (): void {
 });
 
 describe('SetLocale', function (): void {
-
     describe('locale resolution', function (): void {
         it('sets locale from Accept-Language header when matching available locale', function (): void {
             config()->set('app.available_locales', ['en', 'id']);
@@ -93,5 +92,4 @@ describe('SetLocale', function (): void {
                 ->toContain('en', 'id');
         });
     });
-
 });

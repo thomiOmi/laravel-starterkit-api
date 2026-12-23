@@ -13,7 +13,7 @@ use Modules\Media\Support\Conversions\ImageGenerators\ImageGenerator;
 final readonly class SupportingImageGeneratorFake implements ImageGenerator
 {
     /**
-     * @param  list<string>  $mimeTypes
+     * @param list<string> $mimeTypes
      */
     public function __construct(private array $mimeTypes = ['image/heic']) {}
 

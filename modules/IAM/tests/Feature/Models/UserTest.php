@@ -44,7 +44,7 @@ describe('User', function (): void {
     it('has many social accounts', function (): void {
         $user = UserFactory::new()->createOne();
         $account = $user->socialAccounts()->create([
-            'provider' => 'google',
+            'provider'    => 'google',
             'provider_id' => '123',
         ]);
 

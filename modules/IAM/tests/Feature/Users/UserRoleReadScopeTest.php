@@ -48,7 +48,7 @@ describe('seeded user role read scope', function (): void {
         expect($show->json('data.id'))->toBe($user->id);
 
         $update = $this->putJson("/api/v1/users/{$user->id}", [
-            'name' => 'Renamed Self',
+            'name'  => 'Renamed Self',
             'email' => $user->email,
         ]);
 
@@ -62,10 +62,10 @@ describe('seeded user role read scope', function (): void {
 
         assertProblemResponse(
             $this->putJson("/api/v1/users/{$other->id}", [
-                'name' => 'Hijack',
+                'name'  => 'Hijack',
                 'email' => $other->email,
             ]),
-            403
+            403,
         );
     });
 

@@ -9,14 +9,10 @@ use Illuminate\Support\Facades\Route;
 
 class RouteServiceProvider extends ServiceProvider
 {
-    /**
-     * The name of the module.
-     */
+    /** The name of the module. */
     protected string $name = 'Media';
 
-    /**
-     * The lowercase version of the module name.
-     */
+    /** The lowercase version of the module name. */
     protected string $nameLower = 'media';
 
     /**

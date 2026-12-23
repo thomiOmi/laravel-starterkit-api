@@ -28,7 +28,7 @@ describe('PUT /api/v1/users/{user}/roles', function (): void {
         assertProblemResponse(
             $this->putJson("/api/v1/users/{$actor->id}/roles", ['roles' => [RoleEnum::User->value]]),
             409,
-            'conflict'
+            'conflict',
         );
 
         $fresh = User::query()->whereKey($actor->id)->firstOrFail();
@@ -42,7 +42,7 @@ describe('PUT /api/v1/users/{user}/roles', function (): void {
 
         assertSuccessResponse(
             $this->putJson("/api/v1/users/{$actor->id}/roles", ['roles' => [RoleEnum::User->value]]),
-            200
+            200,
         );
 
         expect(User::query()->whereKey($actor->id)->firstOrFail()->hasRole(RoleEnum::SuperAdmin->value))->toBeFalse()
@@ -57,8 +57,8 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $actor->createToken('device');
 
         assertProblemResponse($this->putJson("/api/v1/users/{$actor->id}", [
-            'name' => $actor->name,
-            'email' => $actor->email,
+            'name'   => $actor->name,
+            'email'  => $actor->email,
             'status' => $status->value,
         ]), 409, 'conflict');
 
@@ -69,10 +69,10 @@ describe('PUT /api/v1/users/{user}', function (): void {
 
         Notification::assertNothingSent();
     })->with([
-        'inactive' => UserStatusEnum::Inactive,
+        'inactive'  => UserStatusEnum::Inactive,
         'suspended' => UserStatusEnum::Suspended,
-        'banned' => UserStatusEnum::Banned,
-        'pending' => UserStatusEnum::Pending,
+        'banned'    => UserStatusEnum::Banned,
+        'pending'   => UserStatusEnum::Pending,
     ]);
 
     it('allows self-deactivation when another active super-admin remains', function (): void {
@@ -80,8 +80,8 @@ describe('PUT /api/v1/users/{user}', function (): void {
         UserFactory::new()->superAdmin()->createOne();
 
         assertSuccessResponse($this->putJson("/api/v1/users/{$actor->id}", [
-            'name' => $actor->name,
-            'email' => $actor->email,
+            'name'   => $actor->name,
+            'email'  => $actor->email,
             'status' => UserStatusEnum::Inactive->value,
         ]), 200);
 
@@ -92,7 +92,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $actor = loginAsSuperAdmin();
 
         assertSuccessResponse($this->putJson("/api/v1/users/{$actor->id}", [
-            'name' => 'Renamed Root',
+            'name'  => 'Renamed Root',
             'email' => $actor->email,
         ]), 200);
 
@@ -104,8 +104,8 @@ describe('PUT /api/v1/users/{user}', function (): void {
         UserFactory::new()->inactive()->superAdmin()->createOne();
 
         assertProblemResponse($this->putJson("/api/v1/users/{$actor->id}", [
-            'name' => $actor->name,
-            'email' => $actor->email,
+            'name'   => $actor->name,
+            'email'  => $actor->email,
             'status' => UserStatusEnum::Inactive->value,
         ]), 409, 'conflict');
     });
@@ -201,8 +201,8 @@ it('keeps non-super-admin behavior unchanged', function (): void {
     $actor = loginAsUser();
 
     assertProblemResponse($this->putJson("/api/v1/users/{$actor->id}", [
-        'name' => $actor->name,
-        'email' => $actor->email,
+        'name'   => $actor->name,
+        'email'  => $actor->email,
         'status' => UserStatusEnum::Banned->value,
     ]), 422, 'validation');
 });
@@ -212,7 +212,7 @@ describe('verified super-admin set', function (): void {
         $actor = loginAsSuperAdmin();
 
         assertProblemResponse($this->putJson("/api/v1/users/{$actor->id}", [
-            'name' => $actor->name,
+            'name'  => $actor->name,
             'email' => 'new-root@example.com',
         ]), 409, 'conflict');
 
@@ -227,7 +227,7 @@ describe('verified super-admin set', function (): void {
         UserFactory::new()->superAdmin()->createOne();
 
         assertSuccessResponse($this->putJson("/api/v1/users/{$actor->id}", [
-            'name' => $actor->name,
+            'name'  => $actor->name,
             'email' => 'new-root@example.com',
         ]), 200);
 
@@ -257,7 +257,7 @@ describe('verified super-admin set', function (): void {
         $user = loginAsUser();
 
         assertSuccessResponse($this->putJson("/api/v1/users/{$user->id}", [
-            'name' => $user->name,
+            'name'  => $user->name,
             'email' => 'plain-new@example.com',
         ]), 200);
     });

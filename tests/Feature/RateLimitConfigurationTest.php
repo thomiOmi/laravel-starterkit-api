@@ -18,17 +18,17 @@ describe('invalid rate limit configuration', function (): void {
     it('falls back to the default auth limits', function (): void {
         config()->set([
             'rate-limiting.auth.limit_per_email' => '',
-            'rate-limiting.auth.limit_per_ip' => '0',
+            'rate-limiting.auth.limit_per_ip'    => '0',
         ]);
 
         UserFactory::new()->createOne([
-            'email' => 'user@example.com',
+            'email'    => 'user@example.com',
             'password' => 'password123',
         ]);
 
         $response = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.10'])
             ->postJson('/api/v1/auth/login', [
-                'email' => 'user@example.com',
+                'email'    => 'user@example.com',
                 'password' => 'password123',
             ]);
 

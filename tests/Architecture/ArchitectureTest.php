@@ -19,6 +19,9 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\ServiceProvider;
 use Modules\IAM\Models\SocialAccount;
+use Modules\Media\Http\Controllers\V1\MediaListController;
+use Modules\Media\Http\Controllers\V1\MediaUploadController;
+use Modules\Media\Payloads\V1\MediaUploadPayload;
 use Nwidart\Larch\Mortise\MortiseConfig;
 use PHPUnit\Framework\Assert;
 
@@ -418,8 +421,8 @@ foreach ($architectureModules as $module) {
         ->classes()
         ->not->toUse(Model::class)
         // These controllers use instanceof Model as a guard for the authenticated user.
-        ->ignoring('Modules\Media\Http\Controllers\V1\MediaUploadController')
-        ->ignoring('Modules\Media\Http\Controllers\V1\MediaListController');
+        ->ignoring(MediaUploadController::class)
+        ->ignoring(MediaListController::class);
 }
 
 /*
@@ -507,7 +510,7 @@ foreach ($architectureModules as $module) {
         ->classes()
         ->toHaveMethod('toArray')
         // MediaUploadPayload is consumed field by field, not mass-assigned.
-        ->ignoring('Modules\Media\Payloads\V1\MediaUploadPayload');
+        ->ignoring(MediaUploadPayload::class);
 }
 
 /*
@@ -908,7 +911,7 @@ arch('api routes use auth middleware')
                 'api/v1/auth/social/*/redirect',
                 'api/v1/media/*/file',
                 'api/v1/media/*/file/*',
-            )
+            ),
     )
     // @phpstan-ignore method.notFound
     ->toUseMiddleware('auth:sanctum');
@@ -950,7 +953,7 @@ it('unit tests do not use the database', function (): void {
 
     $unitDirs = array_merge(
         glob(base_path('modules/*/tests/Unit'), GLOB_ONLYDIR) ?: [],
-        [base_path('tests/Unit')]
+        [base_path('tests/Unit')],
     );
 
     foreach ($unitDirs as $unitDir) {
@@ -959,7 +962,7 @@ it('unit tests do not use the database', function (): void {
         }
 
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($unitDir, FilesystemIterator::SKIP_DOTS)
+            new RecursiveDirectoryIterator($unitDir, FilesystemIterator::SKIP_DOTS),
         );
 
         foreach ($iterator as $file) {
@@ -980,8 +983,8 @@ it('unit tests do not use the database', function (): void {
     expect($violations)->toBeEmpty(
         sprintf(
             'The following unit tests use database traits and must move to a Feature suite: %s.',
-            implode(', ', $violations)
-        )
+            implode(', ', $violations),
+        ),
     );
 });
 
@@ -1000,7 +1003,7 @@ it('test files have the Test suffix', function (): void {
 
     foreach ($directories as $directory) {
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS)
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
         );
 
         foreach ($iterator as $file) {

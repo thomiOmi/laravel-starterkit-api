@@ -88,5 +88,4 @@ describe('Media parity batch', function (): void {
     it('has no shared collection enum anymore', function (): void {
         expect(class_exists('App\Enums\MediaCollection'))->toBeFalse();
     });
-
 });

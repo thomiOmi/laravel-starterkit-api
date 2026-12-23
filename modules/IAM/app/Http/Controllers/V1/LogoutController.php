@@ -13,7 +13,7 @@ use Modules\IAM\Models\User;
 final readonly class LogoutController extends Controller
 {
     public function __construct(
-        private LogoutAction $logoutAction
+        private LogoutAction $logoutAction,
     ) {}
 
     /**

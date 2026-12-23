@@ -12,7 +12,7 @@ use Modules\IAM\Http\Requests\V1\ResetPasswordRequest;
 final readonly class ResetPasswordController extends Controller
 {
     public function __construct(
-        private ResetPasswordAction $resetPasswordAction
+        private ResetPasswordAction $resetPasswordAction,
     ) {}
 
     /**
@@ -21,9 +21,9 @@ final readonly class ResetPasswordController extends Controller
     public function __invoke(ResetPasswordRequest $request): SuccessResponse
     {
         $this->resetPasswordAction->handle([
-            'token' => $request->string('token')->toString(),
-            'email' => $request->string('email')->toString(),
-            'password' => $request->string('password')->toString(),
+            'token'                 => $request->string('token')->toString(),
+            'email'                 => $request->string('email')->toString(),
+            'password'              => $request->string('password')->toString(),
             'password_confirmation' => $request->string('password_confirmation')->toString(),
         ]);
 

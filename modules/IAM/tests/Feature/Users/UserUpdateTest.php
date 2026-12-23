@@ -37,9 +37,9 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $originalHash = $user->password;
 
         $response = $this->putJson("/api/v1/users/{$user->id}", [
-            'name' => $user->name,
-            'email' => $user->email,
-            'password' => 'new-password123',
+            'name'                  => $user->name,
+            'email'                 => $user->email,
+            'password'              => 'new-password123',
             'password_confirmation' => 'new-password123',
         ]);
 
@@ -56,9 +56,9 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $originalHash = $target->password;
 
         $response = $this->putJson("/api/v1/users/{$target->id}", [
-            'name' => $target->name,
-            'email' => $target->email,
-            'password' => 'new-password123',
+            'name'                  => $target->name,
+            'email'                 => $target->email,
+            'password'              => 'new-password123',
             'password_confirmation' => 'new-password123',
         ]);
 
@@ -72,7 +72,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $user = loginAsUser();
 
         $response = $this->putJson("/api/v1/users/{$user->id}", [
-            'name' => $user->name,
+            'name'  => $user->name,
             'email' => 'changed-self@example.com',
         ]);
 
@@ -93,7 +93,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $originalStatus = $target->status;
 
         $response = $this->putJson("/api/v1/users/{$target->id}", [
-            'name' => $target->name,
+            'name'  => $target->name,
             'email' => 'changed-other@example.com',
         ]);
 
@@ -112,7 +112,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $verifiedAt = $user->email_verified_at?->toDateTimeString();
 
         $response = $this->putJson("/api/v1/users/{$user->id}", [
-            'name' => $user->name,
+            'name'  => $user->name,
             'email' => mb_strtoupper($user->email),
         ]);
 
@@ -130,7 +130,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $target = UserFactory::new()->createOne();
 
         $response = $this->putJson("/api/v1/users/{$target->id}", [
-            'name' => $target->name,
+            'name'  => $target->name,
             'email' => "\u{0430}dmin@example.com",
         ]);
 
@@ -147,7 +147,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
 
         assertSuccessResponse(
             $this->putJson("/api/v1/users/{$target->id}", ['name' => 'Edited', 'email' => $target->email]),
-            200
+            200,
         );
     });
 
@@ -164,7 +164,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $user = loginAsUser();
 
         $response = $this->putJson("/api/v1/users/{$user->id}", [
-            'name' => $user->name,
+            'name'   => $user->name,
             'status' => UserStatusEnum::Banned->value,
         ]);
 
@@ -183,8 +183,8 @@ describe('PUT /api/v1/users/{user}', function (): void {
 
         $blockResponse = $this->withHeader('Authorization', 'Bearer '.$actorToken->plainTextToken)
             ->putJson("/api/v1/users/{$target->id}", [
-                'name' => $target->name,
-                'email' => $target->email,
+                'name'   => $target->name,
+                'email'  => $target->email,
                 'status' => $status->value,
             ]);
 
@@ -200,8 +200,8 @@ describe('PUT /api/v1/users/{user}', function (): void {
 
         $reactivateResponse = $this->withHeader('Authorization', 'Bearer '.$actorToken->plainTextToken)
             ->putJson("/api/v1/users/{$target->id}", [
-                'name' => $target->name,
-                'email' => $target->email,
+                'name'   => $target->name,
+                'email'  => $target->email,
                 'status' => UserStatusEnum::Active->value,
             ]);
 
@@ -213,9 +213,9 @@ describe('PUT /api/v1/users/{user}', function (): void {
             ->getJson('/api/v1/auth/me')
             ->assertUnauthorized();
     })->with([
-        'inactive' => UserStatusEnum::Inactive,
+        'inactive'  => UserStatusEnum::Inactive,
         'suspended' => UserStatusEnum::Suspended,
-        'banned' => UserStatusEnum::Banned,
+        'banned'    => UserStatusEnum::Banned,
     ]);
 
     it('keeps access tokens when other fields change without a status change', function (): void {
@@ -229,7 +229,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
 
         $renameResponse = $this->withHeader('Authorization', 'Bearer '.$actorToken->plainTextToken)
             ->putJson("/api/v1/users/{$target->id}", [
-                'name' => 'Renamed',
+                'name'  => 'Renamed',
                 'email' => $target->email,
             ]);
 
@@ -245,7 +245,7 @@ describe('PUT /api/v1/users/{user}', function (): void {
         $url = URL::temporarySignedRoute(
             'api.v1.iam.auth.verification.verify',
             now()->addMinutes(10),
-            ['id' => $user->id, 'hash' => sha1($user->email)]
+            ['id' => $user->id, 'hash' => sha1($user->email)],
         );
 
         $response = $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)->getJson($url);
@@ -265,8 +265,8 @@ describe('PUT /api/v1/users/{user}', function (): void {
 
         $banResponse = $this->withHeader('Authorization', 'Bearer '.$actorToken->plainTextToken)
             ->putJson("/api/v1/users/{$target->id}", [
-                'name' => $target->name,
-                'email' => $target->email,
+                'name'   => $target->name,
+                'email'  => $target->email,
                 'status' => UserStatusEnum::Banned->value,
             ]);
 

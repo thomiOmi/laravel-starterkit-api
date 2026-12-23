@@ -28,7 +28,8 @@ describe('trusted proxy parsing', function (): void {
  * TRUSTED_PROXIES is swapped in the underlying dotenv stores (not through the
  * immutable repository) and restored afterwards, mirroring TrustedHostsTest.
  *
- * @param  string|null  $trustedProxies  temporary TRUSTED_PROXIES value, null to remove it
+ * @param string|null $trustedProxies temporary TRUSTED_PROXIES value, null to remove it
+ *
  * @return array<int, string>
  */
 function evaluateTrustedProxies(?string $trustedProxies): array

@@ -21,7 +21,7 @@ describe('markdown uploads', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('notes.md', "# Title\n\nhello\n"),
+            'file'            => UploadedFile::fake()->createWithContent('notes.md', "# Title\n\nhello\n"),
             'collection_name' => 'default',
         ]);
 
@@ -35,7 +35,7 @@ describe('markdown uploads', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('notes.md', "<?php echo 1; ?>\n<script>alert(1)</script>\n"),
+            'file'            => UploadedFile::fake()->createWithContent('notes.md', "<?php echo 1; ?>\n<script>alert(1)</script>\n"),
             'collection_name' => 'default',
         ]);
 

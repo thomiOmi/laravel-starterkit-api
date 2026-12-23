@@ -44,10 +44,10 @@ function mediaFormatOwner(): Model&HasMedia
     $ownerId = (string) Str::ulid();
 
     DB::table('users')->insert([
-        'id' => $ownerId,
-        'name' => 'Format owner',
-        'email' => 'format-'.uniqid().'@example.com',
-        'password' => bcrypt('password'),
+        'id'         => $ownerId,
+        'name'       => 'Format owner',
+        'email'      => 'format-'.uniqid().'@example.com',
+        'password'   => bcrypt('password'),
         'created_at' => now(),
         'updated_at' => now(),
     ]);

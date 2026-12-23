@@ -10,9 +10,9 @@ namespace Modules\IAM\Payloads\V1;
 final readonly class CreateSuperAdminPayload
 {
     /**
-     * @param  string  $name  The super-admin's name.
-     * @param  string  $email  The super-admin's email address.
-     * @param  string  $password  The super-admin's password.
+     * @param string $name     The super-admin's name.
+     * @param string $email    The super-admin's email address.
+     * @param string $password The super-admin's password.
      */
     public function __construct(
         public string $name,
@@ -26,8 +26,8 @@ final readonly class CreateSuperAdminPayload
     public function toArray(): array
     {
         return [
-            'name' => $this->name,
-            'email' => $this->email,
+            'name'     => $this->name,
+            'email'    => $this->email,
             'password' => $this->password,
         ];
     }

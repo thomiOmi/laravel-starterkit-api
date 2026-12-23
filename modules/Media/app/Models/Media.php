@@ -49,28 +49,28 @@ use RuntimeException;
  * derived files stored under the directories owned by the configured
  * MediaPathGenerator.
  *
- * @property string $id The unique identifier for the media item.
- * @property string|null $model_type The owning model class.
- * @property string|null $model_id The owning model key.
- * @property string $collection_name The logical collection the media belongs to.
- * @property string $name The file name without extension.
- * @property string $file_name The file name with extension.
- * @property string $disk The storage disk the file is stored on.
+ * @property string      $id               The unique identifier for the media item.
+ * @property string|null $model_type       The owning model class.
+ * @property string|null $model_id         The owning model key.
+ * @property string      $collection_name  The logical collection the media belongs to.
+ * @property string      $name             The file name without extension.
+ * @property string      $file_name        The file name with extension.
+ * @property string      $disk             The storage disk the file is stored on.
  * @property string|null $conversions_disk The disk for conversions.
- * @property string $mime_type The MIME type of the stored file.
- * @property int $size The file size in bytes.
+ * @property string      $mime_type        The MIME type of the stored file.
+ * @property int         $size             The file size in bytes.
  * @property-read string $human_readable_size Human-readable file size (e.g. "1.5 MB").
- * @property MediaVisibility $visibility Who may access the media.
- * @property string|null $original_name The original client file name.
- * @property string|null $sha256 The SHA-256 checksum of the stored file.
- * @property array<string, mixed>|null $manipulations JSON manipulations per conversion.
- * @property array<string, mixed>|null $custom_properties Application-level metadata.
- * @property array<string, bool>|null $generated_conversions Generation flag per named conversion.
- * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null $responsive_images JSON responsive data keyed by conversion ('original' for the source file), then by width.
- * @property array<string, mixed>|null $metadata Probe-derived metadata: oriented `width`/`height` at upload, plus any future non-queryable facts.
- * @property int $order_column Ordering within the collection.
- * @property string|null $uploaded_by_type The uploader model class.
- * @property string|null $uploaded_by_id The uploader model key.
+ * @property MediaVisibility                                                                                           $visibility            Who may access the media.
+ * @property string|null                                                                                               $original_name         The original client file name.
+ * @property string|null                                                                                               $sha256                The SHA-256 checksum of the stored file.
+ * @property array<string, mixed>|null                                                                                 $manipulations         JSON manipulations per conversion.
+ * @property array<string, mixed>|null                                                                                 $custom_properties     Application-level metadata.
+ * @property array<string, bool>|null                                                                                  $generated_conversions Generation flag per named conversion.
+ * @property array<string, array<int, array{path: string, size: int|null, placeholder?: string, color?: string}>>|null $responsive_images     JSON responsive data keyed by conversion ('original' for the source file), then by width.
+ * @property array<string, mixed>|null                                                                                 $metadata              Probe-derived metadata: oriented `width`/`height` at upload, plus any future non-queryable facts.
+ * @property int                                                                                                       $order_column          Ordering within the collection.
+ * @property string|null                                                                                               $uploaded_by_type      The uploader model class.
+ * @property string|null                                                                                               $uploaded_by_id        The uploader model key.
  */
 // Only non-sensitive descriptors are mass-assignable. Ownership, disks,
 // visibility, checksums, derivative bookkeeping, and processing state are
@@ -100,25 +100,6 @@ class Media extends Model
     private ?array $resolvedConversionDefinitions = null;
 
     /**
-     * Fill the missing half of the name pair on creating.
-     *
-     * The other half is taken from the file name or the original name.
-     */
-    protected static function booted(): void
-    {
-        static::creating(static function (self $model): void {
-            if (empty($model->name) && ! empty($model->file_name)) {
-                $model->name = pathinfo($model->file_name, PATHINFO_FILENAME);
-            }
-
-            if (empty($model->file_name) && ! empty($model->name)) {
-                $ext = pathinfo($model->original_name ?? $model->file_name ?? '', PATHINFO_EXTENSION) ?: 'bin';
-                $model->file_name = $model->name.'.'.$ext;
-            }
-        });
-    }
-
-    /**
      * Get the owning model of the media.
      *
      * @return MorphTo<Model, $this>
@@ -145,7 +126,8 @@ class Media extends Model
     /**
      * Determine whether the media belongs to the given model.
      *
-     * @param  Model  $model  Candidate owning model.
+     * @param Model $model Candidate owning model.
+     *
      * @return bool True when morph type and key both match this media.
      */
     public function belongsToModel(Model $model): bool
@@ -180,7 +162,8 @@ class Media extends Model
     /**
      * Determine whether the media belongs to the given key via uploader.
      *
-     * @param  string|int|null  $userId  Candidate uploader key.
+     * @param string|int|null $userId Candidate uploader key.
+     *
      * @return bool True when the uploader key matches.
      */
     public function isOwnedBy(string|int|null $userId): bool
@@ -195,21 +178,10 @@ class Media extends Model
     }
 
     /**
-     * Scope a query to ordered media.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    #[Scope]
-    protected function ordered($query): Builder
-    {
-        return $query->orderBy('order_column')->oldest();
-    }
-
-    /**
      * Whether the named conversion has been generated successfully.
      *
-     * @param  string  $name  Conversion name.
+     * @param string $name Conversion name.
+     *
      * @return bool True only when the generated flag for the name is set.
      */
     public function hasGeneratedConversion(string $name): bool
@@ -238,7 +210,7 @@ class Media extends Model
      * The flag key is created when absent so later atomic JSON path updates
      * operate on a non-null column containing the key.
      *
-     * @param  string  $name  Conversion name.
+     * @param string $name Conversion name.
      */
     public function markAsConversionNotGenerated(string $name): void
     {
@@ -255,7 +227,8 @@ class Media extends Model
      * the conversions directory; the flag decides whether a file is expected
      * to exist at all, this method only resolves where it lives.
      *
-     * @param  string  $name  Conversion name.
+     * @param string $name Conversion name.
+     *
      * @return string|null Storage-relative path or null when not generated.
      */
     public function conversionPath(string $name): ?string
@@ -297,7 +270,8 @@ class Media extends Model
      * Null when the conversion was not generated or the owning model has no
      * definition that fixes the output extension.
      *
-     * @param  string  $name  Conversion name.
+     * @param string $name Conversion name.
+     *
      * @return string|null Storage-relative path or null when it cannot be predicted.
      */
     public function conversionPathCandidate(string $name): ?string
@@ -315,26 +289,6 @@ class Media extends Model
         $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($this->file_name, new Conversion($name)), PATHINFO_FILENAME);
 
         return $this->getConversionsDirectory().'/'.$stem.'.'.$extension;
-    }
-
-    /**
-     * Output extension the owner's definition predicts for a conversion.
-     *
-     * @param  string  $name  Conversion name.
-     * @return string|null Extension or null when the owner has no definition.
-     */
-    private function conversionExtension(string $name): ?string
-    {
-        if ($this->resolvedConversionDefinitions === null) {
-            $owner = $this->resolvedOwner();
-            $this->resolvedConversionDefinitions = $owner instanceof HasMedia ? $owner->getMediaConversions($this) : [];
-        }
-
-        $definition = $this->resolvedConversionDefinitions[$name] ?? null;
-
-        return $definition instanceof ConversionDefinition
-            ? $definition->outputExtension($this->mime_type)
-            : null;
     }
 
     /**
@@ -359,7 +313,8 @@ class Media extends Model
     /**
      * Whether responsive image entries were generated.
      *
-     * @param  string  $conversionName  Conversion key or empty string for the original.
+     * @param string $conversionName Conversion key or empty string for the original.
+     *
      * @return bool True when at least one responsive entry exists for the key.
      */
     public function hasResponsiveImages(string $conversionName = ''): bool
@@ -417,7 +372,8 @@ class Media extends Model
      * This is the canonical URL accessor; getFullUrl() guarantees an
      * absolute URL. The name follows Spatie's media library.
      *
-     * @param  string|null  $conversion  Conversion name or null for the original.
+     * @param string|null $conversion Conversion name or null for the original.
+     *
      * @return string|null Public URL or null for private or missing files.
      */
     public function getUrl(?string $conversion = null): ?string
@@ -440,8 +396,8 @@ class Media extends Model
      *
      * A null TTL falls back to the media.urls.temporary_lifetime config.
      *
-     * @param  int|null  $ttlMinutes  Lifetime in minutes or null for the config default.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param int|null $ttlMinutes Lifetime in minutes or null for the config default.
+     * @param string   $conversion Conversion name or empty string for the original.
      */
     public function signedUrl(?int $ttlMinutes = null, string $conversion = ''): string
     {
@@ -467,8 +423,8 @@ class Media extends Model
      *
      * The configured URL generator builds the URL, which expires at the given moment.
      *
-     * @param  DateTimeInterface  $expiration  Moment the URL expires.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param DateTimeInterface $expiration Moment the URL expires.
+     * @param string            $conversion Conversion name or empty string for the original.
      */
     public function getTemporaryUrl(DateTimeInterface $expiration, string $conversion = ''): string
     {
@@ -482,7 +438,8 @@ class Media extends Model
      * absolute; this method runs it through the URL generator so a relative
      * disk URL gains the application domain.
      *
-     * @param  string|null  $conversion  Conversion name or null for the original.
+     * @param string|null $conversion Conversion name or null for the original.
+     *
      * @return string|null Absolute URL or null when there is no public URL.
      */
     public function getFullUrl(?string $conversion = null): ?string
@@ -495,7 +452,8 @@ class Media extends Model
     /**
      * Get the stored path of the original or of a named conversion.
      *
-     * @param  string|null  $conversion  Conversion name or null for the original.
+     * @param string|null $conversion Conversion name or null for the original.
+     *
      * @return string|null Storage-relative path or null when it cannot be resolved.
      */
     public function getPath(?string $conversion = null): ?string
@@ -527,7 +485,7 @@ class Media extends Model
      * this value; getPath() here is the storage-relative path
      * (Spatie's getPathRelativeToRoot()).
      *
-     * @param  string|null  $conversion  Conversion name or null for the original.
+     * @param string|null $conversion Conversion name or null for the original.
      *
      * @throws RuntimeException When the media path or the local disk is missing.
      */
@@ -584,54 +542,13 @@ class Media extends Model
     }
 
     /**
-     * Resolve the path generator, honoring per-model overrides from
-     * the media.storage.custom_path_generators config (keyed by model class
-     * or morph alias as stored in media.model_type).
-     *
-     * @return MediaPathGenerator The resolved path generator for this media.
-     *
-     * @throws InvalidArgumentException When a configured generator class is invalid.
-     */
-    private function resolvePathGenerator(): MediaPathGenerator
-    {
-        return resolve(MediaManager::class)->pathGenerator($this->model_type);
-    }
-
-    /**
-     * Attach a ?v=xx cache-busting query string when version_urls is enabled.
-     *
-     * @param  string  $url  URL without the version query string.
-     * @return string URL with the version query string when enabled.
-     */
-    private function versionedUrl(string $url): string
-    {
-        if (! config()->boolean('media.urls.versioned', false)) {
-            return $url;
-        }
-
-        $version = $this->updated_at->timestamp ?? time();
-        $separator = str_contains($url, '?') ? '&' : '?';
-
-        return $url.$separator.'v='.$version;
-    }
-
-    /**
-     * Human-readable size of the stored file (e.g. "1.5 MB").
-     *
-     * @return Attribute<string, never>
-     */
-    protected function humanReadableSize(): Attribute
-    {
-        return Attribute::get(fn (): string => Number::fileSize($this->size));
-    }
-
-    /**
      * Return the URL of the first available conversion in the given preference order.
      *
      * Falls back to the original file URL when none of the conversions is
      * available (or when the list is empty).
      *
-     * @param  array<int, string>  $conversions  Conversion names in preference order.
+     * @param array<int, string> $conversions Conversion names in preference order.
+     *
      * @return string|null First available URL or null when none exists.
      */
     public function getAvailableUrl(array $conversions = []): ?string
@@ -654,14 +571,15 @@ class Media extends Model
      * target's collection rules and conversions apply. Name, custom
      * properties, manipulations, and uploader are transferred.
      *
-     * @param  Model  $target  Model that receives the copy.
-     * @param  string  $collection  Target collection name.
-     * @param  string|null  $disk  Target disk or null for the adder default.
-     * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization.
-     * @return Media The copied media record on the target model.
+     * @param Model                          $target            Model that receives the copy.
+     * @param string                         $collection        Target collection name.
+     * @param string|null                    $disk              Target disk or null for the adder default.
+     * @param string|null                    $fileName          Stored file name or null to keep the source name.
+     * @param Closure(MediaAdder): void|null $fileAdderCallback Optional adder customization.
      *
      * @throws RuntimeException When the target has no media contract or the copy cannot be stored.
+     *
+     * @return Media The copied media record on the target model.
      */
     public function copy(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
     {
@@ -674,13 +592,14 @@ class Media extends Model
      * The conversion files and responsive siblings are copied after the new
      * media is stored. Flags follow the files that were copied successfully.
      *
-     * @param  Model  $target  Model that receives the copy.
-     * @param  string  $collection  Target collection name.
-     * @param  string|null  $disk  Target disk or null for the adder default.
-     * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @return Media The copied media record on the target model.
+     * @param Model       $target     Model that receives the copy.
+     * @param string      $collection Target collection name.
+     * @param string|null $disk       Target disk or null for the adder default.
+     * @param string|null $fileName   Stored file name or null to keep the source name.
      *
      * @throws RuntimeException When the target has no media contract or the copy cannot be stored.
+     *
+     * @return Media The copied media record on the target model.
      */
     public function copyWithConversions(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null): Media
     {
@@ -692,14 +611,15 @@ class Media extends Model
     /**
      * Move this media item to another model, deleting this item afterwards.
      *
-     * @param  Model  $target  Model that receives the media.
-     * @param  string  $collection  Target collection name.
-     * @param  string|null  $disk  Target disk or null for the adder default.
-     * @param  string|null  $fileName  Stored file name or null to keep the source name.
-     * @param  Closure(MediaAdder): void|null  $fileAdderCallback  Optional adder customization.
-     * @return Media The moved media record on the target model.
+     * @param Model                          $target            Model that receives the media.
+     * @param string                         $collection        Target collection name.
+     * @param string|null                    $disk              Target disk or null for the adder default.
+     * @param string|null                    $fileName          Stored file name or null to keep the source name.
+     * @param Closure(MediaAdder): void|null $fileAdderCallback Optional adder customization.
      *
      * @throws RuntimeException When the target has no media contract or the copy cannot be stored.
+     *
+     * @return Media The moved media record on the target model.
      */
     public function move(Model $target, string $collection = 'default', ?string $disk = null, ?string $fileName = null, ?Closure $fileAdderCallback = null): Media
     {
@@ -779,8 +699,9 @@ class Media extends Model
     /**
      * Read a custom property with a default.
      *
-     * @param  string  $name  Custom property name.
-     * @param  mixed  $default  Value returned when the property is missing.
+     * @param string $name    Custom property name.
+     * @param mixed  $default Value returned when the property is missing.
+     *
      * @return mixed The property value or the default.
      */
     public function getCustomProperty(string $name, mixed $default = null): mixed
@@ -799,8 +720,9 @@ class Media extends Model
      *
      * Persist the change with save().
      *
-     * @param  string  $name  Custom property name.
-     * @param  mixed  $value  New property value.
+     * @param string $name  Custom property name.
+     * @param mixed  $value New property value.
+     *
      * @return self This media instance for chaining.
      */
     public function setCustomProperty(string $name, mixed $value): self
@@ -817,7 +739,8 @@ class Media extends Model
      *
      * Persist the change with save().
      *
-     * @param  string  $name  Custom property name.
+     * @param string $name Custom property name.
+     *
      * @return self This media instance for chaining.
      */
     public function forgetCustomProperty(string $name): self
@@ -832,7 +755,8 @@ class Media extends Model
     /**
      * Determine whether a custom property exists.
      *
-     * @param  string  $name  Custom property name.
+     * @param string $name Custom property name.
+     *
      * @return bool True when the property key exists.
      */
     public function hasCustomProperty(string $name): bool
@@ -843,6 +767,48 @@ class Media extends Model
     }
 
     /**
+     * Fill the missing half of the name pair on creating.
+     *
+     * The other half is taken from the file name or the original name.
+     */
+    protected static function booted(): void
+    {
+        static::creating(static function (self $model): void {
+            if (empty($model->name) && ! empty($model->file_name)) {
+                $model->name = pathinfo($model->file_name, PATHINFO_FILENAME);
+            }
+
+            if (empty($model->file_name) && ! empty($model->name)) {
+                $ext = pathinfo($model->original_name ?? $model->file_name ?? '', PATHINFO_EXTENSION) ?: 'bin';
+                $model->file_name = $model->name.'.'.$ext;
+            }
+        });
+    }
+
+    /**
+     * Scope a query to ordered media.
+     *
+     * @param Builder<static> $query
+     *
+     * @return Builder<static>
+     */
+    #[Scope]
+    protected function ordered($query): Builder
+    {
+        return $query->orderBy('order_column')->oldest();
+    }
+
+    /**
+     * Human-readable size of the stored file (e.g. "1.5 MB").
+     *
+     * @return Attribute<string, never>
+     */
+    protected function humanReadableSize(): Attribute
+    {
+        return Attribute::get(fn (): string => Number::fileSize($this->size));
+    }
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -850,14 +816,69 @@ class Media extends Model
     protected function casts(): array
     {
         return [
-            'size' => 'integer',
-            'visibility' => MediaVisibility::class,
-            'metadata' => 'array',
-            'manipulations' => 'array',
-            'custom_properties' => 'array',
+            'size'                  => 'integer',
+            'visibility'            => MediaVisibility::class,
+            'metadata'              => 'array',
+            'manipulations'         => 'array',
+            'custom_properties'     => 'array',
             'generated_conversions' => 'array',
-            'responsive_images' => 'array',
-            'order_column' => 'integer',
+            'responsive_images'     => 'array',
+            'order_column'          => 'integer',
         ];
+    }
+
+    /**
+     * Output extension the owner's definition predicts for a conversion.
+     *
+     * @param string $name Conversion name.
+     *
+     * @return string|null Extension or null when the owner has no definition.
+     */
+    private function conversionExtension(string $name): ?string
+    {
+        if ($this->resolvedConversionDefinitions === null) {
+            $owner = $this->resolvedOwner();
+            $this->resolvedConversionDefinitions = $owner instanceof HasMedia ? $owner->getMediaConversions($this) : [];
+        }
+
+        $definition = $this->resolvedConversionDefinitions[$name] ?? null;
+
+        return $definition instanceof ConversionDefinition
+            ? $definition->outputExtension($this->mime_type)
+            : null;
+    }
+
+    /**
+     * Resolve the path generator, honoring per-model overrides from
+     * the media.storage.custom_path_generators config (keyed by model class
+     * or morph alias as stored in media.model_type).
+     *
+     *
+     * @throws InvalidArgumentException When a configured generator class is invalid.
+     *
+     * @return MediaPathGenerator The resolved path generator for this media.
+     */
+    private function resolvePathGenerator(): MediaPathGenerator
+    {
+        return resolve(MediaManager::class)->pathGenerator($this->model_type);
+    }
+
+    /**
+     * Attach a ?v=xx cache-busting query string when version_urls is enabled.
+     *
+     * @param string $url URL without the version query string.
+     *
+     * @return string URL with the version query string when enabled.
+     */
+    private function versionedUrl(string $url): string
+    {
+        if (! config()->boolean('media.urls.versioned', false)) {
+            return $url;
+        }
+
+        $version = $this->updated_at->timestamp ?? time();
+        $separator = str_contains($url, '?') ? '&' : '?';
+
+        return $url.$separator.'v='.$version;
     }
 }

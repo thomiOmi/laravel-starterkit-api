@@ -15,9 +15,9 @@ describe('POST /api/v1/auth/reset-password', function (): void {
         $token = Password::createToken($user);
 
         $response = $this->postJson('/api/v1/auth/reset-password', [
-            'token' => $token,
-            'email' => 'jane@example.com',
-            'password' => 'new-password123',
+            'token'                 => $token,
+            'email'                 => 'jane@example.com',
+            'password'              => 'new-password123',
             'password_confirmation' => 'new-password123',
         ]);
 
@@ -25,7 +25,7 @@ describe('POST /api/v1/auth/reset-password', function (): void {
         expect($user->fresh()?->password)->not->toBe($user->password);
 
         $this->postJson('/api/v1/auth/login', [
-            'email' => 'jane@example.com',
+            'email'    => 'jane@example.com',
             'password' => 'new-password123',
         ])->assertOk();
     });
@@ -36,9 +36,9 @@ describe('POST /api/v1/auth/reset-password', function (): void {
         $resetToken = Password::createToken($user);
 
         $response = $this->postJson('/api/v1/auth/reset-password', [
-            'token' => $resetToken,
-            'email' => 'jane@example.com',
-            'password' => 'new-password123',
+            'token'                 => $resetToken,
+            'email'                 => 'jane@example.com',
+            'password'              => 'new-password123',
             'password_confirmation' => 'new-password123',
         ]);
 
@@ -57,9 +57,9 @@ describe('POST /api/v1/auth/reset-password', function (): void {
         $token = Password::createToken($user);
 
         $response = $this->postJson('/api/v1/auth/reset-password', [
-            'token' => $token,
-            'email' => '  JANE@EXAMPLE.COM  ',
-            'password' => 'new-password123',
+            'token'                 => $token,
+            'email'                 => '  JANE@EXAMPLE.COM  ',
+            'password'              => 'new-password123',
             'password_confirmation' => 'new-password123',
         ]);
 
@@ -71,9 +71,9 @@ describe('POST /api/v1/auth/reset-password', function (): void {
         UserFactory::new()->createOne(['email' => 'jane@example.com']);
 
         $response = $this->postJson('/api/v1/auth/reset-password', [
-            'token' => 'invalid-token',
-            'email' => 'jane@example.com',
-            'password' => 'new-password123',
+            'token'                 => 'invalid-token',
+            'email'                 => 'jane@example.com',
+            'password'              => 'new-password123',
             'password_confirmation' => 'new-password123',
         ]);
 

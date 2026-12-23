@@ -62,6 +62,28 @@ class IAMSeeder extends Seeder
     }
 
     /**
+     * Whether an operator can answer prompts.
+     *
+     * The command input is protected, so this mirrors what Laravel's prompt
+     * integration needs: a command context, a real terminal, and no
+     * --no-interaction option. Tests stay headless even when run from one.
+     */
+    protected function hasTerminal(): bool
+    {
+        $command = $this->command();
+
+        if (! $command instanceof Command || app()->runningUnitTests()) {
+            return false;
+        }
+
+        if ($command->option('no-interaction') === true) {
+            return false;
+        }
+
+        return defined('STDIN') && stream_isatty(STDIN);
+    }
+
+    /**
      * Flush the cached roles and permissions.
      */
     private function forgetCachedPermissions(): void
@@ -89,28 +111,6 @@ class IAMSeeder extends Seeder
         // browse other accounts or other owners' private media. Self access
         // is granted by the UserPolicy and MediaPolicy owner branches.
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
-    }
-
-    /**
-     * Whether an operator can answer prompts.
-     *
-     * The command input is protected, so this mirrors what Laravel's prompt
-     * integration needs: a command context, a real terminal, and no
-     * --no-interaction option. Tests stay headless even when run from one.
-     */
-    protected function hasTerminal(): bool
-    {
-        $command = $this->command();
-
-        if (! $command instanceof Command || app()->runningUnitTests()) {
-            return false;
-        }
-
-        if ($command->option('no-interaction') === true) {
-            return false;
-        }
-
-        return defined('STDIN') && stream_isatty(STDIN);
     }
 
     /**
@@ -218,7 +218,7 @@ class IAMSeeder extends Seeder
     /**
      * Validate one prompt answer with the rules shared with the action.
      *
-     * @param  array<int, mixed>  $rules
+     * @param array<int, mixed> $rules
      */
     private function ruleError(string $field, array $rules, mixed $value): ?string
     {
@@ -243,26 +243,26 @@ class IAMSeeder extends Seeder
         $hashed = Hash::make($password);
 
         UserFactory::new()->superAdmin()->create([
-            'name' => 'Super Admin',
-            'email' => self::DEMO_SUPER_ADMIN_EMAIL,
+            'name'     => 'Super Admin',
+            'email'    => self::DEMO_SUPER_ADMIN_EMAIL,
             'password' => $hashed,
         ]);
 
         UserFactory::new()->admin()->create([
-            'name' => 'Admin User',
-            'email' => 'admin@example.com',
+            'name'     => 'Admin User',
+            'email'    => 'admin@example.com',
             'password' => $hashed,
         ]);
 
         UserFactory::new()->user()->create([
-            'name' => 'Regular User',
-            'email' => 'user@example.com',
+            'name'     => 'Regular User',
+            'email'    => 'user@example.com',
             'password' => $hashed,
         ]);
 
         UserFactory::new()->user()->unverified()->create([
-            'name' => 'Unverified User',
-            'email' => 'unverified@example.com',
+            'name'     => 'Unverified User',
+            'email'    => 'unverified@example.com',
             'password' => $hashed,
         ]);
 

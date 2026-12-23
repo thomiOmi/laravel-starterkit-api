@@ -14,7 +14,7 @@ namespace Modules\Media\Support\Downloaders;
 final readonly class PinnedHost
 {
     /**
-     * @param  list<string>  $addresses  Validated public IPv4/IPv6 addresses.
+     * @param list<string> $addresses Validated public IPv4/IPv6 addresses.
      */
     public function __construct(
         public string $host,

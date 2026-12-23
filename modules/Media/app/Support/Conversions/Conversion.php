@@ -27,16 +27,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private ?int $widthValue = null;
-
     public ?int $width {
         get => $this->widthValue;
         set {
             $this->widthValue = $value;
         }
     }
-
-    private ?int $heightValue = null;
 
     public ?int $height {
         get => $this->heightValue;
@@ -45,16 +41,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private Fit $fitValue = Fit::Contain;
-
     public Fit $fit {
         get => $this->fitValue;
         set {
             $this->fitValue = $value;
         }
     }
-
-    private bool $fitExplicitValue = false;
 
     public bool $fitExplicit {
         get => $this->fitExplicitValue;
@@ -63,16 +55,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private ImageFormat $formatValue = ImageFormat::Webp;
-
     public ImageFormat $format {
         get => $this->formatValue;
         set {
             $this->formatValue = $value;
         }
     }
-
-    private int $qualityValue = 80;
 
     public int $quality {
         get => $this->qualityValue;
@@ -82,17 +70,12 @@ final class Conversion implements ConversionDefinition
     }
 
     /** @var array<int, string> */
-    private array $performOnCollectionsValue = [];
-
-    /** @var array<int, string> */
     public array $performOnCollections {
         get => $this->performOnCollectionsValue;
         set {
             $this->performOnCollectionsValue = $value;
         }
     }
-
-    private bool $nonQueuedValue = false;
 
     public bool $nonQueued {
         get => $this->nonQueuedValue;
@@ -101,16 +84,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private bool $deferredValue = false;
-
     public bool $deferred {
         get => $this->deferredValue;
         set {
             $this->deferredValue = $value;
         }
     }
-
-    private string $queueModeValue = 'default';
 
     public string $queueMode {
         get => $this->queueModeValue;
@@ -119,16 +98,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private bool $keepOriginalImageFormatValue = false;
-
     public bool $keepOriginalImageFormat {
         get => $this->keepOriginalImageFormatValue;
         set {
             $this->keepOriginalImageFormatValue = $value;
         }
     }
-
-    private bool $allowAnimatedValue = false;
 
     public bool $allowAnimated {
         get => $this->allowAnimatedValue;
@@ -137,20 +112,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private bool $generateResponsiveImagesValue = false;
-
     public bool $generateResponsiveImages {
         get => $this->generateResponsiveImagesValue;
         set {
             $this->generateResponsiveImagesValue = $value;
         }
     }
-
-    /**
-     * Whether this conversion is regenerable cache (on-demand modifiers) and
-     * must not be recorded on the media row.
-     */
-    private bool $cacheOnlyValue = false;
 
     public bool $cacheOnly {
         get => $this->cacheOnlyValue;
@@ -159,16 +126,12 @@ final class Conversion implements ConversionDefinition
         }
     }
 
-    private ?string $backgroundValue = null;
-
     public ?string $background {
         get => $this->backgroundValue;
         set {
             $this->backgroundValue = $value;
         }
     }
-
-    private string $positionValue = 'center';
 
     public string $position {
         get => $this->positionValue;
@@ -178,9 +141,6 @@ final class Conversion implements ConversionDefinition
     }
 
     /** @var list<array{method: string, args: array<int, mixed>}> */
-    private array $manipulationPipelineValue = [];
-
-    /** @var list<array{method: string, args: array<int, mixed>}> */
     public array $manipulationPipeline {
         get => $this->manipulationPipelineValue;
         set {
@@ -188,9 +148,51 @@ final class Conversion implements ConversionDefinition
         }
     }
 
+    private ?int $widthValue = null;
+
+    private ?int $heightValue = null;
+
+    private Fit $fitValue = Fit::Contain;
+
+    private bool $fitExplicitValue = false;
+
+    private ImageFormat $formatValue = ImageFormat::Webp;
+
+    private int $qualityValue = 80;
+
+    /** @var array<int, string> */
+    private array $performOnCollectionsValue = [];
+
+    private bool $nonQueuedValue = false;
+
+    private bool $deferredValue = false;
+
+    private string $queueModeValue = 'default';
+
+    private bool $keepOriginalImageFormatValue = false;
+
+    private bool $allowAnimatedValue = false;
+
+    private bool $generateResponsiveImagesValue = false;
+
+    /**
+     * Whether this conversion is regenerable cache (on-demand modifiers) and
+     * must not be recorded on the media row.
+     */
+    private bool $cacheOnlyValue = false;
+
+    private ?string $backgroundValue = null;
+
+    private string $positionValue = 'center';
+
+    /** @var list<array{method: string, args: array<int, mixed>}> */
+    private array $manipulationPipelineValue = [];
+
     public function __construct(private string $nameValue) {}
 
-    /** Set the target width in pixels (at least 1). */
+    /**
+     * Set the target width in pixels (at least 1).
+     */
     public function width(int $width): self
     {
         throw_if($width < 1, InvalidArgumentException::class, 'Width must be at least 1.');
@@ -200,7 +202,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Set the target height in pixels (at least 1). */
+    /**
+     * Set the target height in pixels (at least 1).
+     */
     public function height(int $height): self
     {
         throw_if($height < 1, InvalidArgumentException::class, 'Height must be at least 1.');
@@ -210,7 +214,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Set how the image fits the target box (contain, cover, fill). */
+    /**
+     * Set how the image fits the target box (contain, cover, fill).
+     */
     public function fit(string $fit): self
     {
         $this->fit = Fit::fromName($fit);
@@ -219,7 +225,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Set the output format (webp, jpg, jpeg, png, avif, gif). */
+    /**
+     * Set the output format (webp, jpg, jpeg, png, avif, gif).
+     */
     public function format(string $format): self
     {
         $this->format = ImageFormat::fromName($format);
@@ -247,7 +255,9 @@ final class Conversion implements ConversionDefinition
         return $this->outputFormat($mimeType)->extension();
     }
 
-    /** Set the output quality (1-100). */
+    /**
+     * Set the output quality (1-100).
+     */
     public function quality(int $quality): self
     {
         throw_if($quality < 1 || $quality > 100, InvalidArgumentException::class, 'Quality must be between 1 and 100.');
@@ -258,7 +268,7 @@ final class Conversion implements ConversionDefinition
     }
 
     /**
-     * @param  array<int, string>|string  ...$collections
+     * @param array<int, string>|string ...$collections
      */
     public function performOnCollections(array|string ...$collections): self
     {
@@ -275,7 +285,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Always run this conversion on the queue. */
+    /**
+     * Always run this conversion on the queue.
+     */
     public function queued(): self
     {
         $this->queueMode = 'queued';
@@ -285,7 +297,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Run this conversion inline during the request. */
+    /**
+     * Run this conversion inline during the request.
+     */
     public function nonQueued(): self
     {
         $this->queueMode = 'nonQueued';
@@ -295,7 +309,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Run this conversion after the response is sent (no retry). */
+    /**
+     * Run this conversion after the response is sent (no retry).
+     */
     public function deferred(): self
     {
         $this->queueMode = 'deferred';
@@ -305,7 +321,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Keep the source format instead of converting. */
+    /**
+     * Keep the source format instead of converting.
+     */
     public function keepOriginalImageFormat(): self
     {
         $this->keepOriginalImageFormat = true;
@@ -313,7 +331,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Allow processing every frame of animated sources. */
+    /**
+     * Allow processing every frame of animated sources.
+     */
     public function allowAnimated(): self
     {
         $this->allowAnimated = true;
@@ -321,7 +341,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Generate responsive siblings for this conversion. */
+    /**
+     * Generate responsive siblings for this conversion.
+     */
     public function withResponsiveImages(bool $generate = true): self
     {
         $this->generateResponsiveImages = $generate;
@@ -329,7 +351,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Set the background color used by contain. */
+    /**
+     * Set the background color used by contain.
+     */
     public function background(string $color): self
     {
         $normalized = ltrim(strtolower(trim($color)), '#');
@@ -340,7 +364,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Set the alignment used by cover and contain. */
+    /**
+     * Set the alignment used by cover and contain.
+     */
     public function position(string $position): self
     {
         $normalized = strtolower(trim($position));
@@ -351,7 +377,9 @@ final class Conversion implements ConversionDefinition
         return $this;
     }
 
-    /** Sharpen the image. */
+    /**
+     * Sharpen the image.
+     */
     public function sharpen(int $level = 10): self
     {
         $this->assertLevel($level, 'Sharpen');
@@ -359,7 +387,9 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('sharpen', [$level]);
     }
 
-    /** Blur the image. */
+    /**
+     * Blur the image.
+     */
     public function blur(int $level = 5): self
     {
         $this->assertLevel($level, 'Blur');
@@ -367,13 +397,17 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('blur', [$level]);
     }
 
-    /** Convert the image to grayscale. */
+    /**
+     * Convert the image to grayscale.
+     */
     public function grayscale(): self
     {
         return $this->recordManipulation('grayscale', []);
     }
 
-    /** Adjust brightness (-100 to 100). */
+    /**
+     * Adjust brightness (-100 to 100).
+     */
     public function brightness(int $level): self
     {
         throw_if($level < -100 || $level > 100, InvalidArgumentException::class, 'Brightness must be between -100 and 100.');
@@ -381,7 +415,9 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('brightness', [$level]);
     }
 
-    /** Adjust contrast (-100 to 100). */
+    /**
+     * Adjust contrast (-100 to 100).
+     */
     public function contrast(int $level): self
     {
         throw_if($level < -100 || $level > 100, InvalidArgumentException::class, 'Contrast must be between -100 and 100.');
@@ -389,7 +425,9 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('contrast', [$level]);
     }
 
-    /** Adjust gamma (greater than 0). */
+    /**
+     * Adjust gamma (greater than 0).
+     */
     public function gamma(float|int $gamma): self
     {
         throw_if($gamma <= 0, InvalidArgumentException::class, 'Gamma must be greater than 0.');
@@ -397,7 +435,9 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('gamma', [(float) $gamma]);
     }
 
-    /** Pixelate with the given block size. */
+    /**
+     * Pixelate with the given block size.
+     */
     public function pixelate(int $size): self
     {
         throw_if($size < 1, InvalidArgumentException::class, 'Pixelate size must be at least 1.');
@@ -405,7 +445,9 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('pixelate', [$size]);
     }
 
-    /** Apply a color tint. */
+    /**
+     * Apply a color tint.
+     */
     public function tint(string $color): self
     {
         $normalized = ltrim(strtolower(trim($color)), '#');
@@ -414,37 +456,49 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('tint', [$normalized]);
     }
 
-    /** Invert the colors. */
+    /**
+     * Invert the colors.
+     */
     public function invert(): self
     {
         return $this->recordManipulation('invert', []);
     }
 
-    /** Apply a sepia tone. */
+    /**
+     * Apply a sepia tone.
+     */
     public function sepia(): self
     {
         return $this->recordManipulation('sepia', []);
     }
 
-    /** Rotate clockwise by the given degrees. */
+    /**
+     * Rotate clockwise by the given degrees.
+     */
     public function rotate(float|int $angle): self
     {
         return $this->recordManipulation('rotate', [(float) $angle]);
     }
 
-    /** Mirror vertically (IPX flip). */
+    /**
+     * Mirror vertically (IPX flip).
+     */
     public function flip(): self
     {
         return $this->recordManipulation('flip', []);
     }
 
-    /** Mirror horizontally (IPX flop). */
+    /**
+     * Mirror horizontally (IPX flop).
+     */
     public function flop(): self
     {
         return $this->recordManipulation('flop', []);
     }
 
-    /** Crop a region of the image. */
+    /**
+     * Crop a region of the image.
+     */
     public function crop(int $width, int $height, int $x = 0, int $y = 0): self
     {
         throw_if($width < 1 || $height < 1, InvalidArgumentException::class, 'Crop dimensions must be at least 1.');
@@ -453,31 +507,14 @@ final class Conversion implements ConversionDefinition
         return $this->recordManipulation('crop', [$width, $height, $x, $y]);
     }
 
-    /** Trim the uniform border of the image. */
+    /**
+     * Trim the uniform border of the image.
+     */
     public function trim(int $tolerance = 0): self
     {
         throw_if($tolerance < 0 || $tolerance > 100, InvalidArgumentException::class, 'Trim tolerance must be between 0 and 100.');
 
         return $this->recordManipulation('trim', [$tolerance]);
-    }
-
-    /**
-     * @param  array<int, mixed>  $args
-     */
-    private function recordManipulation(string $method, array $args): self
-    {
-        // Hooked properties reject indirect modification, so the pipeline is
-        // read, appended, and written back as a whole.
-        $pipeline = $this->manipulationPipeline;
-        $pipeline[] = ['method' => $method, 'args' => $args];
-        $this->manipulationPipeline = $pipeline;
-
-        return $this;
-    }
-
-    private function assertLevel(int $level, string $name): void
-    {
-        throw_if($level < 0 || $level > 100, InvalidArgumentException::class, "{$name} level must be between 0 and 100.");
     }
 
     /**
@@ -498,7 +535,7 @@ final class Conversion implements ConversionDefinition
      * the definition should parse once and use this method, instead of
      * parsing again through fromModifiers().
      *
-     * @param  array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int, rotate?: float, flip?: bool, flop?: bool, grayscale?: bool, blur?: int, sharpen?: int, gamma?: float, tint?: string, negate?: bool, brightness?: int, contrast?: int, trim?: int, extract?: string, pos?: string, background?: string}  $parsed
+     * @param array{w?: int, h?: int, s?: string, f?: string, q?: int, fit?: string, format?: string, width?: int, height?: int, rotate?: float, flip?: bool, flop?: bool, grayscale?: bool, blur?: int, sharpen?: int, gamma?: float, tint?: string, negate?: bool, brightness?: int, contrast?: int, trim?: int, extract?: string, pos?: string, background?: string} $parsed
      */
     public static function fromParsed(array $parsed, string $name = 'modifier'): self
     {
@@ -598,7 +635,7 @@ final class Conversion implements ConversionDefinition
     }
 
     /**
-     * @param  array<string, mixed>  $modifiers
+     * @param array<string, mixed> $modifiers
      */
     public static function toCacheKey(array $modifiers, string $version): string
     {
@@ -613,7 +650,7 @@ final class Conversion implements ConversionDefinition
      * The storage directory is owned by the Media model, so callers compose
      * the final path with getDerivedConversionsDirectory().
      *
-     * @param  array<string, mixed>  $modifiers
+     * @param array<string, mixed> $modifiers
      */
     public static function derivedFileName(array $modifiers, string $cacheKey, string $format): string
     {
@@ -668,5 +705,24 @@ final class Conversion implements ConversionDefinition
         $extension = $format;
 
         return $readable.'-'.substr($cacheKey, 0, 8).'.'.$extension;
+    }
+
+    /**
+     * @param array<int, mixed> $args
+     */
+    private function recordManipulation(string $method, array $args): self
+    {
+        // Hooked properties reject indirect modification, so the pipeline is
+        // read, appended, and written back as a whole.
+        $pipeline = $this->manipulationPipeline;
+        $pipeline[] = ['method' => $method, 'args' => $args];
+        $this->manipulationPipeline = $pipeline;
+
+        return $this;
+    }
+
+    private function assertLevel(int $level, string $name): void
+    {
+        throw_if($level < 0 || $level > 100, InvalidArgumentException::class, "{$name} level must be between 0 and 100.");
     }
 }

@@ -50,10 +50,10 @@ describe('Media responsive images', function (): void {
         // The responsive flag is resolved through a fresh model lookup,
         // so the owner row must exist like InteractsWithMediaTest does.
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Responsive',
-            'email' => 'responsive-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Responsive',
+            'email'      => 'responsive-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -102,7 +102,7 @@ describe('Media responsive images', function (): void {
         Storage::fake('attachments');
         $owner = responsiveOwner();
         $media = MediaFactory::new()->forModel($owner, 'gallery')->createOne([
-            'mime_type' => 'image/jpeg',
+            'mime_type'        => 'image/jpeg',
             'conversions_disk' => 'attachments',
         ]);
         Storage::disk('public')->put($media->getPath() ?? '', (string) UploadedFile::fake()->image('source.jpg', 100, 80)->getContent());
@@ -190,7 +190,7 @@ describe('Media responsive images', function (): void {
 
     it('keeps entries written by a parallel responsive job', function (): void {
         $media = MediaFactory::new()->public()->createOne([
-            'mime_type' => 'image/jpeg',
+            'mime_type'             => 'image/jpeg',
             'generated_conversions' => ['thumb' => true],
         ]);
 
@@ -230,7 +230,7 @@ describe('Media responsive images', function (): void {
         $stale = Media::query()->findOrFail($media->id);
 
         $media->forceFill([
-            'file_name' => 'replacement.jpg',
+            'file_name'         => 'replacement.jpg',
             'responsive_images' => (object) [],
         ])->save();
 

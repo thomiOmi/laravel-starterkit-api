@@ -17,7 +17,6 @@ $tester = new readonly class
 };
 
 describe('FormatDate', function () use ($tester): void {
-
     it('formats DateTimeInterface to Y-m-d H:i:s', function () use ($tester): void {
         $date = new DateTimeImmutable('2026-07-26 15:30:00');
 
@@ -45,5 +44,4 @@ describe('FormatDate', function () use ($tester): void {
     it('returns null for an unparseable string', function () use ($tester): void {
         expect($tester->run('not a date'))->toBeNull();
     });
-
 });

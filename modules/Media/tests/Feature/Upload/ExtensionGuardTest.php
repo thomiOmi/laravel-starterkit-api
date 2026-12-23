@@ -60,7 +60,7 @@ describe('Media extension guard', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'),
+            'file'            => UploadedFile::fake()->create('doc.pdf', 10, 'application/pdf'),
             'collection_name' => 'avatars',
         ]);
 
@@ -100,7 +100,7 @@ describe('Media extension guard', function (): void {
             public function registerMediaCollections(): void
             {
                 $this->addMediaCollection('docs')->acceptsFile(
-                    fn (File $candidate): bool => $candidate->mimeType === 'application/pdf'
+                    fn (File $candidate): bool => $candidate->mimeType === 'application/pdf',
                 );
             }
         });

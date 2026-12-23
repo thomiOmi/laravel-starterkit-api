@@ -22,7 +22,7 @@ enum UserStatusEnum: string
     public function allowsAuthentication(): bool
     {
         return match ($this) {
-            self::Active, self::Pending => true,
+            self::Active, self::Pending                   => true,
             self::Inactive, self::Suspended, self::Banned => false,
         };
     }
@@ -41,10 +41,10 @@ enum UserStatusEnum: string
     public function blockedMessageKey(): string
     {
         return match ($this) {
-            self::Banned => 'auth.account_banned',
+            self::Banned    => 'auth.account_banned',
             self::Suspended => 'auth.account_suspended',
-            self::Inactive => 'auth.account_inactive',
-            default => 'auth.failed',
+            self::Inactive  => 'auth.account_inactive',
+            default         => 'auth.failed',
         };
     }
 }

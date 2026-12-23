@@ -63,7 +63,7 @@ final class AssignRolesRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'roles' => ['required', 'array', 'min:1'],
+            'roles'   => ['required', 'array', 'min:1'],
             'roles.*' => ['required', 'string', Rule::exists('roles', 'name')],
         ];
     }

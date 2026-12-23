@@ -14,8 +14,8 @@ use Modules\Media\Http\Requests\V1\MediaUploadRequest;
 final readonly class MediaUploadPayload
 {
     /**
-     * @param  array<string, string>  $customHeaders
-     * @param  array<string, mixed>  $manipulations
+     * @param array<string, string> $customHeaders
+     * @param array<string, mixed>  $manipulations
      */
     public function __construct(
         public UploadedFile $file,

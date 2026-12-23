@@ -19,7 +19,7 @@ use Modules\Media\Models\Media;
 final readonly class ReorderMediaAction
 {
     /**
-     * @param  array<int, string>  $orderedIds  Ordered list of media ULIDs.
+     * @param array<int, string> $orderedIds Ordered list of media ULIDs.
      *
      * @throws InvalidArgumentException When an id is duplicated, missing, or
      *                                  belongs to another collection or model.

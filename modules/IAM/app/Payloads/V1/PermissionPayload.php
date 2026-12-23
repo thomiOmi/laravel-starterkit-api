@@ -25,7 +25,7 @@ final readonly class PermissionPayload
     public function toArray(): array
     {
         return [
-            'name' => $this->name,
+            'name'       => $this->name,
             'guard_name' => 'sanctum',
         ];
     }

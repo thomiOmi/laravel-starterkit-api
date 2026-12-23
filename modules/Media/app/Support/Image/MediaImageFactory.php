@@ -20,7 +20,7 @@ final class MediaImageFactory
     /**
      * Create the image manager for a media encode.
      *
-     * @param  bool  $decodeAnimation  Whether every animation frame should be decoded.
+     * @param bool $decodeAnimation Whether every animation frame should be decoded.
      */
     public static function make(bool $decodeAnimation = false): ImageManager
     {
@@ -29,8 +29,8 @@ final class MediaImageFactory
         return new ImageManager(
             match (config()->string('images.default', 'gd')) {
                 'imagick' => new ImagickDriver($config),
-                default => new GdDriver($config),
-            }
+                default   => new GdDriver($config),
+            },
         );
     }
 }

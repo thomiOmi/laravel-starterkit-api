@@ -8,7 +8,6 @@ use Pest\Expectation;
 covers(PermissionEnum::class);
 
 describe('PermissionEnum', function (): void {
-
     describe('user permissions', function (): void {
         it('has UserView', fn (): Expectation => expect(PermissionEnum::UserView->value)->toBe('user.view'));
         it('has UserCreate', fn (): Expectation => expect(PermissionEnum::UserCreate->value)->toBe('user.create'));
@@ -58,5 +57,4 @@ describe('PermissionEnum', function (): void {
                 ->and(PermissionEnum::MediaDelete->label())->toBe('Hapus media');
         });
     });
-
 });

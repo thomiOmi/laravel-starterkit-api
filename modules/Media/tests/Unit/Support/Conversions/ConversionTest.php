@@ -68,10 +68,10 @@ describe('Conversion modifiers', function (): void {
         $parsed = ConversionModifierParser::parse('w_320,h_200,f_webp,q_80,fit_cover');
 
         expect($parsed)->toMatchArray([
-            'w' => 320,
-            'h' => 200,
-            'f' => 'webp',
-            'q' => 80,
+            'w'   => 320,
+            'h'   => 200,
+            'f'   => 'webp',
+            'q'   => 80,
             'fit' => 'cover',
         ]);
     });
@@ -80,10 +80,10 @@ describe('Conversion modifiers', function (): void {
         expect(fn (): array => ConversionModifierParser::parse($modifiers))
             ->toThrow(InvalidArgumentException::class, 'Modifiers must use the IPX style, for example w_320,f_webp.');
     })->with([
-        'size and fit' => ['320x200/fit/cover/f/jpg'],
-        's shorthand' => ['s/320'],
+        'size and fit'            => ['320x200/fit/cover/f/jpg'],
+        's shorthand'             => ['s/320'],
         's shorthand with height' => ['s/320x200'],
-        's shorthand with fit' => ['s/320x200/fit/cover'],
+        's shorthand with fit'    => ['s/320x200/fit/cover'],
     ]);
 
     it('rejects invalid fit in modifiers', function (): void {
@@ -99,10 +99,10 @@ describe('Conversion modifiers', function (): void {
     it('parses the ipx s and resize shorthands with and without a height', function (string $modifiers, array $expected): void {
         expect(ConversionModifierParser::parse($modifiers))->toMatchArray($expected);
     })->with([
-        's_320' => ['s_320', ['s' => '320', 'w' => 320]],
-        's_320x200' => ['s_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
-        'resize_320' => ['resize_320', ['s' => '320', 'w' => 320]],
-        'resize_320x200' => ['resize_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
+        's_320'            => ['s_320', ['s' => '320', 'w' => 320]],
+        's_320x200'        => ['s_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
+        'resize_320'       => ['resize_320', ['s' => '320', 'w' => 320]],
+        'resize_320x200'   => ['resize_320x200', ['s' => '320x200', 'w' => 320, 'h' => 200]],
         's_320x200,f_webp' => ['s_320x200,f_webp', ['s' => '320x200', 'w' => 320, 'h' => 200, 'f' => 'webp']],
     ]);
 

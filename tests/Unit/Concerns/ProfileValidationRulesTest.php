@@ -15,7 +15,9 @@ $makeTester = fn (): object => new class
     /** @var array<string, mixed> */
     private array $attributes = [];
 
-    /** @param  array<string, mixed>  $data */
+    /**
+     * @param array<string, mixed> $data
+     */
     public function merge(array $data): void
     {
         $this->attributes = [...$this->attributes, ...$data];
@@ -27,7 +29,8 @@ $makeTester = fn (): object => new class
     }
 
     /**
-     * @param  array<string, mixed>  $data
+     * @param array<string, mixed> $data
+     *
      * @return array<string, mixed>
      */
     public function runNormalizeEmail(array $data): array
@@ -38,19 +41,25 @@ $makeTester = fn (): object => new class
         return $this->attributes;
     }
 
-    /** @return array<string, array<int, Email|Unique|string>> */
+    /**
+     * @return array<string, array<int, Email|Unique|string>>
+     */
     public function runProfileRules(?string $userId = null, bool $unique = true): array
     {
         return $this->profileRules($userId, $unique);
     }
 
-    /** @return array<int, string> */
+    /**
+     * @return array<int, string>
+     */
     public function runNameRules(): array
     {
         return $this->nameRules();
     }
 
-    /** @return array<int, Email|Unique|string> */
+    /**
+     * @return array<int, Email|Unique|string>
+     */
     public function runEmailRules(?string $userId = null, bool $unique = true): array
     {
         return $this->emailRules($userId, $unique);
@@ -58,7 +67,6 @@ $makeTester = fn (): object => new class
 };
 
 describe('ProfileValidationRules', function () use ($makeTester): void {
-
     describe('profile rules', function () use ($makeTester): void {
         it('include name and email', function () use ($makeTester): void {
             expect($makeTester()->runProfileRules())->toHaveKeys(['name', 'email']);

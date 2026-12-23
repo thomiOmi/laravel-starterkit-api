@@ -52,9 +52,9 @@ final readonly class UserAuthorizationService
 
         return [
             'access_token' => $token->plainTextToken,
-            'token_type' => 'Bearer',
-            'expires_at' => $this->formatDate($expiresAt),
-            'expires_in' => $expiresAt !== null ? $expirationMinutes * 60 : null,
+            'token_type'   => 'Bearer',
+            'expires_at'   => $this->formatDate($expiresAt),
+            'expires_in'   => $expiresAt !== null ? $expirationMinutes * 60 : null,
         ];
     }
 }

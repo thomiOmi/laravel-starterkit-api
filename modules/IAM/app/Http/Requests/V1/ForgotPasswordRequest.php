@@ -13,11 +13,6 @@ final class ForgotPasswordRequest extends FormRequest
 {
     use ProfileValidationRules;
 
-    protected function prepareForValidation(): void
-    {
-        $this->normalizeEmail();
-    }
-
     /**
      * @return array<string, array<int, Email|string|Unique>>
      */
@@ -26,5 +21,10 @@ final class ForgotPasswordRequest extends FormRequest
         return [
             'email' => $this->emailRules(unique: false),
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeEmail();
     }
 }

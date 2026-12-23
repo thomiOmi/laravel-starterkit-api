@@ -57,7 +57,7 @@ describe('animated image uploads', function (): void {
     it('stores an animated gif untouched and byte-identical', function (): void {
         $bytes = twoFrameGif();
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('anim.gif', $bytes),
+            'file'            => UploadedFile::fake()->createWithContent('anim.gif', $bytes),
             'collection_name' => 'default',
         ]);
 
@@ -73,7 +73,7 @@ describe('animated image uploads', function (): void {
         $bytes = singleFrameGif();
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('still.gif', $bytes),
+            'file'            => UploadedFile::fake()->createWithContent('still.gif', $bytes),
             'collection_name' => 'default',
         ]);
 
@@ -87,7 +87,7 @@ describe('animated image uploads', function (): void {
     it('stores an apng with acTL untouched', function (): void {
         $bytes = pngWithActl((string) UploadedFile::fake()->image('still.png', 32, 32)->getContent());
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('anim.png', $bytes),
+            'file'            => UploadedFile::fake()->createWithContent('anim.png', $bytes),
             'collection_name' => 'default',
         ]);
 
@@ -99,7 +99,7 @@ describe('animated image uploads', function (): void {
 
     it('stores a static png untouched', function (): void {
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('still.png', 32, 32),
+            'file'            => UploadedFile::fake()->image('still.png', 32, 32),
             'collection_name' => 'default',
         ]);
 
@@ -110,7 +110,7 @@ describe('animated image uploads', function (): void {
 
     it('does not crash or hang on a truncated gif', function (): void {
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('broken.gif', substr(twoFrameGif(), 0, 30)),
+            'file'            => UploadedFile::fake()->createWithContent('broken.gif', substr(twoFrameGif(), 0, 30)),
             'collection_name' => 'default',
         ]);
 
@@ -121,7 +121,7 @@ describe('animated image uploads', function (): void {
     it('serves a gif php polyglot with a hashed name and nosniff', function (): void {
         $bytes = twoFrameGif()."<?php echo 1; ?>\n";
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('polyglot.gif', $bytes),
+            'file'            => UploadedFile::fake()->createWithContent('polyglot.gif', $bytes),
             'collection_name' => 'default',
         ]);
 
@@ -148,7 +148,7 @@ describe('animated image uploads', function (): void {
         fclose($stream);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('anim.webp', $bytes),
+            'file'            => UploadedFile::fake()->createWithContent('anim.webp', $bytes),
             'collection_name' => 'default',
         ]);
 
@@ -162,7 +162,7 @@ describe('animated image uploads', function (): void {
         config(['media.limits.max_file_size' => 2048 * 1024]);
         $bytes = twoFrameGif().str_repeat("\0", 2049 * 1024);
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->createWithContent('large.gif', $bytes),
+            'file'            => UploadedFile::fake()->createWithContent('large.gif', $bytes),
             'collection_name' => 'default',
         ]);
 

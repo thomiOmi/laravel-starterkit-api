@@ -135,10 +135,10 @@ final readonly class MediaFileController extends Controller
                 fclose($stream);
             }
         }, Response::HTTP_PARTIAL_CONTENT, [
-            'Content-Type' => $mimeType,
+            'Content-Type'   => $mimeType,
             'Content-Length' => (string) $length,
-            'Content-Range' => "bytes {$start}-{$end}/{$size}",
-            'Accept-Ranges' => 'bytes',
+            'Content-Range'  => "bytes {$start}-{$end}/{$size}",
+            'Accept-Ranges'  => 'bytes',
             // $fileName already has quotes and line breaks stripped in __invoke.
             'Content-Disposition' => $disposition.'; filename="'.$fileName.'"',
         ]);

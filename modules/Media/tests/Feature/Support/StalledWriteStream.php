@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Modules\Media\Tests\Feature\Support;
 
-/** Stream that accepts no bytes at all. */
+/**
+ * Stream that accepts no bytes at all.
+ */
 final class StalledWriteStream
 {
     /** @var resource|null */

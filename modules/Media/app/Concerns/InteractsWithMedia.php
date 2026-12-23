@@ -44,45 +44,6 @@ trait InteractsWithMedia
     private array $mediaConversions = [];
 
     /**
-     * Register the saved and deleted hooks for pending media.
-     *
-     * Registration waits until every trait has booted. The soft deletes
-     * observable may not exist before that point.
-     */
-    protected static function bootInteractsWithMedia(): void
-    {
-        // Registration is deferred until every trait has booted: the
-        // forceDeleted observable only exists once SoftDeletes has booted,
-        // and registering it earlier trips Eloquent's boot re-entrancy guard.
-        static::whenBooted(static function (): void {
-            static::saved(static function (Model $model): void {
-                if ($model instanceof HasMediaContract && method_exists($model, 'flushPendingMedia')) {
-                    $model->flushPendingMedia();
-                }
-            });
-
-            static::deleted(static function (Model $model): void {
-                if ($model instanceof HasMediaContract && method_exists($model, 'handleMediaAfterModelDeleted')) {
-                    $model->handleMediaAfterModelDeleted();
-                }
-            });
-
-            // forceDeleted is only an observable event on SoftDeletes models;
-            // listening on the dispatcher directly works for every model and
-            // simply never fires where the event is never dispatched.
-            $dispatcher = static::getEventDispatcher();
-
-            if ($dispatcher !== null) {
-                $dispatcher->listen('eloquent.forceDeleted: '.static::class, static function (Model $model): void {
-                    if ($model instanceof HasMediaContract && method_exists($model, 'handleMediaAfterModelForceDeleted')) {
-                        $model->handleMediaAfterModelForceDeleted();
-                    }
-                });
-            }
-        });
-    }
-
-    /**
      * Get the media owned by the model.
      *
      * @return MorphMany<Media, Model>
@@ -93,27 +54,14 @@ trait InteractsWithMedia
     }
 
     /**
-     * The using instance as a model.
-     *
-     * @return Model This instance.
-     *
-     * @throws LogicException When the trait is used outside a model.
-     */
-    private function getModelForMedia(): Model
-    {
-        throw_unless($this instanceof Model, LogicException::class, 'InteractsWithMedia can only be used on Eloquent models.');
-
-        return $this;
-    }
-
-    /**
      * Start a fluent media attachment for the model.
      *
-     * @param  string|UploadedFile  $file  Uploaded file or local filesystem path.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param string|UploadedFile $file Uploaded file or local filesystem path.
      *
-     * @throws LogicException When the trait is used outside a model.
+     * @throws LogicException           When the trait is used outside a model.
      * @throws InvalidArgumentException When a string path does not exist.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function addMedia(string|UploadedFile $file): FileAdder
     {
@@ -134,25 +82,16 @@ trait InteractsWithMedia
      *
      * This is a shortcut for addMedia followed by preservingOriginal.
      *
-     * @param  string|UploadedFile  $file  Uploaded file or local filesystem path.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param string|UploadedFile $file Uploaded file or local filesystem path.
      *
-     * @throws LogicException When the trait is used outside a model.
+     * @throws LogicException           When the trait is used outside a model.
      * @throws InvalidArgumentException When a string path does not exist.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function copyMedia(string|UploadedFile $file): FileAdder
     {
         return $this->addMedia($file)->preservingOriginal();
-    }
-
-    /**
-     * Factory that builds adders from every supported source kind.
-     *
-     * @return MediaSourceFactory The source factory bound to this model.
-     */
-    private function mediaSourceFactory(): MediaSourceFactory
-    {
-        return new MediaSourceFactory(fn (UploadedFile $file): FileAdder => $this->addMedia($file));
     }
 
     /**
@@ -161,11 +100,12 @@ trait InteractsWithMedia
      * The source file is deleted after a successful store unless
      * preservingOriginal is chained on the adder.
      *
-     * @param  string  $key  File path on the disk.
-     * @param  string|null  $disk  Disk name or null for the default disk.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param string      $key  File path on the disk.
+     * @param string|null $disk Disk name or null for the default disk.
      *
      * @throws InvalidArgumentException When the key is not found on the disk.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function addMediaFromDisk(string $key, ?string $disk = null): FileAdder
     {
@@ -177,11 +117,12 @@ trait InteractsWithMedia
     /**
      * Start a fluent attachment from base64 encoded data.
      *
-     * @param  string  $data  Base64 payload or data URI.
-     * @param  string|array<int, string>  ...$allowedMimeTypes  Allowed mime types when given.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param string                    $data                Base64 payload or data URI.
+     * @param string|array<int, string> ...$allowedMimeTypes Allowed mime types when given.
      *
      * @throws InvalidArgumentException When the data is invalid or the mime type is not allowed.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function addMediaFromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder
     {
@@ -191,11 +132,12 @@ trait InteractsWithMedia
     /**
      * Start a fluent attachment from an open stream resource.
      *
-     * @param  mixed  $stream  A readable PHP stream resource.
-     * @param  string|null  $filename  Stored file name or null for the default.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param mixed       $stream   A readable PHP stream resource.
+     * @param string|null $filename Stored file name or null for the default.
      *
      * @throws InvalidArgumentException When the value is not an open stream.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function addMediaFromStream(mixed $stream, ?string $filename = null): FileAdder
     {
@@ -203,23 +145,13 @@ trait InteractsWithMedia
     }
 
     /**
-     * Wrap a local filesystem path as an uploaded file for the adder.
-     *
-     * @param  string  $path  Local filesystem path.
-     * @return UploadedFile The wrapped path as an uploaded file.
-     */
-    private function uploadedFileFromPath(string $path): UploadedFile
-    {
-        return new UploadedFile($path, basename($path), MediaSourceFactory::mimeTypeOfPath($path), null, true);
-    }
-
-    /**
      * Attach the uploaded file stored under the given request key.
      *
-     * @param  string  $key  Request file key.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param string $key Request file key.
      *
      * @throws InvalidArgumentException When no file exists for the key.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function addMediaFromRequest(string $key): FileAdder
     {
@@ -231,7 +163,8 @@ trait InteractsWithMedia
     }
 
     /**
-     * @param  array<int, string>  $keys
+     * @param array<int, string> $keys
+     *
      * @return array<int, FileAdder>
      */
     public function addMultipleMediaFromRequest(array $keys): array
@@ -259,12 +192,13 @@ trait InteractsWithMedia
     /**
      * Download a remote file through the configured media downloader.
      *
-     * @param  string  $url  Remote file URL.
-     * @param  string|null  $filename  Stored file name or null to keep the remote name.
-     * @param  array<string, string>  $headers  Extra request headers.
-     * @return FileAdder The fluent adder for this attachment.
+     * @param string                $url      Remote file URL.
+     * @param string|null           $filename Stored file name or null to keep the remote name.
+     * @param array<string, string> $headers  Extra request headers.
      *
      * @throws InvalidArgumentException When the download fails.
+     *
+     * @return FileAdder The fluent adder for this attachment.
      */
     public function addMediaFromUrl(string $url, ?string $filename = null, array $headers = []): FileAdder
     {
@@ -279,30 +213,14 @@ trait InteractsWithMedia
      *
      * The default file name is text.txt.
      *
-     * @param  string  $content  Raw file content.
-     * @param  string|null  $filename  Stored file name or null for the default.
+     * @param string      $content  Raw file content.
+     * @param string|null $filename Stored file name or null for the default.
+     *
      * @return FileAdder The fluent adder for this attachment.
      */
     public function addMediaFromString(string $content, ?string $filename = null): FileAdder
     {
         return $this->mediaSourceFactory()->fromString($content, $filename);
-    }
-
-    /**
-     * Media relation restricted to one collection.
-     *
-     * @param  string  $collection  Collection name or star for every collection.
-     * @return MorphMany<Media, Model> The restricted relation query.
-     */
-    private function mediaQuery(string $collection): MorphMany
-    {
-        $query = $this->media();
-
-        if ($collection !== '*') {
-            $query->where('collection_name', $collection);
-        }
-
-        return $query;
     }
 
     /**
@@ -313,8 +231,9 @@ trait InteractsWithMedia
      * dot-free key and a string value are also pushed into the query, while
      * the exact PHP comparison stays the final word.
      *
-     * @param  string  $collection  Collection name or star for every collection.
-     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @param string                                     $collection Collection name or star for every collection.
+     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
+     *
      * @return Collection<int, Media> Ordered media items in the collection.
      */
     public function getMedia(string $collection = 'default', array|callable $filters = []): Collection
@@ -346,36 +265,9 @@ trait InteractsWithMedia
     }
 
     /**
-     * Array filters that can safely narrow the query.
+     * @param string                                     $collection Collection name or star for every collection.
+     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
      *
-     * Only simple identifier keys and string values are pushed down. A
-     * dotted key may name a literal key or a nested path, non-string values
-     * compare differently per database, and other key characters need
-     * quoting, so those stay in the PHP filter.
-     *
-     * @param  array<string, mixed>|callable(Media): bool  $filters
-     * @return array<string, string>
-     */
-    private function jsonPrefilters(array|callable $filters): array
-    {
-        if (! is_array($filters)) {
-            return [];
-        }
-
-        $prefilters = [];
-
-        foreach ($filters as $property => $value) {
-            if (is_string($property) && preg_match('/^[A-Za-z0-9_]+$/', $property) === 1 && is_string($value)) {
-                $prefilters[$property] = $value;
-            }
-        }
-
-        return $prefilters;
-    }
-
-    /**
-     * @param  string  $collection  Collection name or star for every collection.
-     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
      * @return Media|null The first matching media item.
      */
     public function getFirstMedia(string $collection = 'default', array|callable $filters = []): ?Media
@@ -388,8 +280,9 @@ trait InteractsWithMedia
     }
 
     /**
-     * @param  string  $collection  Collection name or star for every collection.
-     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @param string                                     $collection Collection name or star for every collection.
+     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
+     *
      * @return Media|null The last matching media item.
      */
     public function getLastMedia(string $collection = 'default', array|callable $filters = []): ?Media
@@ -406,8 +299,9 @@ trait InteractsWithMedia
      *
      * Falls back to the collection fallback URL when the collection is empty.
      *
-     * @param  string  $collection  Collection name.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param string $collection Collection name.
+     * @param string $conversion Conversion name or empty string for the original.
+     *
      * @return string|null The URL or null for private media.
      */
     public function getFirstMediaUrl(string $collection = 'default', string $conversion = ''): ?string
@@ -420,8 +314,9 @@ trait InteractsWithMedia
      *
      * Falls back to the collection fallback URL when the collection is empty.
      *
-     * @param  string  $collection  Collection name.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param string $collection Collection name.
+     * @param string $conversion Conversion name or empty string for the original.
+     *
      * @return string|null The URL or null for private media.
      */
     public function getLastMediaUrl(string $collection = 'default', string $conversion = ''): ?string
@@ -430,24 +325,10 @@ trait InteractsWithMedia
     }
 
     /**
-     * URL of one media item.
-     *
-     * The collection fallback applies only when the item is missing, not when
-     * the item exists but has no URL (private media).
-     */
-    private function mediaItemUrl(?Media $media, string $collection, string $conversion): ?string
-    {
-        if (! $media instanceof Media) {
-            return $this->getFallbackMediaUrl($collection, $conversion);
-        }
-
-        return $conversion !== '' ? $media->getUrl($conversion) : $media->getUrl();
-    }
-
-    /**
      * Eager load the media relation for later access.
      *
-     * @param  string  $collection  Collection name or star for every collection.
+     * @param string $collection Collection name or star for every collection.
+     *
      * @return static This model instance.
      */
     public function loadMedia(string $collection = 'default'): static
@@ -511,30 +392,6 @@ trait InteractsWithMedia
     }
 
     /**
-     * Whether the using model soft deletes its records.
-     *
-     * @return bool True when the SoftDeletes trait is present.
-     */
-    private function usesSoftDeletes(): bool
-    {
-        return in_array(SoftDeletes::class, class_uses_recursive($this), true);
-    }
-
-    /**
-     * Delete media from every collection of this model.
-     */
-    private function deleteAllMediaCollections(): void
-    {
-        $collections = $this->media()->distinct()->pluck('collection_name');
-
-        foreach ($collections as $collection) {
-            if (is_string($collection) || is_numeric($collection)) {
-                $this->clearMediaCollection((string) $collection);
-            }
-        }
-    }
-
-    /**
      * Queue an attachment made while the model is not saved yet.
      *
      * @internal Called by FileAdder; not part of the public media API.
@@ -542,9 +399,9 @@ trait InteractsWithMedia
     public function queuePendingMedia(FileAdder $adder, string $collection, ?string $disk): void
     {
         $this->pendingMedia[] = [
-            'adder' => $adder,
+            'adder'      => $adder,
             'collection' => $collection,
-            'disk' => $disk,
+            'disk'       => $disk,
         ];
     }
 
@@ -581,8 +438,9 @@ trait InteractsWithMedia
     /**
      * Signed URL for the first media item in a collection.
      *
-     * @param  string  $collection  Collection name.
-     * @param  int|null  $ttlMinutes  Lifetime in minutes or null for the media default.
+     * @param string   $collection Collection name.
+     * @param int|null $ttlMinutes Lifetime in minutes or null for the media default.
+     *
      * @return string|null Signed URL or null when the collection is empty.
      */
     public function getFirstMediaSignedUrl(string $collection = 'default', ?int $ttlMinutes = null): ?string
@@ -595,8 +453,9 @@ trait InteractsWithMedia
      *
      * Falls back to the collection fallback path when the collection is empty.
      *
-     * @param  string  $collection  Collection name.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param string $collection Collection name.
+     * @param string $conversion Conversion name or empty string for the original.
+     *
      * @return string|null The path or null when it cannot be resolved.
      */
     public function getFirstMediaPath(string $collection = 'default', string $conversion = ''): ?string
@@ -609,8 +468,9 @@ trait InteractsWithMedia
      *
      * Falls back to the collection fallback path when the collection is empty.
      *
-     * @param  string  $collection  Collection name.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param string $collection Collection name.
+     * @param string $conversion Conversion name or empty string for the original.
+     *
      * @return string|null The path or null when it cannot be resolved.
      */
     public function getLastMediaPath(string $collection = 'default', string $conversion = ''): ?string
@@ -619,21 +479,8 @@ trait InteractsWithMedia
     }
 
     /**
-     * Stored path of one media item.
+     * @param array<int, string>|null $keys Null attaches every uploaded file key.
      *
-     * The collection fallback applies only when the item is missing.
-     */
-    private function mediaItemPath(?Media $media, string $collection, string $conversion): ?string
-    {
-        if (! $media instanceof Media) {
-            return $this->getFallbackMediaPath($collection, $conversion);
-        }
-
-        return $conversion !== '' ? $media->getPath($conversion) : $media->getPath();
-    }
-
-    /**
-     * @param  array<int, string>|null  $keys  Null attaches every uploaded file key.
      * @return array<int, FileAdder>
      */
     public function addAllMediaFromRequest(?array $keys = null): array
@@ -665,8 +512,9 @@ trait InteractsWithMedia
     }
 
     /**
-     * @param  string  $collection  Collection name or star for every collection.
-     * @param  array<string, mixed>|callable(Media): bool  $filters  Optional property filters or callback.
+     * @param string                                     $collection Collection name or star for every collection.
+     * @param array<string, mixed>|callable(Media): bool $filters    Optional property filters or callback.
+     *
      * @return bool True when at least one media item matches.
      */
     public function hasMedia(string $collection = 'default', array|callable $filters = []): bool
@@ -681,8 +529,9 @@ trait InteractsWithMedia
     /**
      * Delete every media item in a collection except the given ids.
      *
-     * @param  string  $collection  Collection name.
-     * @param  array<int, string>  $exceptIds  Media ids to keep.
+     * @param string             $collection Collection name.
+     * @param array<int, string> $exceptIds  Media ids to keep.
+     *
      * @return int Number of deleted media items.
      */
     public function clearMediaCollectionExcept(string $collection, array $exceptIds): int
@@ -709,7 +558,8 @@ trait InteractsWithMedia
     /**
      * Clear all media from the given collection.
      *
-     * @param  string  $collection  Collection name.
+     * @param string $collection Collection name.
+     *
      * @return int Number of deleted media items.
      */
     public function clearMediaCollection(string $collection = 'default'): int
@@ -731,8 +581,8 @@ trait InteractsWithMedia
     /**
      * Reorder media within a collection.
      *
-     * @param  string  $collection  Collection name.
-     * @param  array<int, string>  $orderedIds  Media ids in the new order.
+     * @param string             $collection Collection name.
+     * @param array<int, string> $orderedIds Media ids in the new order.
      *
      * @throws LogicException When the trait is used outside a model.
      */
@@ -746,8 +596,9 @@ trait InteractsWithMedia
     /**
      * URL of the first media item or the collection fallback URL.
      *
-     * @param  string  $collection  Collection name.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param string $collection Collection name.
+     * @param string $conversion Conversion name or empty string for the original.
+     *
      * @return string|null The URL or null when no value exists.
      */
     public function getFallbackMediaUrl(string $collection, string $conversion = ''): ?string
@@ -758,45 +609,14 @@ trait InteractsWithMedia
     /**
      * Path of the first media item or the collection fallback path.
      *
-     * @param  string  $collection  Collection name.
-     * @param  string  $conversion  Conversion name or empty string for the original.
+     * @param string $collection Collection name.
+     * @param string $conversion Conversion name or empty string for the original.
+     *
      * @return string|null The path or null when no value exists.
      */
     public function getFallbackMediaPath(string $collection, string $conversion = ''): ?string
     {
         return $this->fallbackMediaValue($collection, $conversion, true);
-    }
-
-    /**
-     * First media value or the collection fallback value.
-     *
-     * The per-conversion fallback wins over the default fallback.
-     * Both values come from the collection definition properties.
-     */
-    private function fallbackMediaValue(string $collection, string $conversion, bool $wantPath): ?string
-    {
-        $media = $this->getFirstMedia($collection);
-
-        if ($media !== null) {
-            return $wantPath
-                ? ($conversion !== '' ? $media->getPath($conversion) : $media->getPath())
-                : ($conversion !== '' ? $media->getUrl($conversion) : $media->getUrl());
-        }
-
-        if (! $this instanceof Model) {
-            return null;
-        }
-
-        $collectionDef = $this->getMediaCollection($collection);
-
-        if ($collectionDef === null) {
-            return null;
-        }
-
-        $values = $wantPath ? $collectionDef->fallbackPaths : $collectionDef->fallbackUrls;
-        $singleValue = $wantPath ? $collectionDef->fallbackPath : $collectionDef->fallbackUrl;
-
-        return $values[$conversion] ?? $values[''] ?? $singleValue;
     }
 
     /**
@@ -833,7 +653,8 @@ trait InteractsWithMedia
     /**
      * Register a media collection and return its definition.
      *
-     * @param  string  $name  Collection name.
+     * @param string $name Collection name.
+     *
      * @return MediaCollection The collection definition.
      */
     public function addMediaCollection(string $name): MediaCollection
@@ -847,7 +668,8 @@ trait InteractsWithMedia
     /**
      * Register a named conversion and return its definition.
      *
-     * @param  string  $name  Conversion name.
+     * @param string $name Conversion name.
+     *
      * @return Conversion The conversion definition.
      */
     public function addMediaConversion(string $name): Conversion
@@ -861,7 +683,8 @@ trait InteractsWithMedia
     /**
      * Get a registered collection definition by name.
      *
-     * @param  string  $name  Collection name.
+     * @param string $name Collection name.
+     *
      * @return MediaCollection|null The definition or null when not registered.
      */
     public function getMediaCollection(string $name): ?MediaCollection
@@ -878,12 +701,221 @@ trait InteractsWithMedia
     }
 
     /**
-     * @param  Media|null  $media  Media item the definitions are built for.
+     * @param Media|null $media Media item the definitions are built for.
+     *
      * @return array<string, Conversion> Conversion definitions by name.
      */
     public function getMediaConversions(?Media $media = null): array
     {
         return $this->buildMediaConversions($media);
+    }
+
+    /**
+     * Register the saved and deleted hooks for pending media.
+     *
+     * Registration waits until every trait has booted. The soft deletes
+     * observable may not exist before that point.
+     */
+    protected static function bootInteractsWithMedia(): void
+    {
+        // Registration is deferred until every trait has booted: the
+        // forceDeleted observable only exists once SoftDeletes has booted,
+        // and registering it earlier trips Eloquent's boot re-entrancy guard.
+        static::whenBooted(static function (): void {
+            static::saved(static function (Model $model): void {
+                if ($model instanceof HasMediaContract && method_exists($model, 'flushPendingMedia')) {
+                    $model->flushPendingMedia();
+                }
+            });
+
+            static::deleted(static function (Model $model): void {
+                if ($model instanceof HasMediaContract && method_exists($model, 'handleMediaAfterModelDeleted')) {
+                    $model->handleMediaAfterModelDeleted();
+                }
+            });
+
+            // forceDeleted is only an observable event on SoftDeletes models;
+            // listening on the dispatcher directly works for every model and
+            // simply never fires where the event is never dispatched.
+            $dispatcher = static::getEventDispatcher();
+
+            if ($dispatcher !== null) {
+                $dispatcher->listen('eloquent.forceDeleted: '.static::class, static function (Model $model): void {
+                    if ($model instanceof HasMediaContract && method_exists($model, 'handleMediaAfterModelForceDeleted')) {
+                        $model->handleMediaAfterModelForceDeleted();
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * The using instance as a model.
+     *
+     *
+     * @throws LogicException When the trait is used outside a model.
+     *
+     * @return Model This instance.
+     */
+    private function getModelForMedia(): Model
+    {
+        throw_unless($this instanceof Model, LogicException::class, 'InteractsWithMedia can only be used on Eloquent models.');
+
+        return $this;
+    }
+
+    /**
+     * Factory that builds adders from every supported source kind.
+     *
+     * @return MediaSourceFactory The source factory bound to this model.
+     */
+    private function mediaSourceFactory(): MediaSourceFactory
+    {
+        return new MediaSourceFactory(fn (UploadedFile $file): FileAdder => $this->addMedia($file));
+    }
+
+    /**
+     * Wrap a local filesystem path as an uploaded file for the adder.
+     *
+     * @param string $path Local filesystem path.
+     *
+     * @return UploadedFile The wrapped path as an uploaded file.
+     */
+    private function uploadedFileFromPath(string $path): UploadedFile
+    {
+        return new UploadedFile($path, basename($path), MediaSourceFactory::mimeTypeOfPath($path), null, true);
+    }
+
+    /**
+     * Media relation restricted to one collection.
+     *
+     * @param string $collection Collection name or star for every collection.
+     *
+     * @return MorphMany<Media, Model> The restricted relation query.
+     */
+    private function mediaQuery(string $collection): MorphMany
+    {
+        $query = $this->media();
+
+        if ($collection !== '*') {
+            $query->where('collection_name', $collection);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Array filters that can safely narrow the query.
+     *
+     * Only simple identifier keys and string values are pushed down. A
+     * dotted key may name a literal key or a nested path, non-string values
+     * compare differently per database, and other key characters need
+     * quoting, so those stay in the PHP filter.
+     *
+     * @param array<string, mixed>|callable(Media): bool $filters
+     *
+     * @return array<string, string>
+     */
+    private function jsonPrefilters(array|callable $filters): array
+    {
+        if (! is_array($filters)) {
+            return [];
+        }
+
+        $prefilters = [];
+
+        foreach ($filters as $property => $value) {
+            if (is_string($property) && preg_match('/^[A-Za-z0-9_]+$/', $property) === 1 && is_string($value)) {
+                $prefilters[$property] = $value;
+            }
+        }
+
+        return $prefilters;
+    }
+
+    /**
+     * URL of one media item.
+     *
+     * The collection fallback applies only when the item is missing, not when
+     * the item exists but has no URL (private media).
+     */
+    private function mediaItemUrl(?Media $media, string $collection, string $conversion): ?string
+    {
+        if (! $media instanceof Media) {
+            return $this->getFallbackMediaUrl($collection, $conversion);
+        }
+
+        return $conversion !== '' ? $media->getUrl($conversion) : $media->getUrl();
+    }
+
+    /**
+     * Whether the using model soft deletes its records.
+     *
+     * @return bool True when the SoftDeletes trait is present.
+     */
+    private function usesSoftDeletes(): bool
+    {
+        return in_array(SoftDeletes::class, class_uses_recursive($this), true);
+    }
+
+    /**
+     * Delete media from every collection of this model.
+     */
+    private function deleteAllMediaCollections(): void
+    {
+        $collections = $this->media()->distinct()->pluck('collection_name');
+
+        foreach ($collections as $collection) {
+            if (is_string($collection) || is_numeric($collection)) {
+                $this->clearMediaCollection((string) $collection);
+            }
+        }
+    }
+
+    /**
+     * Stored path of one media item.
+     *
+     * The collection fallback applies only when the item is missing.
+     */
+    private function mediaItemPath(?Media $media, string $collection, string $conversion): ?string
+    {
+        if (! $media instanceof Media) {
+            return $this->getFallbackMediaPath($collection, $conversion);
+        }
+
+        return $conversion !== '' ? $media->getPath($conversion) : $media->getPath();
+    }
+
+    /**
+     * First media value or the collection fallback value.
+     *
+     * The per-conversion fallback wins over the default fallback.
+     * Both values come from the collection definition properties.
+     */
+    private function fallbackMediaValue(string $collection, string $conversion, bool $wantPath): ?string
+    {
+        $media = $this->getFirstMedia($collection);
+
+        if ($media !== null) {
+            return $wantPath
+                ? ($conversion !== '' ? $media->getPath($conversion) : $media->getPath())
+                : ($conversion !== '' ? $media->getUrl($conversion) : $media->getUrl());
+        }
+
+        if (! $this instanceof Model) {
+            return null;
+        }
+
+        $collectionDef = $this->getMediaCollection($collection);
+
+        if ($collectionDef === null) {
+            return null;
+        }
+
+        $values = $wantPath ? $collectionDef->fallbackPaths : $collectionDef->fallbackUrls;
+        $singleValue = $wantPath ? $collectionDef->fallbackPath : $collectionDef->fallbackUrl;
+
+        return $values[$conversion] ?? $values[''] ?? $singleValue;
     }
 
     /**
@@ -913,7 +945,8 @@ trait InteractsWithMedia
     /**
      * Build conversion definitions for one media item.
      *
-     * @param  Media|null  $media  Media item the definitions are built for.
+     * @param Media|null $media Media item the definitions are built for.
+     *
      * @return array<string, Conversion> Conversion definitions by name.
      */
     private function buildMediaConversions(?Media $media): array

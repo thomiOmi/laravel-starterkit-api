@@ -13,7 +13,6 @@ beforeEach(function (): void {
 });
 
 describe('PaginationRequest', function (): void {
-
     describe('per page', function (): void {
         it('uses default per page when no page size given', function (): void {
             expect(PaginationRequest::create('/')->getPerPage())->toBe(10);
@@ -61,5 +60,4 @@ describe('PaginationRequest', function (): void {
             expect((new PaginationRequest)->rules()['page.size'][2])->toBe('between:5,200');
         });
     });
-
 });

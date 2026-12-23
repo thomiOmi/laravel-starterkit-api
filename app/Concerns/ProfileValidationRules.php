@@ -14,14 +14,15 @@ trait ProfileValidationRules
     /**
      * Get the validation rules used to validate user profiles.
      *
-     * @param  string|null  $userId  The user ID to ignore for unique validation.
-     * @param  bool  $unique  Whether the email should be unique.
+     * @param string|null $userId The user ID to ignore for unique validation.
+     * @param bool        $unique Whether the email should be unique.
+     *
      * @return array<string, array<int, Email|string|Unique>>
      */
     protected function profileRules(?string $userId = null, bool $unique = true): array
     {
         return [
-            'name' => $this->nameRules(),
+            'name'  => $this->nameRules(),
             'email' => $this->emailRules($userId, $unique),
         ];
     }
@@ -39,8 +40,9 @@ trait ProfileValidationRules
     /**
      * Get the validation rules used to validate user emails.
      *
-     * @param  string|null  $userId  The user ID to ignore for unique validation.
-     * @param  bool  $unique  Whether the email should be unique.
+     * @param string|null $userId The user ID to ignore for unique validation.
+     * @param bool        $unique Whether the email should be unique.
+     *
      * @return array<int, Email|string|Unique>
      */
     protected function emailRules(?string $userId = null, bool $unique = true): array

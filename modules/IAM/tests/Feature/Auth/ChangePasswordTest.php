@@ -15,8 +15,8 @@ describe('POST /api/v1/auth/change-password', function (): void {
 
         $response = $this->withHeader('Authorization', 'Bearer '.$current->plainTextToken)
             ->postJson('/api/v1/auth/change-password', [
-                'current_password' => 'current-pass',
-                'password' => 'brand-new-pass',
+                'current_password'      => 'current-pass',
+                'password'              => 'brand-new-pass',
                 'password_confirmation' => 'brand-new-pass',
             ]);
 
@@ -24,7 +24,7 @@ describe('POST /api/v1/auth/change-password', function (): void {
         expect($user->tokens()->count())->toBe(1);
 
         $this->postJson('/api/v1/auth/login', [
-            'email' => $user->email,
+            'email'    => $user->email,
             'password' => 'brand-new-pass',
         ])->assertOk();
     });
@@ -35,8 +35,8 @@ describe('POST /api/v1/auth/change-password', function (): void {
 
         $response = $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
             ->postJson('/api/v1/auth/change-password', [
-                'current_password' => 'wrong-pass',
-                'password' => 'brand-new-pass',
+                'current_password'      => 'wrong-pass',
+                'password'              => 'brand-new-pass',
                 'password_confirmation' => 'brand-new-pass',
             ]);
 

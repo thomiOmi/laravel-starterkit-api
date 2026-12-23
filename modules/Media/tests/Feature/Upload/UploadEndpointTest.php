@@ -28,7 +28,7 @@ describe('POST /api/v1/media', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.png', 64, 48),
+            'file'            => UploadedFile::fake()->image('photo.png', 64, 48),
             'collection_name' => 'avatars',
         ]);
 
@@ -204,7 +204,7 @@ describe('POST /api/v1/media', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.png', 32, 32),
+            'file'            => UploadedFile::fake()->image('photo.png', 32, 32),
             'collection_name' => $collection,
         ]);
 
@@ -212,7 +212,7 @@ describe('POST /api/v1/media', function (): void {
         $response->assertJsonValidationErrors(['collection_name']);
     })->with([
         'with space' => 'my collection',
-        'symbol' => 'col!ect',
+        'symbol'     => 'col!ect',
     ]);
 
     it('defaults the collection name', function (): void {

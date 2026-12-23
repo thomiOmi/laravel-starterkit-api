@@ -12,7 +12,6 @@ use Modules\IAM\Database\Factories\UserFactory;
 covers(VerifyEmail::class);
 
 describe('VerifyEmail notification', function (): void {
-
     it('implements ShouldQueue', function (): void {
         $reflection = new ReflectionClass(VerifyEmail::class);
 
@@ -22,13 +21,12 @@ describe('VerifyEmail notification', function (): void {
     it('uses Queueable trait', function (): void {
         expect(Queueable::class)->toBeIn(class_uses(VerifyEmail::class) ?: []);
     });
-
 });
 
 describe('VerifyEmail frontend URL generation', function (): void {
     it('builds a frontend URL with the signed parameters', function (): void {
         $user = UserFactory::new()->makeOne([
-            'id' => Str::ulid()->toString(),
+            'id'    => Str::ulid()->toString(),
             'email' => 'verify@example.com',
         ]);
 
@@ -48,7 +46,7 @@ describe('VerifyEmail frontend URL generation', function (): void {
 describe('VerifyEmail mail content', function (): void {
     it('builds a translated mail message in the current locale', function (): void {
         $user = UserFactory::new()->makeOne([
-            'id' => Str::ulid()->toString(),
+            'id'    => Str::ulid()->toString(),
             'email' => 'verify@example.com',
         ]);
 
@@ -66,7 +64,7 @@ describe('VerifyEmail mail content', function (): void {
         app()->setLocale('id');
 
         $user = UserFactory::new()->makeOne([
-            'id' => Str::ulid()->toString(),
+            'id'    => Str::ulid()->toString(),
             'email' => 'verify@example.com',
         ]);
 

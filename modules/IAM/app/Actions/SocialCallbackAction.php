@@ -32,12 +32,13 @@ final readonly class SocialCallbackAction
      * Complete a stateless OAuth callback: exchange the code for a user,
      * link or create the account, and mint an access token.
      *
-     * @return array{user: User, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}
      *
      * @throws InvalidArgumentException When the provider is unsupported or
      *                                  the state cannot be verified.
-     * @throws ValidationException When the resolved account is not allowed to authenticate.
-     * @throws Throwable When the account transaction fails.
+     * @throws ValidationException      When the resolved account is not allowed to authenticate.
+     * @throws Throwable                When the account transaction fails.
+     *
+     * @return array{user: User, access_token: string, token_type: string, expires_at: ?string, expires_in: ?int}
      */
     public function handle(string $provider, string $state, string $ipAddress, ?string $userAgent): array
     {
@@ -79,7 +80,7 @@ final readonly class SocialCallbackAction
     }
 
     /**
-     * @param  array{action: string, user_id?: string, exp: int}  $payload
+     * @param array{action: string, user_id?: string, exp: int} $payload
      */
     private function linkAccount(string $provider, SocialiteUser $socialUser, array $payload): User
     {
@@ -108,10 +109,10 @@ final readonly class SocialCallbackAction
         }
 
         SocialAccount::query()->create([
-            'user_id' => $user->id,
-            'provider' => $provider,
+            'user_id'     => $user->id,
+            'provider'    => $provider,
             'provider_id' => $socialUser->getId(),
-            'avatar' => $socialUser->getAvatar(),
+            'avatar'      => $socialUser->getAvatar(),
         ]);
 
         return $user;
@@ -151,10 +152,10 @@ final readonly class SocialCallbackAction
                 }
 
                 SocialAccount::query()->create([
-                    'user_id' => $user->id,
-                    'provider' => $provider,
+                    'user_id'     => $user->id,
+                    'provider'    => $provider,
                     'provider_id' => $providerId,
-                    'avatar' => $socialUser->getAvatar(),
+                    'avatar'      => $socialUser->getAvatar(),
                 ]);
 
                 return $user;
@@ -162,11 +163,11 @@ final readonly class SocialCallbackAction
         }
 
         $user = new User([
-            'name' => $socialUser->getName() ?? $socialUser->getNickname() ?? 'Social User',
-            'email' => is_string($email) && $email !== '' ? $email : "$provider-$providerId@social.local",
+            'name'     => $socialUser->getName() ?? $socialUser->getNickname() ?? 'Social User',
+            'email'    => is_string($email) && $email !== '' ? $email : "$provider-$providerId@social.local",
             'password' => null,
-            'avatar' => $socialUser->getAvatar(),
-            'status' => UserStatusEnum::Active,
+            'avatar'   => $socialUser->getAvatar(),
+            'status'   => UserStatusEnum::Active,
         ]);
 
         $user->forceFill(['email_verified_at' => now()])->save();
@@ -174,10 +175,10 @@ final readonly class SocialCallbackAction
         $user->assignRole(RoleEnum::User);
 
         SocialAccount::query()->create([
-            'user_id' => $user->id,
-            'provider' => $provider,
+            'user_id'     => $user->id,
+            'provider'    => $provider,
             'provider_id' => $providerId,
-            'avatar' => $socialUser->getAvatar(),
+            'avatar'      => $socialUser->getAvatar(),
         ]);
 
         return $user;

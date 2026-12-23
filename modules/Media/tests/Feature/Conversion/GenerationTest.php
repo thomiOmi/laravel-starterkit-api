@@ -24,7 +24,7 @@ describe('Media conversions', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $response = $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'file'            => UploadedFile::fake()->image('photo.jpg', 100, 100),
             'collection_name' => 'avatars',
         ]);
 
@@ -56,7 +56,7 @@ describe('Media conversions', function (): void {
         $user->givePermissionTo(PermissionEnum::MediaCreate->value);
 
         $this->post('/api/v1/media', [
-            'file' => UploadedFile::fake()->image('photo.jpg', 100, 100),
+            'file'            => UploadedFile::fake()->image('photo.jpg', 100, 100),
             'collection_name' => 'avatars',
         ])->assertCreated();
 
@@ -78,7 +78,7 @@ describe('Media conversions', function (): void {
                 ->height(32)
                 ->fit('cover')
                 ->format('webp')
-                ->quality(80)
+                ->quality(80),
         );
 
         expect($generated)->toBeTrue()

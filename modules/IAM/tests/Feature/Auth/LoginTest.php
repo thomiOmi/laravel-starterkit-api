@@ -12,8 +12,8 @@ describe('POST /api/v1/auth/login', function (): void {
         UserFactory::new()->createOne(['email' => 'jane@example.com', 'password' => 'password123']);
 
         $response = $this->postJson('/api/v1/auth/login', [
-            'email' => 'jane@example.com',
-            'password' => 'password123',
+            'email'       => 'jane@example.com',
+            'password'    => 'password123',
             'device_name' => 'iPhone',
         ]);
 
@@ -27,7 +27,7 @@ describe('POST /api/v1/auth/login', function (): void {
         UserFactory::new()->createOne(['email' => 'jane@example.com', 'password' => 'password123']);
 
         $response = $this->postJson('/api/v1/auth/login', [
-            'email' => '  JANE@EXAMPLE.COM  ',
+            'email'    => '  JANE@EXAMPLE.COM  ',
             'password' => 'password123',
         ]);
 
@@ -37,7 +37,7 @@ describe('POST /api/v1/auth/login', function (): void {
 
     it('rejects unknown email', function (): void {
         $response = $this->postJson('/api/v1/auth/login', [
-            'email' => 'ghost@example.com',
+            'email'    => 'ghost@example.com',
             'password' => 'password123',
         ]);
 
@@ -49,7 +49,7 @@ describe('POST /api/v1/auth/login', function (): void {
         UserFactory::new()->createOne(['email' => 'jane@example.com', 'password' => 'correct']);
 
         $response = $this->postJson('/api/v1/auth/login', [
-            'email' => 'jane@example.com',
+            'email'    => 'jane@example.com',
             'password' => 'wrong',
         ]);
 
@@ -61,7 +61,7 @@ describe('POST /api/v1/auth/login', function (): void {
         UserFactory::new()->banned()->createOne(['email' => 'banned@example.com', 'password' => 'password123']);
 
         $response = $this->postJson('/api/v1/auth/login', [
-            'email' => 'banned@example.com',
+            'email'    => 'banned@example.com',
             'password' => 'password123',
         ]);
 

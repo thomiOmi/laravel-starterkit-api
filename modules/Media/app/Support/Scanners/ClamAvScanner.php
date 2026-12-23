@@ -22,9 +22,9 @@ final readonly class ClamAvScanner implements MediaScanner
     private const int CHUNK_BYTES = 8192;
 
     /**
-     * @param  string  $host  ClamAV daemon host.
-     * @param  int  $port  ClamAV daemon TCP port.
-     * @param  int  $timeoutSeconds  Connect and read timeout in seconds.
+     * @param string $host           ClamAV daemon host.
+     * @param int    $port           ClamAV daemon TCP port.
+     * @param int    $timeoutSeconds Connect and read timeout in seconds.
      */
     public function __construct(
         private string $host = '127.0.0.1',
@@ -65,9 +65,10 @@ final readonly class ClamAvScanner implements MediaScanner
      * An empty read at EOF ends the stream, but a failed read must abort the
      * scan: otherwise a truncated stream could still be answered with OK.
      *
-     * @return iterable<int, string>
      *
      * @throws RuntimeException When the file cannot be read.
+     *
+     * @return iterable<int, string>
      */
     public static function streamChunks(string $realPath): iterable
     {
@@ -96,7 +97,7 @@ final readonly class ClamAvScanner implements MediaScanner
      * Map a ClamAV response to an outcome.
      *
      * @throws InvalidArgumentException When a virus signature was found.
-     * @throws RuntimeException When the daemon did not complete the scan.
+     * @throws RuntimeException         When the daemon did not complete the scan.
      */
     public static function interpretResponse(string $response): void
     {
@@ -110,21 +111,13 @@ final readonly class ClamAvScanner implements MediaScanner
     }
 
     /**
-     * @param  resource  $stream
-     */
-    private function send(mixed $stream, string $payload): void
-    {
-        self::writeAll($stream, $payload);
-    }
-
-    /**
      * Write the whole payload, retrying short writes.
      *
      * A stream may accept only part of the payload, so the remainder is
      * written again. A write that accepts nothing means the connection is
      * gone: retrying would never make progress.
      *
-     * @param  resource  $stream
+     * @param resource $stream
      */
     public static function writeAll(mixed $stream, string $payload): void
     {
@@ -138,5 +131,13 @@ final readonly class ClamAvScanner implements MediaScanner
 
             $offset += $written;
         }
+    }
+
+    /**
+     * @param resource $stream
+     */
+    private function send(mixed $stream, string $payload): void
+    {
+        self::writeAll($stream, $payload);
     }
 }

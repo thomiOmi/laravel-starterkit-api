@@ -51,7 +51,7 @@ describe('ClamAV scanner protocol', function (): void {
             return '';
         })->toThrow(RuntimeException::class);
     })->with([
-        'size limit' => ['INSTREAM size limit exceeded. ERROR'],
+        'size limit'     => ['INSTREAM size limit exceeded. ERROR'],
         'empty response' => [''],
     ]);
 
@@ -102,7 +102,7 @@ describe('ClamAV scanner protocol', function (): void {
 /**
  * Register a test stream wrapper once per process.
  *
- * @param  class-string  $wrapper
+ * @param class-string $wrapper
  */
 function registerClamAvStreamWrapper(string $scheme, string $wrapper): void
 {

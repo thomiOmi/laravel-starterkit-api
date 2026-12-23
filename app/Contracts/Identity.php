@@ -12,7 +12,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 interface Identity extends Authenticatable, Authorizable, CanResetPassword, MustVerifyEmail
 {
     /**
-     * @param  string|array<int, string>  $roles
+     * @param string|array<int, string> $roles
      */
     public function hasRole(string|array $roles, ?string $guard = null): bool;
 }

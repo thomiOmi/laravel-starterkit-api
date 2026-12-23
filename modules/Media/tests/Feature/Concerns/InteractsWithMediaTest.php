@@ -66,10 +66,10 @@ describe('InteractsWithMedia', function (): void {
 
         // Ensure owner exists in DB for FK-like association (users table)
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Test',
-            'email' => 'test-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Test',
+            'email'      => 'test-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -176,10 +176,10 @@ describe('media phase 3 sources and trait behavior', function (): void {
         if ($persist) {
             $owner->exists = true;
             DB::table('users')->insert([
-                'id' => $owner->getKey(),
-                'name' => 'Phase3',
-                'email' => $owner->getAttribute('email'),
-                'password' => bcrypt('password'),
+                'id'         => $owner->getKey(),
+                'name'       => 'Phase3',
+                'email'      => $owner->getAttribute('email'),
+                'password'   => bcrypt('password'),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -201,10 +201,10 @@ describe('media phase 3 sources and trait behavior', function (): void {
         $owner->exists = true;
 
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Soft',
-            'email' => 'soft-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Soft',
+            'email'      => 'soft-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -345,10 +345,10 @@ describe('media phase 3 sources and trait behavior', function (): void {
         $owner->setAttribute('password', bcrypt('password'));
         $owner->exists = true;
         DB::table('users')->insert([
-            'id' => $owner->getKey(),
-            'name' => 'Rollback',
-            'email' => $owner->getAttribute('email'),
-            'password' => bcrypt('password'),
+            'id'         => $owner->getKey(),
+            'name'       => 'Rollback',
+            'email'      => $owner->getAttribute('email'),
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
@@ -489,7 +489,7 @@ describe('InteractsWithMedia parity helpers', function (): void {
             Request::create('/media', 'POST', [], [], [
                 'one' => UploadedFile::fake()->image('one.jpg', 20, 20),
                 'two' => UploadedFile::fake()->image('two.jpg', 20, 20),
-            ])
+            ]),
         );
 
         $pending = $user->addAllMediaFromRequest();

@@ -21,14 +21,14 @@ final readonly class AddSecurityHeaders
 {
     private const array HEADERS = [
         'X-Content-Type-Options' => 'nosniff',
-        'Referrer-Policy' => 'strict-origin-when-cross-origin',
-        'X-Frame-Options' => 'DENY',
-        'Permissions-Policy' => 'camera=(), microphone=(), geolocation=()',
-        'Cache-Control' => 'no-store',
+        'Referrer-Policy'        => 'strict-origin-when-cross-origin',
+        'X-Frame-Options'        => 'DENY',
+        'Permissions-Policy'     => 'camera=(), microphone=(), geolocation=()',
+        'Cache-Control'          => 'no-store',
     ];
 
     /**
-     * @param  Closure(Request): (Response)  $next
+     * @param Closure(Request): (Response) $next
      */
     public function handle(Request $request, Closure $next): Response
     {

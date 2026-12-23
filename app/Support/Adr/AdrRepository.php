@@ -101,7 +101,7 @@ final readonly class AdrRepository
     /**
      * Render the index table section (including its markers).
      *
-     * @param  array<int, AdrRecord>  $records
+     * @param array<int, AdrRecord> $records
      */
     public function renderIndex(array $records): string
     {
@@ -128,7 +128,7 @@ final readonly class AdrRepository
     /**
      * Whether the on-disk index section matches the generated one.
      *
-     * @param  array<int, AdrRecord>  $records
+     * @param array<int, AdrRecord> $records
      */
     public function indexIsFresh(array $records): bool
     {
@@ -140,7 +140,7 @@ final readonly class AdrRepository
     /**
      * Replace the marked index section in the directory README.
      *
-     * @param  array<int, AdrRecord>  $records
+     * @param array<int, AdrRecord> $records
      */
     public function writeIndex(array $records): void
     {
@@ -157,7 +157,8 @@ final readonly class AdrRepository
     /**
      * Scaffold the next ADR from the directory template.
      *
-     * @param  list<string>  $tags
+     * @param list<string> $tags
+     *
      * @return string Basename of the created file.
      */
     public function create(string $title, array $tags, string $status): string
@@ -240,25 +241,26 @@ final readonly class AdrRepository
         }
 
         return [
-            'id' => $id,
-            'number' => str_pad((string) $id, 4, '0', STR_PAD_LEFT),
-            'file' => $name,
-            'title' => $title,
-            'status' => is_string($frontmatter['status'] ?? null) ? strtolower(trim($frontmatter['status'])) : '',
-            'date' => $this->normalizeDate($frontmatter['date'] ?? null),
-            'revised' => ($frontmatter['revised'] ?? null) === null ? null : $this->normalizeDate($frontmatter['revised']),
-            'supersedes' => $this->normalizeReferenceList($frontmatter['supersedes'] ?? []),
+            'id'            => $id,
+            'number'        => str_pad((string) $id, 4, '0', STR_PAD_LEFT),
+            'file'          => $name,
+            'title'         => $title,
+            'status'        => is_string($frontmatter['status'] ?? null) ? strtolower(trim($frontmatter['status'])) : '',
+            'date'          => $this->normalizeDate($frontmatter['date'] ?? null),
+            'revised'       => ($frontmatter['revised'] ?? null) === null ? null : $this->normalizeDate($frontmatter['revised']),
+            'supersedes'    => $this->normalizeReferenceList($frontmatter['supersedes'] ?? []),
             'superseded_by' => $this->normalizeReference($frontmatter['superseded_by'] ?? null),
-            'tags' => $this->normalizeStringList($frontmatter['tags'] ?? []),
-            'parse_error' => $parseError,
+            'tags'          => $this->normalizeStringList($frontmatter['tags'] ?? []),
+            'parse_error'   => $parseError,
         ];
     }
 
     /**
      * Validate one parsed record against the schema and its peers.
      *
-     * @param  AdrRecord  $record
-     * @param  array<string, AdrRecord>  $byReference
+     * @param AdrRecord                $record
+     * @param array<string, AdrRecord> $byReference
+     *
      * @return list<string>
      */
     private function validateRecord(array $record, array $byReference): array
@@ -428,7 +430,8 @@ final readonly class AdrRepository
     /**
      * Parsed frontmatter of a record, for supersede rewrites.
      *
-     * @param  AdrRecord  $record
+     * @param AdrRecord $record
+     *
      * @return array<string, mixed>
      */
     private function frontmatterForUpdate(array $record): array
@@ -450,8 +453,8 @@ final readonly class AdrRepository
     /**
      * Rewrite only the frontmatter block of a record file.
      *
-     * @param  AdrRecord  $record
-     * @param  array<string, mixed>  $frontmatter
+     * @param AdrRecord            $record
+     * @param array<string, mixed> $frontmatter
      */
     private function rewriteFrontmatter(array $record, array $frontmatter): void
     {
@@ -463,7 +466,7 @@ final readonly class AdrRepository
     /**
      * Render frontmatter in canonical key order.
      *
-     * @param  array<string, mixed>  $frontmatter
+     * @param array<string, mixed> $frontmatter
      */
     private function renderFrontmatter(array $frontmatter): string
     {
@@ -502,7 +505,8 @@ final readonly class AdrRepository
     }
 
     /**
-     * @param  array<int, AdrRecord>  $records
+     * @param array<int, AdrRecord> $records
+     *
      * @return AdrRecord
      */
     private function findRecord(array $records, int $id): array

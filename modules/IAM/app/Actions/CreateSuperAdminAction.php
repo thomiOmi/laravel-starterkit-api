@@ -39,11 +39,11 @@ final readonly class CreateSuperAdminAction
         return DB::transaction(function () use ($validated): User {
             $user = new User;
             $user->forceFill([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'status' => UserStatusEnum::Active,
+                'name'              => $validated['name'],
+                'email'             => $validated['email'],
+                'status'            => UserStatusEnum::Active,
                 'email_verified_at' => now(),
-                'password' => Hash::make($validated['password']),
+                'password'          => Hash::make($validated['password']),
             ]);
             $user->save();
 

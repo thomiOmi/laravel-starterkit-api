@@ -19,7 +19,7 @@ covers(MediaUploadController::class);
  * Build a ZIP in memory from entries. ODF needs the `mimetype` entry first
  * and stored uncompressed so libmagic recognizes the document type.
  *
- * @param  array<string, string>  $entries
+ * @param array<string, string> $entries
  */
 function mediaRealFormatZip(array $entries, ?string $mimetype = null): string
 {
@@ -64,25 +64,25 @@ function mediaRealFormatOfficeBytes(string $part): string
 
     return mediaRealFormatZip([
         '[Content_Types].xml' => $contentTypes,
-        '_rels/.rels' => $rels,
-        $part => '<document/>',
+        '_rels/.rels'         => $rels,
+        $part                 => '<document/>',
     ]);
 }
 
 function mediaRealFormatBytes(string $filename): string
 {
     return match ($filename) {
-        'document.pdf' => "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n",
+        'document.pdf'  => "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF\n",
         'document.docx' => mediaRealFormatOfficeBytes('word/document.xml'),
         'document.xlsx' => mediaRealFormatOfficeBytes('xl/workbook.xml'),
         'document.pptx' => mediaRealFormatOfficeBytes('ppt/presentation.xml'),
-        'document.odt' => mediaRealFormatZip([
+        'document.odt'  => mediaRealFormatZip([
             'META-INF/manifest.xml' => '<manifest/>',
-            'content.xml' => '<office:document-content/>',
+            'content.xml'           => '<office:document-content/>',
         ], 'application/vnd.oasis.opendocument.text'),
         'notes.txt' => "plain text body\n",
-        'rows.csv' => "a,b,c\n1,2,3\n",
-        'clip.mp4' => "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2".str_repeat("\x00", 64),
+        'rows.csv'  => "a,b,c\n1,2,3\n",
+        'clip.mp4'  => "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2".str_repeat("\x00", 64),
         'clip.webm' => "\x1A\x45\xDF\xA3\x81\x1F"
             ."\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08"
             ."\x42\x82\x84webm\x42\x87\x81\x02\x42\x85\x81\x02"
@@ -103,7 +103,7 @@ function mediaRealFormatBytes(string $filename): string
             .chr(0xB8).chr(0x01),
         'still.avif' => "\x00\x00\x00\x18ftypavif\x00\x00\x00\x00avifmif1".str_repeat("\x00", 64),
         'still.heic' => "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1".str_repeat("\x00", 64),
-        default => throw new InvalidArgumentException("Unknown format {$filename}"),
+        default      => throw new InvalidArgumentException("Unknown format {$filename}"),
     };
 }
 
@@ -152,19 +152,19 @@ describe('real format uploads', function (): void {
             $response->assertJsonValidationErrors(['file']);
         }
     })->with([
-        'pdf' => ['document.pdf', true],
+        'pdf'  => ['document.pdf', true],
         'docx' => ['document.docx', true],
         'xlsx' => ['document.xlsx', true],
         'pptx' => ['document.pptx', true],
-        'odt' => ['document.odt', true],
-        'txt' => ['notes.txt', true],
-        'csv' => ['rows.csv', true],
-        'mp4' => ['clip.mp4', true],
-        'mov' => ['clip.mov', true],
+        'odt'  => ['document.odt', true],
+        'txt'  => ['notes.txt', true],
+        'csv'  => ['rows.csv', true],
+        'mp4'  => ['clip.mp4', true],
+        'mov'  => ['clip.mov', true],
         'webm' => ['clip.webm', true],
-        'mp3' => ['tone.mp3', true],
-        'wav' => ['tone.wav', true],
-        'ogg' => ['tone.ogg', true],
+        'mp3'  => ['tone.mp3', true],
+        'wav'  => ['tone.wav', true],
+        'ogg'  => ['tone.ogg', true],
         'avif' => ['still.avif', true],
         'heic' => ['still.heic', true],
     ]);

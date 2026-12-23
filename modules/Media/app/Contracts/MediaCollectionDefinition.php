@@ -51,12 +51,12 @@ interface MediaCollectionDefinition
     public function visibility(string $visibility): self;
 
     /**
-     * @param  array<int, string>  $mimeTypes
+     * @param array<int, string> $mimeTypes
      */
     public function acceptsMimeTypes(array $mimeTypes): self;
 
     /**
-     * @param  array<int, string>  $extensions
+     * @param array<int, string> $extensions
      */
     public function acceptsExtensions(array $extensions): self;
 

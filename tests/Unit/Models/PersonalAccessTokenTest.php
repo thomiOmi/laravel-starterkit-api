@@ -7,7 +7,6 @@ use App\Models\Sanctum\PersonalAccessToken;
 covers(PersonalAccessToken::class);
 
 describe('PersonalAccessToken', function (): void {
-
     describe('fillable', function (): void {
         it('includes ip_address', function (): void {
             expect((new PersonalAccessToken)->getFillable())->toContain('ip_address', 'user_agent');
@@ -27,5 +26,4 @@ describe('PersonalAccessToken', function (): void {
             expect((new PersonalAccessToken)->getCasts()['expires_at'])->toBe('datetime');
         });
     });
-
 });

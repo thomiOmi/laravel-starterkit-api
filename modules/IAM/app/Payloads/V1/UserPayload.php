@@ -15,22 +15,23 @@ final readonly class UserPayload
     /**
      * Create a new UserPayload instance.
      *
-     * @param  string  $name  The user's name.
-     * @param  string  $email  The user's email address.
-     * @param  string|null  $password  The user's password (creation only).
-     * @param  UserStatusEnum|null  $status  The user's account status (optional for updates).
+     * @param string              $name     The user's name.
+     * @param string              $email    The user's email address.
+     * @param string|null         $password The user's password (creation only).
+     * @param UserStatusEnum|null $status   The user's account status (optional for updates).
      */
     public function __construct(
         public string $name,
         public string $email,
         public ?string $password = null,
-        public ?UserStatusEnum $status = null
+        public ?UserStatusEnum $status = null,
     ) {}
 
     /**
      * Create a UserPayload instance from a request.
      *
-     * @param  UserRequest  $request  The incoming HTTP request.
+     * @param UserRequest $request The incoming HTTP request.
+     *
      * @return self The created UserPayload instance.
      */
     public static function fromRequest(UserRequest $request): self
@@ -53,10 +54,10 @@ final readonly class UserPayload
     public function toArray(): array
     {
         return array_filter([
-            'name' => $this->name,
-            'email' => $this->email,
+            'name'     => $this->name,
+            'email'    => $this->email,
             'password' => $this->password,
-            'status' => $this->status,
+            'status'   => $this->status,
         ], fn (mixed $value): bool => $value !== null);
     }
 }

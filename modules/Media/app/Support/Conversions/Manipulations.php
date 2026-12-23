@@ -15,7 +15,7 @@ use InvalidArgumentException;
 final class Manipulations
 {
     /**
-     * @param  array<string, mixed>  $manipulations
+     * @param array<string, mixed> $manipulations
      */
     public static function apply(Image $image, array $manipulations): Image
     {
@@ -27,39 +27,10 @@ final class Manipulations
     }
 
     /**
-     * Execute one normalized legacy operation on the Image facade.
-     *
-     * @param  array{method: string, args: array<int, mixed>}  $operation
-     */
-    private static function applyOperation(Image $image, array $operation): Image
-    {
-        $argument = $operation['args'][0] ?? null;
-
-        return match ($operation['method']) {
-            'grayscale' => $image->grayscale(),
-            'blur' => $image->blur(self::level($argument)),
-            'sharpen' => $image->sharpen(self::level($argument)),
-            'rotate' => $image->rotate(is_numeric($argument) ? (float) $argument : 0.0),
-            default => throw new InvalidArgumentException("Unsupported image manipulation [{$operation['method']}]."),
-        };
-    }
-
-    /**
-     * Clamp a validated legacy level to the range the image driver accepts.
-     *
-     * @return int<0, 100>
-     */
-    private static function level(mixed $value): int
-    {
-        $level = is_numeric($value) ? (int) $value : 0;
-
-        return max(0, min(100, $level));
-    }
-
-    /**
      * Translate the legacy associative manipulations array into pipeline operations.
      *
-     * @param  array<string, mixed>  $manipulations
+     * @param array<string, mixed> $manipulations
+     *
      * @return list<array{method: string, args: array<int, mixed>}>
      */
     public static function legacyToPipeline(array $manipulations): array
@@ -107,7 +78,7 @@ final class Manipulations
      * as grayscale followed by the classic warm colorize offsets. Both are
      * documented approximations of the Sharp operations of the same name.
      *
-     * @param  list<array{method: string, args: array<int, mixed>}>  $operations
+     * @param list<array{method: string, args: array<int, mixed>}> $operations
      */
     public static function applyPipeline(ImageInterface $image, array $operations): ImageInterface
     {
@@ -132,26 +103,56 @@ final class Manipulations
             $args = $operation['args'];
 
             $image = match ($method) {
-                'sharpen' => $image->sharpen($intArg($args, 0, 10)),
-                'blur' => $image->blur($intArg($args, 0, 5)),
-                'grayscale' => $image->grayscale(),
+                'sharpen'    => $image->sharpen($intArg($args, 0, 10)),
+                'blur'       => $image->blur($intArg($args, 0, 5)),
+                'grayscale'  => $image->grayscale(),
                 'brightness' => $image->brightness($intArg($args, 0, 0)),
-                'contrast' => $image->contrast($intArg($args, 0, 0)),
-                'gamma' => $image->gamma($floatArg($args, 0, 1.0)),
-                'pixelate' => $image->pixelate($intArg($args, 0, 1)),
-                'invert' => $image->invert(),
-                'rotate' => $image->rotate($floatArg($args, 0, 0.0)),
-                'flip' => $image->flip(Direction::HORIZONTAL),
-                'flop' => $image->flip(Direction::VERTICAL),
-                'crop' => $image->crop($intArg($args, 0, 1), $intArg($args, 1, 1), $intArg($args, 2, 0), $intArg($args, 3, 0)),
-                'trim' => $image->trim($intArg($args, 0, 0)),
-                'tint' => self::applyTint($image, $stringArg($args, 0, '000000')),
-                'sepia' => $image->grayscale()->colorize(112, 66, 20),
-                default => throw new InvalidArgumentException("Unsupported image manipulation [{$method}]."),
+                'contrast'   => $image->contrast($intArg($args, 0, 0)),
+                'gamma'      => $image->gamma($floatArg($args, 0, 1.0)),
+                'pixelate'   => $image->pixelate($intArg($args, 0, 1)),
+                'invert'     => $image->invert(),
+                'rotate'     => $image->rotate($floatArg($args, 0, 0.0)),
+                'flip'       => $image->flip(Direction::HORIZONTAL),
+                'flop'       => $image->flip(Direction::VERTICAL),
+                'crop'       => $image->crop($intArg($args, 0, 1), $intArg($args, 1, 1), $intArg($args, 2, 0), $intArg($args, 3, 0)),
+                'trim'       => $image->trim($intArg($args, 0, 0)),
+                'tint'       => self::applyTint($image, $stringArg($args, 0, '000000')),
+                'sepia'      => $image->grayscale()->colorize(112, 66, 20),
+                default      => throw new InvalidArgumentException("Unsupported image manipulation [{$method}]."),
             };
         }
 
         return $image;
+    }
+
+    /**
+     * Execute one normalized legacy operation on the Image facade.
+     *
+     * @param array{method: string, args: array<int, mixed>} $operation
+     */
+    private static function applyOperation(Image $image, array $operation): Image
+    {
+        $argument = $operation['args'][0] ?? null;
+
+        return match ($operation['method']) {
+            'grayscale' => $image->grayscale(),
+            'blur'      => $image->blur(self::level($argument)),
+            'sharpen'   => $image->sharpen(self::level($argument)),
+            'rotate'    => $image->rotate(is_numeric($argument) ? (float) $argument : 0.0),
+            default     => throw new InvalidArgumentException("Unsupported image manipulation [{$operation['method']}]."),
+        };
+    }
+
+    /**
+     * Clamp a validated legacy level to the range the image driver accepts.
+     *
+     * @return int<0, 100>
+     */
+    private static function level(mixed $value): int
+    {
+        $level = is_numeric($value) ? (int) $value : 0;
+
+        return max(0, min(100, $level));
     }
 
     private static function applyTint(ImageInterface $image, string $hex): ImageInterface

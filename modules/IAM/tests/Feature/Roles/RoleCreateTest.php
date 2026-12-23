@@ -19,7 +19,7 @@ describe('POST /api/v1/roles', function (): void {
         $creator->givePermissionTo(PermissionEnum::RoleCreate->value);
 
         $response = $this->postJson('/api/v1/roles', [
-            'name' => 'editor',
+            'name'        => 'editor',
             'description' => 'Can edit content',
         ]);
 

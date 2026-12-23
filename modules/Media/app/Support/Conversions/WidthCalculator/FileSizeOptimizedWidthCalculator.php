@@ -15,6 +15,9 @@ final readonly class FileSizeOptimizedWidthCalculator implements WidthCalculator
 {
     private const int MIN_WIDTH = 20;
 
+    /**
+     * @return int[]
+     */
     #[Override]
     public function calculate(int $sourceWidth, int $sourceHeight, int $sourceSize): array
     {

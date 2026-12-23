@@ -14,10 +14,10 @@ it('runs storage and cleanup against a real s3-compatible disk', function (): vo
 
     $prefix = 'media-integration-'.Str::lower(Str::random(8));
     config([
-        'media.storage.disk' => 's3',
-        'media.storage.private_disk' => 's3',
+        'media.storage.disk'             => 's3',
+        'media.storage.private_disk'     => 's3',
         'media.storage.conversions_disk' => 's3',
-        'media.storage.prefix' => $prefix,
+        'media.storage.prefix'           => $prefix,
         // S3-compatible endpoints such as RustFS use path-style addressing.
         'filesystems.disks.s3.use_path_style_endpoint' => true,
     ]);
@@ -56,10 +56,10 @@ it('keeps fresh derived cache on a real s3-compatible disk', function (): void {
 
     $prefix = 'media-integration-'.Str::lower(Str::random(8));
     config([
-        'media.storage.disk' => 's3',
-        'media.storage.private_disk' => 's3',
-        'media.storage.conversions_disk' => 's3',
-        'media.storage.prefix' => $prefix,
+        'media.storage.disk'                           => 's3',
+        'media.storage.private_disk'                   => 's3',
+        'media.storage.conversions_disk'               => 's3',
+        'media.storage.prefix'                         => $prefix,
         'filesystems.disks.s3.use_path_style_endpoint' => true,
     ]);
 

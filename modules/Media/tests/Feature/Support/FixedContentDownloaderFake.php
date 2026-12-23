@@ -16,10 +16,10 @@ final class FixedContentDownloaderFake implements MediaDownloader
         Storage::disk('local')->put('fixed-download.jpg', $jpeg);
 
         return [
-            'path' => Storage::disk('local')->path('fixed-download.jpg'),
-            'filename' => basename((string) parse_url($url, PHP_URL_PATH)),
+            'path'      => Storage::disk('local')->path('fixed-download.jpg'),
+            'filename'  => basename((string) parse_url($url, PHP_URL_PATH)),
             'mime_type' => 'image/jpeg',
-            'size' => strlen($jpeg),
+            'size'      => strlen($jpeg),
         ];
     }
 }

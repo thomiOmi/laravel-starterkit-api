@@ -8,7 +8,6 @@ use Pest\Expectation;
 covers(RoleEnum::class);
 
 describe('RoleEnum', function (): void {
-
     it('has SuperAdmin', fn (): Expectation => expect(RoleEnum::SuperAdmin->value)->toBe('super-admin'));
     it('has Admin', fn (): Expectation => expect(RoleEnum::Admin->value)->toBe('admin'));
     it('has User', fn (): Expectation => expect(RoleEnum::User->value)->toBe('user'));
@@ -28,5 +27,4 @@ describe('RoleEnum', function (): void {
                 ->and(RoleEnum::User->label())->toBe('Pengguna');
         });
     });
-
 });

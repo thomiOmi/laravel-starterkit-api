@@ -41,7 +41,7 @@ function firstRecordedCacheKey(RecordingArrayStoreSpy $store): string
 beforeEach(function (): void {
     Route::middleware(['auth:sanctum', 'idempotency'])->post('/_test/idempotency', fn (): JsonResponse => response()->json([
         'timestamp' => now()->toDateTimeString(),
-        'random' => random_int(1, 999999),
+        'random'    => random_int(1, 999999),
     ]));
 });
 
@@ -139,10 +139,10 @@ describe('replay behavior', function (): void {
         $cacheKey = firstRecordedCacheKey($store);
 
         $store->put($cacheKey, [
-            'status' => 'not-an-int',
-            'body' => '{}',
+            'status'       => 'not-an-int',
+            'body'         => '{}',
             'content_type' => 'application/json',
-            'body_hash' => 'deadbeef',
+            'body_hash'    => 'deadbeef',
         ], 3600);
 
         $response = $this->postJson('/_test/idempotency', [], ['Idempotency-Key' => $key]);
@@ -169,10 +169,10 @@ describe('replay behavior', function (): void {
         $cacheKey = firstRecordedCacheKey($store);
 
         $store->put($cacheKey, [
-            'status' => 500,
-            'body' => '{"error":"stale"}',
+            'status'       => 500,
+            'body'         => '{"error":"stale"}',
             'content_type' => 'application/json',
-            'body_hash' => hash('sha256', ''),
+            'body_hash'    => hash('sha256', ''),
         ], 3600);
 
         $response = $this->postJson('/_test/idempotency', [], ['Idempotency-Key' => $key]);

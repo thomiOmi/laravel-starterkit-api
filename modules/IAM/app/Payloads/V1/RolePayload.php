@@ -14,20 +14,21 @@ final readonly class RolePayload
     /**
      * Create a new RolePayload instance.
      *
-     * @param  string  $name  The role name.
-     * @param  array<int, string>  $permissions  The list of permissions.
-     * @param  string|null  $description  The role description.
+     * @param string             $name        The role name.
+     * @param array<int, string> $permissions The list of permissions.
+     * @param string|null        $description The role description.
      */
     public function __construct(
         public string $name,
         public array $permissions = [],
-        public ?string $description = null
+        public ?string $description = null,
     ) {}
 
     /**
      * Create a RolePayload instance from a request.
      *
-     * @param  RoleRequest  $request  The incoming request.
+     * @param RoleRequest $request The incoming request.
+     *
      * @return self The created Payload instance.
      */
     public static function fromRequest(RoleRequest $request): self
@@ -50,9 +51,9 @@ final readonly class RolePayload
     public function toArray(): array
     {
         return [
-            'name' => $this->name,
+            'name'        => $this->name,
             'description' => $this->description,
-            'guard_name' => 'sanctum',
+            'guard_name'  => 'sanctum',
         ];
     }
 }

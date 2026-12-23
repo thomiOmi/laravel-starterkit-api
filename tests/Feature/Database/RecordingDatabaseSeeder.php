@@ -12,8 +12,8 @@ final class RecordingDatabaseSeeder extends DatabaseSeeder
     public static array $calls = [];
 
     /**
-     * @param  array<int, string>|string  $class
-     * @param  array<string, mixed>  $parameters
+     * @param array<int, string>|string $class
+     * @param array<string, mixed>      $parameters
      */
     public function call($class, $silent = false, array $parameters = []): static
     {

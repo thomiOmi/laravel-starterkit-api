@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 final readonly class LogoutOtherDevicesController extends Controller
 {
     public function __construct(
-        private LogoutOtherDevicesAction $logoutOtherDevices
+        private LogoutOtherDevicesAction $logoutOtherDevices,
     ) {}
 
     /**

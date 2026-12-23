@@ -46,7 +46,7 @@ final readonly class ProductionSecurityCheck
         $debug = config()->boolean('app.debug', true);
 
         return [
-            'check' => 'APP_DEBUG',
+            'check'  => 'APP_DEBUG',
             'status' => $debug === false ? 'pass' : 'fail',
             'detail' => $debug === false
                 ? 'APP_DEBUG is disabled'
@@ -62,7 +62,7 @@ final readonly class ProductionSecurityCheck
         $env = config()->string('app.env', 'production');
 
         return [
-            'check' => 'APP_ENV',
+            'check'  => 'APP_ENV',
             'status' => $env === 'production' ? 'pass' : 'fail',
             'detail' => $env === 'production'
                 ? 'APP_ENV is set to production'
@@ -78,7 +78,7 @@ final readonly class ProductionSecurityCheck
         $url = config()->string('app.url', '');
 
         return [
-            'check' => 'APP_URL',
+            'check'  => 'APP_URL',
             'status' => str_starts_with($url, 'https://') ? 'pass' : 'fail',
             'detail' => str_starts_with($url, 'https://')
                 ? 'APP_URL uses HTTPS'
@@ -94,7 +94,7 @@ final readonly class ProductionSecurityCheck
         $url = config()->string('app.frontend_url', '');
 
         return [
-            'check' => 'APP_FRONTEND_URL',
+            'check'  => 'APP_FRONTEND_URL',
             'status' => str_starts_with($url, 'https://') ? 'pass' : 'fail',
             'detail' => str_starts_with($url, 'https://')
                 ? 'APP_FRONTEND_URL uses HTTPS'
@@ -125,7 +125,7 @@ final readonly class ProductionSecurityCheck
             ));
 
             return [
-                'check' => 'TRUSTED_HOSTS',
+                'check'  => 'TRUSTED_HOSTS',
                 'status' => 'fail',
                 'detail' => sprintf(
                     "TRUSTED_HOSTS contains unanchored pattern(s) %s. APP_TRUSTED_HOSTS must be a comma-separated list of plain hostnames (e.g. app.example.com) that are anchored to '^app\\.example\\.com$' automatically; anchored patterns are only expected when overriding config('app.trusted_hosts') directly",
@@ -135,7 +135,7 @@ final readonly class ProductionSecurityCheck
         }
 
         return [
-            'check' => 'TRUSTED_HOSTS',
+            'check'  => 'TRUSTED_HOSTS',
             'status' => $hosts !== [] ? 'pass' : 'fail',
             'detail' => $hosts !== []
                 ? 'TRUSTED_HOSTS has '.count($hosts).' trusted host(s)'
@@ -153,7 +153,7 @@ final readonly class ProductionSecurityCheck
         $isValid = is_string($key) && $key !== '' && str_starts_with($key, 'base64:') && strlen($key) > 7;
 
         return [
-            'check' => 'APP_KEY',
+            'check'  => 'APP_KEY',
             'status' => $isValid ? 'pass' : 'fail',
             'detail' => $isValid
                 ? 'APP_KEY is set and uses base64 format'
@@ -169,7 +169,7 @@ final readonly class ProductionSecurityCheck
         $store = config()->string('cache.default', 'file');
 
         return [
-            'check' => 'CACHE_STORE',
+            'check'  => 'CACHE_STORE',
             'status' => $store !== 'array' ? 'pass' : 'fail',
             'detail' => $store !== 'array'
                 ? "CACHE_STORE is '$store'"
@@ -185,7 +185,7 @@ final readonly class ProductionSecurityCheck
         $driver = config()->string('session.driver', 'file');
 
         return [
-            'check' => 'SESSION_DRIVER',
+            'check'  => 'SESSION_DRIVER',
             'status' => $driver !== 'file' ? 'pass' : 'fail',
             'detail' => $driver !== 'file'
                 ? "SESSION_DRIVER is '$driver'"
@@ -201,7 +201,7 @@ final readonly class ProductionSecurityCheck
         $connection = config()->string('queue.default', 'sync');
 
         return [
-            'check' => 'QUEUE_CONNECTION',
+            'check'  => 'QUEUE_CONNECTION',
             'status' => $connection !== 'sync' ? 'pass' : 'fail',
             'detail' => $connection !== 'sync'
                 ? "QUEUE_CONNECTION is '$connection'"
@@ -219,7 +219,7 @@ final readonly class ProductionSecurityCheck
         $isSecure = $secure === true;
 
         return [
-            'check' => 'SESSION_SECURE_COOKIE',
+            'check'  => 'SESSION_SECURE_COOKIE',
             'status' => $isSecure ? 'pass' : 'fail',
             'detail' => $isSecure
                 ? 'SESSION_SECURE_COOKIE is enabled'
@@ -235,7 +235,7 @@ final readonly class ProductionSecurityCheck
         $sameSite = config()->string('session.same_site', 'lax');
 
         return [
-            'check' => 'SESSION_SAME_SITE',
+            'check'  => 'SESSION_SAME_SITE',
             'status' => in_array($sameSite, ['lax', 'strict'], true) ? 'pass' : 'fail',
             'detail' => in_array($sameSite, ['lax', 'strict'], true)
                 ? "SESSION_SAME_SITE is '$sameSite'"
@@ -251,7 +251,7 @@ final readonly class ProductionSecurityCheck
         $mailer = config()->string('mail.default', 'log');
 
         return [
-            'check' => 'MAIL_MAILER',
+            'check'  => 'MAIL_MAILER',
             'status' => ! in_array($mailer, ['log', 'array'], true) ? 'pass' : 'fail',
             'detail' => ! in_array($mailer, ['log', 'array'], true)
                 ? "MAIL_MAILER is '$mailer'"
@@ -273,12 +273,12 @@ final readonly class ProductionSecurityCheck
         $singleInStack = in_array('single', $stack, true);
 
         return [
-            'check' => 'LOG_CHANNEL',
+            'check'  => 'LOG_CHANNEL',
             'status' => $channel !== 'single' && ! $singleInStack ? 'pass' : 'fail',
             'detail' => match (true) {
                 $channel === 'single' => "LOG_CHANNEL is 'single', use 'daily' or 'stack' in production to prevent unbounded log files",
-                $singleInStack => "LOG_CHANNEL stack contains 'single', use 'daily' in production to prevent unbounded log files",
-                default => "LOG_CHANNEL is '$channel'",
+                $singleInStack        => "LOG_CHANNEL stack contains 'single', use 'daily' in production to prevent unbounded log files",
+                default               => "LOG_CHANNEL is '$channel'",
             },
         ];
     }
@@ -294,10 +294,10 @@ final readonly class ProductionSecurityCheck
     private function checkRateLimits(): array
     {
         $configured = [
-            'RATE_LIMIT_API' => config('rate-limiting.api.limit'),
+            'RATE_LIMIT_API'            => config('rate-limiting.api.limit'),
             'RATE_LIMIT_AUTH_PER_EMAIL' => config('rate-limiting.auth.limit_per_email'),
-            'RATE_LIMIT_AUTH_PER_IP' => config('rate-limiting.auth.limit_per_ip'),
-            'RATE_LIMIT_AUTHENTICATED' => config('rate-limiting.authenticated.limit'),
+            'RATE_LIMIT_AUTH_PER_IP'    => config('rate-limiting.auth.limit_per_ip'),
+            'RATE_LIMIT_AUTHENTICATED'  => config('rate-limiting.authenticated.limit'),
         ];
 
         $results = [];
@@ -309,7 +309,7 @@ final readonly class ProductionSecurityCheck
             $shown = $shown === false ? gettype($value) : $shown;
 
             $results[] = [
-                'check' => $variable,
+                'check'  => $variable,
                 'status' => $limit === null ? 'fail' : 'pass',
                 'detail' => $limit === null
                     ? sprintf('%s must be a positive integer, got %s', $variable, $shown)
@@ -328,7 +328,7 @@ final readonly class ProductionSecurityCheck
         $address = config()->string('mail.from.address', '');
 
         return [
-            'check' => 'MAIL_FROM_ADDRESS',
+            'check'  => 'MAIL_FROM_ADDRESS',
             'status' => $address !== '' ? 'pass' : 'fail',
             'detail' => $address !== ''
                 ? "MAIL_FROM_ADDRESS is '$address'"

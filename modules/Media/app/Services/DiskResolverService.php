@@ -148,10 +148,10 @@ final readonly class DiskResolverService
     {
         $probe = new Media;
         $probe->forceFill([
-            'model_type' => $model->getMorphClass(),
-            'model_id' => $model->getKey(),
+            'model_type'      => $model->getMorphClass(),
+            'model_id'        => $model->getKey(),
             'collection_name' => $collectionName,
-            'file_name' => $fileName,
+            'file_name'       => $fileName,
         ]);
 
         $path = $probe->getPath();

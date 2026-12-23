@@ -106,7 +106,8 @@ final readonly class ConversionService
      * Names of the conversions configured for this media, including those
      * that subsequently fail to generate.
      *
-     * @param  array<string, Conversion>|null  $definitions  Reuse an already resolved set.
+     * @param array<string, Conversion>|null $definitions Reuse an already resolved set.
+     *
      * @return list<string>
      */
     public function configuredNames(Media $media, ?array $definitions = null): array
@@ -226,7 +227,7 @@ final readonly class ConversionService
 
             $image = Manipulations::applyPipeline(
                 $image,
-                Manipulations::legacyToPipeline(is_array($media->manipulations) ? $media->manipulations : [])
+                Manipulations::legacyToPipeline(is_array($media->manipulations) ? $media->manipulations : []),
             );
             $image = Manipulations::applyPipeline($image, $conversion->manipulationPipeline);
 
@@ -255,9 +256,9 @@ final readonly class ConversionService
             throw_unless($started, $throwable);
 
             Log::warning('Media conversion failed.', [
-                'media_id' => $media->id,
+                'media_id'   => $media->id,
                 'conversion' => $conversion->name,
-                'error' => $throwable->getMessage(),
+                'error'      => $throwable->getMessage(),
             ]);
 
             if ($this->setFlag($media, $conversion, false, $expectedFileName)) {
@@ -370,7 +371,8 @@ final readonly class ConversionService
      * The 'original' target is present when the owning collection opted in;
      * named conversions appear when their definition opted in.
      *
-     * @param  array<string, Conversion>|null  $definitions  Reuse an already resolved set.
+     * @param array<string, Conversion>|null $definitions Reuse an already resolved set.
+     *
      * @return list<string>
      */
     public function responsiveTargetNames(Media $media, ?array $definitions = null): array
@@ -398,7 +400,7 @@ final readonly class ConversionService
      * dispatch the event twice, which the previous stored status could not
      * prevent either without a lock.
      *
-     * @param  array<int, string>  $plannedNames
+     * @param array<int, string> $plannedNames
      */
     public function reportProcessingFailure(Media $media, array $plannedNames): void
     {
@@ -541,9 +543,9 @@ final readonly class ConversionService
         }
 
         return match ($conversion->fit) {
-            Fit::Cover => $image->coverDown($width, $height, $conversion->position),
+            Fit::Cover   => $image->coverDown($width, $height, $conversion->position),
             Fit::Contain => $image->containDown($width, $height, $conversion->background, $conversion->position),
-            Fit::Fill => $image->resize($width, $height),
+            Fit::Fill    => $image->resize($width, $height),
         };
     }
 

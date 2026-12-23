@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'name' => 'IAM',
+    'name'     => 'IAM',
     'features' => [
         'self-registration' => true,
     ],

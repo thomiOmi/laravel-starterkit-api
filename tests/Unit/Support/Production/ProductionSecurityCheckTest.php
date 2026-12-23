@@ -75,10 +75,10 @@ describe('rate limits', function (): void {
             ->and($result['detail'])->toContain($check)
             ->and($result['detail'])->toContain('positive integer');
     })->with([
-        'non-numeric' => ['rate-limiting.api.limit', 'sixty', 'RATE_LIMIT_API'],
+        'non-numeric'  => ['rate-limiting.api.limit', 'sixty', 'RATE_LIMIT_API'],
         'empty string' => ['rate-limiting.auth.limit_per_email', '', 'RATE_LIMIT_AUTH_PER_EMAIL'],
-        'zero' => ['rate-limiting.auth.limit_per_ip', 0, 'RATE_LIMIT_AUTH_PER_IP'],
-        'negative' => ['rate-limiting.authenticated.limit', -1, 'RATE_LIMIT_AUTHENTICATED'],
+        'zero'         => ['rate-limiting.auth.limit_per_ip', 0, 'RATE_LIMIT_AUTH_PER_IP'],
+        'negative'     => ['rate-limiting.authenticated.limit', -1, 'RATE_LIMIT_AUTHENTICATED'],
     ]);
 
     it('passes for valid rate limits', function (): void {
@@ -139,7 +139,8 @@ describe('multiple failures', function (): void {
 });
 
 /**
- * @param  array<int, array{check: string, status: string, detail: string}>  $results
+ * @param array<int, array{check: string, status: string, detail: string}> $results
+ *
  * @return array{check: string, status: string, detail: string}
  */
 function findCheck(array $results, string $name): array

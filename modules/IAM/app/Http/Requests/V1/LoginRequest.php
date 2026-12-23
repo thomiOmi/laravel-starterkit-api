@@ -21,11 +21,6 @@ final class LoginRequest extends FormRequest
     use PasswordValidationRules;
     use ProfileValidationRules;
 
-    protected function prepareForValidation(): void
-    {
-        $this->normalizeEmail();
-    }
-
     /**
      * @return array<string, array<int, ConditionalRules|Confirmed|CurrentPassword|Email|Password|Unique|ValidationRule|string>>
      */
@@ -58,5 +53,10 @@ final class LoginRequest extends FormRequest
     public function payload(): LoginPayload
     {
         return LoginPayload::fromRequest($this);
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeEmail();
     }
 }

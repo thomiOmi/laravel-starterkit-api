@@ -23,11 +23,11 @@ describe('POST /api/v1/auth/register', function (): void {
         Event::fake([Registered::class]);
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => 'jane@example.com',
-            'password' => 'password123',
+            'name'                  => 'Jane Doe',
+            'email'                 => 'jane@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
-            'device_name' => 'iPhone',
+            'device_name'           => 'iPhone',
         ]);
 
         assertSuccessResponse($response, 201);
@@ -42,9 +42,9 @@ describe('POST /api/v1/auth/register', function (): void {
         UserFactory::new()->createOne(['email' => 'jane@example.com']);
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Clone',
-            'email' => 'JANE@example.com',
-            'password' => 'password123',
+            'name'                  => 'Jane Clone',
+            'email'                 => 'JANE@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -54,9 +54,9 @@ describe('POST /api/v1/auth/register', function (): void {
 
     it('rejects mixed-script homograph emails', function (): void {
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => "\u{0430}dmin@example.com",
-            'password' => 'password123',
+            'name'                  => 'Jane Doe',
+            'email'                 => "\u{0430}dmin@example.com",
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -66,18 +66,18 @@ describe('POST /api/v1/auth/register', function (): void {
 
     it('rejects a Unicode case variant of an existing email', function (): void {
         $first = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Emile',
-            'email' => "\u{00C9}mile@example.com",
-            'password' => 'password123',
+            'name'                  => 'Emile',
+            'email'                 => "\u{00C9}mile@example.com",
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
         assertSuccessResponse($first, 201);
 
         $second = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Emile Clone',
-            'email' => "\u{00E9}mile@example.com",
-            'password' => 'password123',
+            'name'                  => 'Emile Clone',
+            'email'                 => "\u{00E9}mile@example.com",
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -97,9 +97,9 @@ describe('POST /api/v1/auth/register', function (): void {
         });
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => $email,
-            'password' => 'password123',
+            'name'                  => 'Jane Doe',
+            'email'                 => $email,
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -108,14 +108,14 @@ describe('POST /api/v1/auth/register', function (): void {
         expect($existsQueries)->toBe(0);
     })->with([
         'malformed' => 'not-an-email',
-        'too long' => str_repeat('a', 250).'@example.com',
+        'too long'  => str_repeat('a', 250).'@example.com',
     ]);
 
     it('reports only the length error for an overlong malformed email', function (): void {
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => str_repeat('a', 300),
-            'password' => 'password123',
+            'name'                  => 'Jane Doe',
+            'email'                 => str_repeat('a', 300),
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -137,9 +137,9 @@ describe('POST /api/v1/auth/register', function (): void {
         });
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => 'jane@example.com',
-            'password' => 'password123',
+            'name'                  => 'Jane Doe',
+            'email'                 => 'jane@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 
@@ -152,9 +152,9 @@ describe('POST /api/v1/auth/register', function (): void {
         app()->detectEnvironment(fn (): string => 'production');
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => 'jane@example.com',
-            'password' => 'short',
+            'name'                  => 'Jane Doe',
+            'email'                 => 'jane@example.com',
+            'password'              => 'short',
             'password_confirmation' => 'different',
         ]);
 
@@ -170,9 +170,9 @@ describe('POST /api/v1/auth/register', function (): void {
         app()->detectEnvironment(fn (): string => 'production');
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => 'jane@example.com',
-            'password' => 'Str0ng-Passw0rd!9',
+            'name'                  => 'Jane Doe',
+            'email'                 => 'jane@example.com',
+            'password'              => 'Str0ng-Passw0rd!9',
             'password_confirmation' => 'Str0ng-Passw0rd!9',
         ]);
 
@@ -184,9 +184,9 @@ describe('POST /api/v1/auth/register', function (): void {
         config()->set('iam.features.self-registration', false);
 
         $response = $this->postJson('/api/v1/auth/register', [
-            'name' => 'Jane Doe',
-            'email' => 'jane2@example.com',
-            'password' => 'password123',
+            'name'                  => 'Jane Doe',
+            'email'                 => 'jane2@example.com',
+            'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);
 

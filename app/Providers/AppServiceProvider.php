@@ -98,7 +98,7 @@ class AppServiceProvider extends ServiceProvider
         DevCommands::artisan(sprintf(
             'serve --host=%s --port=%s',
             parse_url($url, PHP_URL_HOST) ?? 'localhost',
-            parse_url($url, PHP_URL_PORT) ?? '8000'
+            parse_url($url, PHP_URL_PORT) ?? '8000',
         ), 'server');
         DevCommands::artisan('queue:listen --tries=1 --timeout=0', 'queue');
 
@@ -137,7 +137,8 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
+        Password::defaults(
+            fn (): ?Password => app()->isProduction()
             ? Password::min(12)
                 ->mixedCase()
                 ->letters()
@@ -237,7 +238,7 @@ class AppServiceProvider extends ServiceProvider
             $expire = config()->integer('auth.verification.expire', 60);
 
             $params = [
-                'id' => $notifiable->getAuthIdentifier(),
+                'id'   => $notifiable->getAuthIdentifier(),
                 'hash' => sha1($notifiable->getEmailForVerification()),
             ];
 
@@ -331,7 +332,7 @@ class AppServiceProvider extends ServiceProvider
             foreach ($check() as $result) {
                 if ($result['status'] === 'fail') {
                     Log::warning("Production security check failed: {$result['check']}", [
-                        'check' => $result['check'],
+                        'check'  => $result['check'],
                         'detail' => $result['detail'],
                     ]);
                 }
@@ -352,7 +353,7 @@ class AppServiceProvider extends ServiceProvider
         try {
             Log::error('Production security monitor failed.', [
                 'exception' => $exception::class,
-                'message' => $exception->getMessage(),
+                'message'   => $exception->getMessage(),
             ]);
         } catch (Throwable) {
             // Never let observability failures break the request lifecycle.

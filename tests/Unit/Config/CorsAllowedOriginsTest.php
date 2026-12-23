@@ -31,7 +31,8 @@ describe('cors allowed origins', function (): void {
  * to the three stores the repository reads ($_SERVER, $_ENV, and the process
  * environment) and every key is restored in a finally block.
  *
- * @param  string|null  $origins  temporary CORS_ALLOWED_ORIGINS value, null to unset it
+ * @param string|null $origins temporary CORS_ALLOWED_ORIGINS value, null to unset it
+ *
  * @return array<int, string>
  */
 function evaluateCorsAllowedOrigins(?string $origins): array

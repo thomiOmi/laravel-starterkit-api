@@ -39,8 +39,8 @@ describe('active middleware', function (): void {
         assertProblemResponse($response, 403);
         expect($response->json('detail'))->toContain(__($messageKey));
     })->with([
-        'banned' => [UserFactory::new()->banned(), 'auth.account_banned'],
+        'banned'    => [UserFactory::new()->banned(), 'auth.account_banned'],
         'suspended' => [UserFactory::new()->suspended(), 'auth.account_suspended'],
-        'inactive' => [UserFactory::new()->inactive(), 'auth.account_inactive'],
+        'inactive'  => [UserFactory::new()->inactive(), 'auth.account_inactive'],
     ]);
 });

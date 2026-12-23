@@ -23,7 +23,7 @@ describe('PermissionPolicy', function (): void {
 
         expect($policy->{$method}($actor))->toBeTrue();
     })->with([
-        'view' => ['view', PermissionEnum::PermissionView],
+        'view'   => ['view', PermissionEnum::PermissionView],
         'create' => ['create', PermissionEnum::PermissionCreate],
         'update' => ['update', PermissionEnum::PermissionEdit],
         'delete' => ['delete', PermissionEnum::PermissionDelete],

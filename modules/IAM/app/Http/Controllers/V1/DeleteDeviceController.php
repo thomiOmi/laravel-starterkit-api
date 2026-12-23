@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 final readonly class DeleteDeviceController extends Controller
 {
     public function __construct(
-        private DeleteDeviceAction $deleteDevice
+        private DeleteDeviceAction $deleteDevice,
     ) {}
 
     /**

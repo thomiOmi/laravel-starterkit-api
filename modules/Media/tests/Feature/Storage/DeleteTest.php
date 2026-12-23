@@ -81,9 +81,9 @@ describe('DELETE /api/v1/media/{media}', function (): void {
     it('removes conversion files and responsive images from the conversions disk', function (): void {
         $user = loginAsUser();
         $media = MediaFactory::new()->forModel($user)->createOne([
-            'conversions_disk' => 'local',
+            'conversions_disk'      => 'local',
             'generated_conversions' => ['thumbnail' => true],
-            'responsive_images' => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
+            'responsive_images'     => ['original' => [320 => ['path' => 'default/responsive-images/320-photo.png', 'size' => 10]]],
         ]);
 
         Storage::disk($media->disk)->put($media->getPath() ?? '', 'content');
@@ -107,7 +107,7 @@ describe('DELETE /api/v1/media/{media}', function (): void {
         ]]);
 
         $media = MediaFactory::new()->forModel($owner)->createOne([
-            'conversions_disk' => 'local',
+            'conversions_disk'      => 'local',
             'generated_conversions' => ['thumbnail' => true],
         ]);
 
@@ -121,5 +121,4 @@ describe('DELETE /api/v1/media/{media}', function (): void {
         Storage::disk('local')->assertMissing('custom-prefix/default/conversions/'.$media->id);
         Storage::disk('local')->assertMissing('custom-prefix/default/conversions/derived/'.$media->id);
     });
-
 });

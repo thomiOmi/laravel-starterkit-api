@@ -14,13 +14,14 @@ use Modules\IAM\Models\Permission;
 final readonly class PermissionUpdateController extends Controller
 {
     public function __construct(
-        private UpdatePermissionAction $updatePermission
+        private UpdatePermissionAction $updatePermission,
     ) {}
 
     /**
      * Update the specified permission.
      *
-     * @param  PermissionRequest  $request  The validated permission update request.
+     * @param PermissionRequest $request The validated permission update request.
+     *
      * @return SuccessResponse<PermissionResource>
      */
     public function __invoke(PermissionRequest $request, Permission $permission): SuccessResponse

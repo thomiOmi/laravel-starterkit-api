@@ -16,13 +16,17 @@ $tester = new readonly class
 {
     use PasswordValidationRules;
 
-    /** @return array<int, ConditionalRules|Confirmed|CurrentPassword|ValidationRule|Password|string> */
+    /**
+     * @return array<int, ConditionalRules|Confirmed|CurrentPassword|ValidationRule|Password|string>
+     */
     public function runPasswordRules(bool $required = true, bool $confirmed = true, bool $validate = true): array
     {
         return $this->passwordRules($required, $confirmed, $validate);
     }
 
-    /** @return array<int, CurrentPassword|ValidationRule|string> */
+    /**
+     * @return array<int, CurrentPassword|ValidationRule|string>
+     */
     public function runCurrentPasswordRules(): array
     {
         return $this->currentPasswordRules();
@@ -32,7 +36,8 @@ $tester = new readonly class
 /**
  * Expand the rule closures the way the validator does.
  *
- * @param  array<int, mixed>  $rules
+ * @param array<int, mixed> $rules
+ *
  * @return array<int, mixed>
  */
 $compile = function (array $rules): array {
@@ -43,7 +48,6 @@ $compile = function (array $rules): array {
 };
 
 describe('PasswordValidationRules', function () use ($tester, $compile): void {
-
     describe('password rules', function () use ($tester, $compile): void {
         it('bail first and order cheap rules before expensive ones', function () use ($tester, $compile): void {
             $rules = $compile($tester->runPasswordRules());
@@ -87,5 +91,4 @@ describe('PasswordValidationRules', function () use ($tester, $compile): void {
                 ->and($rules)->toHaveCount(5);
         });
     });
-
 });

@@ -60,9 +60,9 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
 
     it('rejects a blocked user with an existing social account', function (UserStatusEnum $status): void {
         $user = UserFactory::new()->social('google')->createOne([
-            'email' => "{$status->value}-social@example.com",
+            'email'    => "{$status->value}-social@example.com",
             'password' => 'password123',
-            'status' => $status,
+            'status'   => $status,
         ]);
 
         mockSocialiteUserForCallback(
@@ -72,7 +72,7 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         );
 
         $loginResponse = $this->postJson('/api/v1/auth/login', [
-            'email' => $user->email,
+            'email'    => $user->email,
             'password' => 'password123',
         ]);
         assertProblemResponse($loginResponse, 422, 'validation');
@@ -85,14 +85,14 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
             ->and($response->json('errors.email'))->toBe($loginResponse->json('errors.email'))
             ->and($user->tokens()->count())->toBe(0);
     })->with([
-        'banned' => UserStatusEnum::Banned,
+        'banned'    => UserStatusEnum::Banned,
         'suspended' => UserStatusEnum::Suspended,
-        'inactive' => UserStatusEnum::Inactive,
+        'inactive'  => UserStatusEnum::Inactive,
     ]);
 
     it('rejects an unverified email match for a banned user without side effects', function (): void {
         $user = UserFactory::new()->banned()->createOne([
-            'email' => 'banned-email-match@example.com',
+            'email'             => 'banned-email-match@example.com',
             'email_verified_at' => null,
         ]);
 

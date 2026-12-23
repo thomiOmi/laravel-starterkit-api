@@ -20,8 +20,8 @@ final readonly class SocialRedirectAction
      * Build the provider redirect URL for a stateless login.
      *
      * @throws InvalidArgumentException When the provider is unsupported.
-     * @throws EncryptException When the state token cannot be encrypted.
-     * @throws JsonException When the state payload cannot be JSON-encoded.
+     * @throws EncryptException         When the state token cannot be encrypted.
+     * @throws JsonException            When the state payload cannot be JSON-encoded.
      */
     public function handle(string $provider): string
     {

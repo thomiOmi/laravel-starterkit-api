@@ -16,7 +16,7 @@ use function Laravel\Prompts\table;
 final class CheckReportRenderer
 {
     /**
-     * @param  array<int, array{check: string, status: string, detail: string}>  $results
+     * @param array<int, array{check: string, status: string, detail: string}> $results
      */
     public static function render(array $results, string $noun = 'check'): int
     {

@@ -105,8 +105,10 @@ return new class extends Migration
                 ->on($permissionsTable)
                 ->cascadeOnDelete();
 
-            $table->primary([$pivotPermission, $modelMorphKey, 'model_type'],
-                'model_has_permissions_permission_model_type_primary');
+            $table->primary(
+                [$pivotPermission, $modelMorphKey, 'model_type'],
+                'model_has_permissions_permission_model_type_primary',
+            );
         });
     }
 
@@ -129,8 +131,10 @@ return new class extends Migration
                 ->on($rolesTable)
                 ->cascadeOnDelete();
 
-            $table->primary([$pivotRole, $modelMorphKey, 'model_type'],
-                'model_has_roles_role_model_type_primary');
+            $table->primary(
+                [$pivotRole, $modelMorphKey, 'model_type'],
+                'model_has_roles_role_model_type_primary',
+            );
         });
     }
 

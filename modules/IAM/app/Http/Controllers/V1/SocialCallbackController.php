@@ -13,7 +13,7 @@ use Modules\IAM\Http\Resources\UserResource;
 final readonly class SocialCallbackController extends Controller
 {
     public function __construct(
-        private SocialCallbackAction $socialCallback
+        private SocialCallbackAction $socialCallback,
     ) {}
 
     /**
@@ -31,9 +31,9 @@ final readonly class SocialCallbackController extends Controller
 
         return new SuccessResponse(
             data: [
-                'user' => new UserResource($result['user']),
+                'user'         => new UserResource($result['user']),
                 'access_token' => $result['access_token'],
-                'token_type' => $result['token_type'],
+                'token_type'   => $result['token_type'],
             ],
             title: 'OK',
             detail: __('iam::auth.social_login_success'),

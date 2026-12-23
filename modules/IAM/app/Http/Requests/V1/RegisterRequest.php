@@ -19,16 +19,6 @@ use Override;
 
 final class RegisterRequest extends FormRequest
 {
-    /**
-     * Normalize the email before validation so the unique rule compares
-     * case-insensitively across database drivers.
-     */
-    #[Override]
-    protected function prepareForValidation(): void
-    {
-        $this->normalizeEmail();
-    }
-
     use PasswordValidationRules;
     use ProfileValidationRules;
 
@@ -39,7 +29,7 @@ final class RegisterRequest extends FormRequest
     {
         return [
             ...$this->profileRules(),
-            'password' => $this->passwordRules(),
+            'password'    => $this->passwordRules(),
             'device_name' => ['nullable', 'string', 'max:255'],
         ];
     }
@@ -47,5 +37,15 @@ final class RegisterRequest extends FormRequest
     public function payload(): RegisterPayload
     {
         return RegisterPayload::fromRequest($this);
+    }
+
+    /**
+     * Normalize the email before validation so the unique rule compares
+     * case-insensitively across database drivers.
+     */
+    #[Override]
+    protected function prepareForValidation(): void
+    {
+        $this->normalizeEmail();
     }
 }

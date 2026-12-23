@@ -16,11 +16,11 @@ use Spatie\Permission\Models\Role;
 final readonly class BulkDeleteUsersAction
 {
     public function __construct(
-        private Guard $auth
+        private Guard $auth,
     ) {}
 
     /**
-     * @param  array<int, string|int>  $ids
+     * @param array<int, string|int> $ids
      */
     public function handle(array $ids): int
     {

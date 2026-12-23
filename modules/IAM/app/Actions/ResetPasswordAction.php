@@ -15,7 +15,7 @@ use Modules\IAM\Models\User;
 final readonly class ResetPasswordAction
 {
     /**
-     * @param  array{token: string, email: string, password: string, password_confirmation: string}  $data
+     * @param array{token: string, email: string, password: string, password_confirmation: string} $data
      */
     public function handle(array $data): void
     {

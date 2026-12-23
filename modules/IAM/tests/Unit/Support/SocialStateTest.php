@@ -41,6 +41,6 @@ describe('SocialState', function (): void {
             ->toThrow(InvalidArgumentException::class, __('validation.social_state_invalid'));
     })->with([
         'random text' => 'not-a-token',
-        'empty' => '',
+        'empty'       => '',
     ]);
 });

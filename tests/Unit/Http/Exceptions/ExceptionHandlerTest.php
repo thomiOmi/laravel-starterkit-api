@@ -32,9 +32,7 @@ function renderApiException(Throwable $e, string $path = '/api/v1/anything'): Te
 }
 
 describe('ExceptionHandler', function (): void {
-
     describe('validation', function (): void {
-
         it('renders 422 problem response with field errors', function (): void {
             $response = renderApiException(ValidationException::withMessages(['email' => ['The email field is required.']]));
 
@@ -42,11 +40,9 @@ describe('ExceptionHandler', function (): void {
 
             expect($response->json('errors.email'))->toBe(['The email field is required.']);
         })->group('smoke');
-
     });
 
     describe('authentication', function (): void {
-
         it('renders 401 unauthenticated problem response', function (): void {
             $response = renderApiException(new AuthenticationException('Unauthenticated.'));
 
@@ -54,11 +50,9 @@ describe('ExceptionHandler', function (): void {
 
             expect($response->json('detail'))->toBe('Unauthenticated.');
         })->group('smoke');
-
     });
 
     describe('forbidden', function (): void {
-
         it('renders 403 problem response for access denied', function (): void {
             $response = renderApiException(new AccessDeniedHttpException('Access denied.'));
 
@@ -91,11 +85,9 @@ describe('ExceptionHandler', function (): void {
 
             $response->assertHeader('X-Custom-Header', 'custom-value');
         })->group('smoke');
-
     });
 
     describe('not found', function (): void {
-
         it('renders 404 problem response for missing routes', function (): void {
             $response = renderApiException(new NotFoundHttpException);
 
@@ -120,11 +112,9 @@ describe('ExceptionHandler', function (): void {
 
             $response->assertHeader('X-Custom-Header', 'custom-value');
         })->group('smoke');
-
     });
 
     describe('rate limit', function (): void {
-
         it('renders 429 rate_limited problem response', function (): void {
             $response = renderApiException(new TooManyRequestsHttpException(60));
 
@@ -134,11 +124,9 @@ describe('ExceptionHandler', function (): void {
 
             expect($response->json('detail'))->toBe(__('auth.rate_limited_detail'));
         })->group('smoke');
-
     });
 
     describe('bad request', function (): void {
-
         it('renders 400 problem response for invalid arguments', function (): void {
             $response = renderApiException(new InvalidArgumentException('Invalid request payload.'));
 
@@ -146,11 +134,9 @@ describe('ExceptionHandler', function (): void {
 
             expect($response->json('detail'))->toBe('Invalid request payload.');
         })->group('smoke');
-
     });
 
     describe('generic http exceptions', function (): void {
-
         it('preserves the exception status code', function (): void {
             $response = renderApiException(new HttpException(Response::HTTP_I_AM_A_TEAPOT, 'I am a teapot'));
 
@@ -197,11 +183,9 @@ describe('ExceptionHandler', function (): void {
                 '<https://v3.example.com>; rel="successor-version"',
             ]);
         })->group('smoke');
-
     });
 
     describe('internal errors', function (): void {
-
         it('renders 500 problem response hiding details when debug is off', function (): void {
             config()->set('app.debug', false);
 
@@ -221,17 +205,13 @@ describe('ExceptionHandler', function (): void {
 
             expect($response->json('detail'))->toBe('Top secret failure');
         })->group('smoke');
-
     });
 
     describe('request agnostic rendering', function (): void {
-
         it('renders problem responses even for non-api requests', function (): void {
             $response = renderApiException(new NotFoundHttpException, '/');
 
             assertProblemResponse($response, Response::HTTP_NOT_FOUND, 'resource-not-found');
         })->group('smoke');
-
     });
-
 });

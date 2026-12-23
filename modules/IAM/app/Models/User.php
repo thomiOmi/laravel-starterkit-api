@@ -35,17 +35,17 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
- * @property string $id The unique identifier for the user.
- * @property string $name The name of the user.
- * @property string $email The email address of the user.
- * @property UserStatusEnum $status The account status of the user.
- * @property string|null $password The hashed password of the user.
- * @property string|null $remember_token The remember token for the user.
- * @property string|null $avatar The avatar URL of the user.
- * @property Carbon|null $email_verified_at The timestamp when the email was verified.
- * @property Carbon|null $created_at The timestamp when the user was created.
- * @property Carbon|null $updated_at The timestamp when the user was last updated.
- * @property Carbon|null $deleted_at The timestamp when the user was soft deleted.
+ * @property string         $id                The unique identifier for the user.
+ * @property string         $name              The name of the user.
+ * @property string         $email             The email address of the user.
+ * @property UserStatusEnum $status            The account status of the user.
+ * @property string|null    $password          The hashed password of the user.
+ * @property string|null    $remember_token    The remember token for the user.
+ * @property string|null    $avatar            The avatar URL of the user.
+ * @property Carbon|null    $email_verified_at The timestamp when the email was verified.
+ * @property Carbon|null    $created_at        The timestamp when the user was created.
+ * @property Carbon|null    $updated_at        The timestamp when the user was last updated.
+ * @property Carbon|null    $deleted_at        The timestamp when the user was soft deleted.
  * @property-read Collection<int, SocialAccount> $socialAccounts The social accounts linked to the user.
  * @property-read Collection<int, Role> $roles The roles assigned to the user.
  * @property-read Collection<int, Permission> $permissions The permissions assigned to the user.
@@ -98,7 +98,7 @@ class User extends Authenticatable implements HasMedia, Identity
     /**
      * Send the password reset notification.
      *
-     * @param  string  $token  The password reset token.
+     * @param string $token The password reset token.
      */
     public function sendPasswordResetNotification(#[SensitiveParameter] $token): void
     {
@@ -146,8 +146,8 @@ class User extends Authenticatable implements HasMedia, Identity
     {
         return [
             'email_verified_at' => 'datetime',
-            'status' => UserStatusEnum::class,
-            'password' => 'hashed',
+            'status'            => UserStatusEnum::class,
+            'password'          => 'hashed',
         ];
     }
 }

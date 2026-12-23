@@ -21,7 +21,7 @@ covers([MeController::class, LoginController::class]);
 function statefulOriginHeaders(): array
 {
     return [
-        'Origin' => 'http://localhost:3000',
+        'Origin'  => 'http://localhost:3000',
         'Referer' => 'http://localhost:3000/',
     ];
 }
@@ -68,14 +68,14 @@ describe('bearer-only api', function (): void {
 
     it('logs in from stateful origins without a CSRF cookie', function (): void {
         UserFactory::new()->createOne([
-            'email' => 'bearer-only@example.com',
+            'email'    => 'bearer-only@example.com',
             'password' => 'password123',
         ]);
 
         $response = $this->withHeaders(statefulOriginHeaders())
             ->postJson('/api/v1/auth/login', [
-                'email' => 'bearer-only@example.com',
-                'password' => 'password123',
+                'email'       => 'bearer-only@example.com',
+                'password'    => 'password123',
                 'device_name' => 'external-client',
             ]);
 
@@ -91,7 +91,7 @@ describe('bearer-only cors', function (): void {
         config(['cors.allowed_origins' => ['http://localhost:5173']]);
 
         $response = $this->call('OPTIONS', '/api/v1/auth/login', server: [
-            'HTTP_ORIGIN' => 'http://localhost:5173',
+            'HTTP_ORIGIN'                        => 'http://localhost:5173',
             'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
         ]);
 
@@ -104,8 +104,8 @@ describe('bearer-only cors', function (): void {
         config(['cors.allowed_origins' => ['http://127.0.0.1:5173']]);
 
         $response = $this->call('OPTIONS', '/api/v1/auth/login', server: [
-            'HTTP_ORIGIN' => 'http://127.0.0.1:5173',
-            'HTTP_ACCESS_CONTROL_REQUEST_METHOD' => 'POST',
+            'HTTP_ORIGIN'                         => 'http://127.0.0.1:5173',
+            'HTTP_ACCESS_CONTROL_REQUEST_METHOD'  => 'POST',
             'HTTP_ACCESS_CONTROL_REQUEST_HEADERS' => 'idempotency-key',
         ]);
 

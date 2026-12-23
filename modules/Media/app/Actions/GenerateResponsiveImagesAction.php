@@ -195,9 +195,9 @@ final readonly class GenerateResponsiveImagesAction
     private function reportFailure(Media $media, string $conversion, Throwable $throwable): void
     {
         Log::warning('Media responsive image generation failed.', [
-            'media_id' => $media->id,
+            'media_id'   => $media->id,
             'conversion' => $conversion,
-            'error' => $throwable->getMessage(),
+            'error'      => $throwable->getMessage(),
         ]);
     }
 

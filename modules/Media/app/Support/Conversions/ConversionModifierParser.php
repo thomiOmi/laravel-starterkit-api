@@ -118,9 +118,9 @@ final class ConversionModifierParser
                     case 'fit':
                         $fit = strtolower($value);
                         $result['fit'] = match ($fit) {
-                            'inside' => 'contain',
+                            'inside'  => 'contain',
                             'outside' => 'cover',
-                            default => $fit,
+                            default   => $fit,
                         };
                         break;
                     case 'rotate':

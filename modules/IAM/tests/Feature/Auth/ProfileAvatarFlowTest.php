@@ -149,7 +149,7 @@ describe('email change together with an avatar upload', function (): void {
         UserFactory::new()->superAdmin()->createOne();
 
         $response = $this->put('/api/v1/auth/me', [
-            'email' => 'new-profile@example.com',
+            'email'  => 'new-profile@example.com',
             'avatar' => UploadedFile::fake()->image('me.png', 32, 32),
         ]);
 
@@ -167,7 +167,7 @@ describe('email change together with an avatar upload', function (): void {
         $actor = loginAsSuperAdmin();
 
         $response = $this->put('/api/v1/auth/me', [
-            'email' => 'new-profile@example.com',
+            'email'  => 'new-profile@example.com',
             'avatar' => UploadedFile::fake()->image('me.png', 32, 32),
         ]);
 

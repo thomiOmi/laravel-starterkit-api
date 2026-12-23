@@ -20,7 +20,7 @@ it('creates the demo accounts with the factory default password without a termin
         ->and($superAdmin->hasRole(RoleEnum::SuperAdmin->value))->toBeTrue();
 
     $this->postJson('/api/v1/auth/login', [
-        'email' => 'superadmin@example.com',
+        'email'    => 'superadmin@example.com',
         'password' => UserFactory::DEFAULT_PASSWORD,
     ])->assertOk();
 });

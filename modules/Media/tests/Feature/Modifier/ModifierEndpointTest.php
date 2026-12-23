@@ -312,12 +312,12 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         assertProblemResponse($response, 422, 'validation');
     })->with([
-        'width below minimum' => '0',
-        'width above maximum' => '2001',
-        'unsupported format' => '64/f/tiff',
-        'unknown fit' => '64/fit/stretch',
+        'width below minimum'   => '0',
+        'width above maximum'   => '2001',
+        'unsupported format'    => '64/f/tiff',
+        'unknown fit'           => '64/fit/stretch',
         'extract above maximum' => 'extract_0_0_5000_100',
-        'gamma above maximum' => 'gamma_99',
+        'gamma above maximum'   => 'gamma_99',
     ]);
 
     it('honours the fit modifier on derived conversions', function (): void {
@@ -446,8 +446,8 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
         $this->getJson($url)->assertUnprocessable();
         expect(microtime(true) - $startedAt)->toBeLessThan(5.0);
     })->with([
-        'heic' => ['image/heic', 'heic', 'raw heic bytes'],
-        'heif' => ['image/heif', 'heif', 'raw heif bytes'],
+        'heic'          => ['image/heic', 'heic', 'raw heic bytes'],
+        'heif'          => ['image/heif', 'heif', 'raw heif bytes'],
         'animated webp' => ['image/webp', 'webp', brokenAnimatedWebpBytes()],
         'truncated png' => ['image/png', 'png', substr((string) UploadedFile::fake()->image('broken.png', 32, 32)->getContent(), 0, 40)],
     ]);

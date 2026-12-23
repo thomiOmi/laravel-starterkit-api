@@ -23,7 +23,7 @@ use Throwable;
 final readonly class MediaSourceFactory
 {
     /**
-     * @param  Closure(UploadedFile): FileAdder  $adder
+     * @param Closure(UploadedFile): FileAdder $adder
      */
     public function __construct(private Closure $adder) {}
 
@@ -52,7 +52,7 @@ final readonly class MediaSourceFactory
     /**
      * Decode base64 (data URIs accepted) into a temporary file.
      *
-     * @param  string|array<int, string>  ...$allowedMimeTypes
+     * @param string|array<int, string> ...$allowedMimeTypes
      */
     public function fromBase64(string $data, string|array ...$allowedMimeTypes): FileAdder
     {
@@ -97,9 +97,16 @@ final readonly class MediaSourceFactory
         return $this->fromTempSource($content, $filename);
     }
 
+    public static function mimeTypeOfPath(string $path): string
+    {
+        $mime = @mime_content_type($path);
+
+        return is_string($mime) && $mime !== '' ? $mime : 'application/octet-stream';
+    }
+
     /**
-     * @param  array<int, string>  $allowedMimeTypes
-     * @param  resource|null  $streamSource
+     * @param array<int, string> $allowedMimeTypes
+     * @param resource|null      $streamSource
      */
     private function fromTempSource(string $content, ?string $filename = null, array $allowedMimeTypes = [], mixed $streamSource = null): FileAdder
     {
@@ -110,7 +117,7 @@ final readonly class MediaSourceFactory
         $maxBytes = FileSizeLimit::maxConfiguredBytes();
         $tooLarge = fn (): InvalidArgumentException => new InvalidArgumentException(__('validation.max.file', [
             'attribute' => 'file',
-            'max' => intdiv($maxBytes, 1024),
+            'max'       => intdiv($maxBytes, 1024),
         ]));
 
         try {
@@ -136,12 +143,5 @@ final readonly class MediaSourceFactory
 
             throw $throwable;
         }
-    }
-
-    public static function mimeTypeOfPath(string $path): string
-    {
-        $mime = @mime_content_type($path);
-
-        return is_string($mime) && $mime !== '' ? $mime : 'application/octet-stream';
     }
 }

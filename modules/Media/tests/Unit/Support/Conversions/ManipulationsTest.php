@@ -99,10 +99,10 @@ describe('Manipulations', function (): void {
 
     it('normalizes every supported legacy manipulation', function (): void {
         $operations = Manipulations::legacyToPipeline([
-            'filter' => 'grayscale',
-            'blur' => 5,
+            'filter'  => 'grayscale',
+            'blur'    => 5,
             'sharpen' => 3,
-            'rotate' => 90,
+            'rotate'  => 90,
         ]);
 
         expect($operations)->toBe([

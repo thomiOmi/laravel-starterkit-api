@@ -13,6 +13,9 @@ use Override;
  */
 final readonly class FixedWidthCalculator implements WidthCalculator
 {
+    /**
+     * @return int[]
+     */
     #[Override]
     public function calculate(int $sourceWidth, int $sourceHeight, int $sourceSize): array
     {

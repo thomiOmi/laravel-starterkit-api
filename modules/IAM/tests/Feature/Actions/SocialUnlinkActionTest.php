@@ -12,8 +12,8 @@ describe('SocialUnlinkAction', function (): void {
     it('unlinks social account when user has a password', function (): void {
         $user = UserFactory::new()->createOne(['password' => 'password123']);
         $account = SocialAccount::query()->create([
-            'user_id' => $user->id,
-            'provider' => 'github',
+            'user_id'     => $user->id,
+            'provider'    => 'github',
             'provider_id' => '12345',
         ]);
 
@@ -26,13 +26,13 @@ describe('SocialUnlinkAction', function (): void {
     it('unlinks social account when passwordless user has multiple social accounts', function (): void {
         $user = UserFactory::new()->createOne(['password' => null]);
         $github = SocialAccount::query()->create([
-            'user_id' => $user->id,
-            'provider' => 'github',
+            'user_id'     => $user->id,
+            'provider'    => 'github',
             'provider_id' => '12345',
         ]);
         $google = SocialAccount::query()->create([
-            'user_id' => $user->id,
-            'provider' => 'google',
+            'user_id'     => $user->id,
+            'provider'    => 'google',
             'provider_id' => '67890',
         ]);
 
@@ -54,8 +54,8 @@ describe('SocialUnlinkAction', function (): void {
     it('throws when unlinking sole social account for a passwordless user', function (): void {
         $user = UserFactory::new()->createOne(['password' => null]);
         SocialAccount::query()->create([
-            'user_id' => $user->id,
-            'provider' => 'github',
+            'user_id'     => $user->id,
+            'provider'    => 'github',
             'provider_id' => '12345',
         ]);
 

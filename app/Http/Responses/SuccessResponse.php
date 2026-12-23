@@ -20,9 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class SuccessResponse implements Responsable
 {
     /**
-     * @param  T  $data
-     * @param  array<string, mixed>  $extra
-     * @param  array<string, string|int|array<int, string>|null>  $headers
+     * @param T                                                 $data
+     * @param array<string, mixed>                              $extra
+     * @param array<string, string|int|array<int, string>|null> $headers
      */
     public function __construct(
         private mixed $data = null,
@@ -34,7 +34,7 @@ final readonly class SuccessResponse implements Responsable
     ) {}
 
     /**
-     * @param  Request  $request
+     * @param Request $request
      */
     public function toResponse($request): JsonResponse|\Illuminate\Http\Response
     {
@@ -124,7 +124,8 @@ final readonly class SuccessResponse implements Responsable
     }
 
     /**
-     * @param  LengthAwarePaginator<int|string, mixed>|Paginator<int|string, mixed>|CursorPaginator<int|string, mixed>  $paginator
+     * @param LengthAwarePaginator<int|string, mixed>|Paginator<int|string, mixed>|CursorPaginator<int|string, mixed> $paginator
+     *
      * @return array<string, mixed>
      */
     private function formatPaginationMeta(mixed $paginator): array
@@ -141,35 +142,38 @@ final readonly class SuccessResponse implements Responsable
     }
 
     /**
-     * @param  LengthAwarePaginator<int|string, mixed>  $paginator
+     * @param LengthAwarePaginator<int|string, mixed> $paginator
+     *
      * @return array{current_page: int, last_page: int, per_page: int, total: int, has_more: bool}
      */
     private function formatLengthAware(LengthAwarePaginator $paginator): array
     {
         return [
             'current_page' => $paginator->currentPage(),
-            'last_page' => $paginator->lastPage(),
-            'per_page' => $paginator->perPage(),
-            'total' => $paginator->total(),
-            'has_more' => $paginator->hasMorePages(),
+            'last_page'    => $paginator->lastPage(),
+            'per_page'     => $paginator->perPage(),
+            'total'        => $paginator->total(),
+            'has_more'     => $paginator->hasMorePages(),
         ];
     }
 
     /**
-     * @param  Paginator<int|string, mixed>  $paginator
+     * @param Paginator<int|string, mixed> $paginator
+     *
      * @return array{current_page: int, per_page: int, has_more: bool}
      */
     private function formatSimple(Paginator $paginator): array
     {
         return [
             'current_page' => $paginator->currentPage(),
-            'per_page' => $paginator->perPage(),
-            'has_more' => $paginator->hasMorePages(),
+            'per_page'     => $paginator->perPage(),
+            'has_more'     => $paginator->hasMorePages(),
         ];
     }
 
     /**
-     * @param  CursorPaginator<int|string, mixed>  $paginator
+     * @param CursorPaginator<int|string, mixed> $paginator
+     *
      * @return array{per_page: int, next_cursor: ?string, prev_cursor: ?string, has_more: bool}
      */
     private function formatCursor(CursorPaginator $paginator): array
@@ -177,10 +181,10 @@ final readonly class SuccessResponse implements Responsable
         $cursorData = $paginator->toArray();
 
         return [
-            'per_page' => $paginator->perPage(),
+            'per_page'    => $paginator->perPage(),
             'next_cursor' => isset($cursorData['next_cursor']) && is_string($cursorData['next_cursor']) ? $cursorData['next_cursor'] : null,
             'prev_cursor' => isset($cursorData['prev_cursor']) && is_string($cursorData['prev_cursor']) ? $cursorData['prev_cursor'] : null,
-            'has_more' => $paginator->hasMorePages(),
+            'has_more'    => $paginator->hasMorePages(),
         ];
     }
 }

@@ -46,10 +46,10 @@ describe('formats with no decodable still image', function (): void {
 
         $ownerId = (string) Str::ulid();
         DB::table('users')->insert([
-            'id' => $ownerId,
-            'name' => 'Converting owner',
-            'email' => 'converting-'.uniqid().'@example.com',
-            'password' => bcrypt('password'),
+            'id'         => $ownerId,
+            'name'       => 'Converting owner',
+            'email'      => 'converting-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

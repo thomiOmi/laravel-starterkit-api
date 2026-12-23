@@ -26,8 +26,8 @@ final class RecordingOrderFileRemoverSpy implements MediaFileRemover
     public function removeAllFiles(Media $media): void
     {
         self::$observations[] = [
-            'media_id' => (string) $media->id,
-            'row_exists' => Media::query()->whereKey($media->id)->exists(),
+            'media_id'          => (string) $media->id,
+            'row_exists'        => Media::query()->whereKey($media->id)->exists(),
             'transaction_level' => DB::transactionLevel(),
         ];
     }
@@ -35,8 +35,8 @@ final class RecordingOrderFileRemoverSpy implements MediaFileRemover
     public function removeCapturedFiles(MediaFilesSnapshot $snapshot): void
     {
         self::$observations[] = [
-            'media_id' => $snapshot->mediaId,
-            'row_exists' => Media::query()->whereKey($snapshot->mediaId)->exists(),
+            'media_id'          => $snapshot->mediaId,
+            'row_exists'        => Media::query()->whereKey($snapshot->mediaId)->exists(),
             'transaction_level' => DB::transactionLevel(),
         ];
     }

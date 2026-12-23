@@ -20,7 +20,9 @@ use Modules\Media\Support\Detection\MediaMimeType;
  */
 final class MaxImagePixelCount implements ValidationRule
 {
-    /** Reject images above the configured pixel count. */
+    /**
+     * Reject images above the configured pixel count.
+     */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {

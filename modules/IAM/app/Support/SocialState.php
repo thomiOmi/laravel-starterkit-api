@@ -25,16 +25,16 @@ final readonly class SocialState
     /**
      * Create a signed state token.
      *
-     * @param  array<string, string>  $payload  The payload to embed.
+     * @param array<string, string> $payload The payload to embed.
      *
      * @throws EncryptException When the payload cannot be encrypted.
-     * @throws JsonException When the payload cannot be JSON-encoded.
+     * @throws JsonException    When the payload cannot be JSON-encoded.
      */
     public static function create(string $action, array $payload = []): string
     {
         return Crypt::encryptString(json_encode([
             'action' => $action,
-            'exp' => now()->addMinutes(self::TTL_MINUTES)->getTimestamp(),
+            'exp'    => now()->addMinutes(self::TTL_MINUTES)->getTimestamp(),
             ...$payload,
         ], JSON_THROW_ON_ERROR));
     }
@@ -42,9 +42,10 @@ final readonly class SocialState
     /**
      * Verify a state token and return its payload.
      *
-     * @return array{action: string, user_id?: string, exp: int}
      *
      * @throws InvalidArgumentException When the token is invalid or expired.
+     *
+     * @return array{action: string, user_id?: string, exp: int}
      */
     public static function verify(string $state): array
     {
@@ -65,7 +66,7 @@ final readonly class SocialState
 
         $verified = [
             'action' => $payload['action'],
-            'exp' => $payload['exp'],
+            'exp'    => $payload['exp'],
         ];
 
         if (is_string($payload['user_id'] ?? null)) {

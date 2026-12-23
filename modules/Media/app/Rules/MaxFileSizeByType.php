@@ -20,7 +20,9 @@ use Modules\Media\Support\Limits\FileSizeLimit;
  */
 final class MaxFileSizeByType implements ValidationRule
 {
-    /** Reject files above the per-type or global byte limit. */
+    /**
+     * Reject files above the per-type or global byte limit.
+     */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof UploadedFile) {
@@ -39,7 +41,7 @@ final class MaxFileSizeByType implements ValidationRule
         if ($value->getSize() > $limit) {
             $fail(__('validation.max.file', [
                 'attribute' => $attribute,
-                'max' => intdiv($limit, 1024),
+                'max'       => intdiv($limit, 1024),
             ]));
         }
     }

@@ -14,10 +14,10 @@ final readonly class IdempotencyPayload
     /**
      * Create a new IdempotencyPayload instance.
      *
-     * @param  int  $status  The HTTP status code.
-     * @param  string  $body  The response body.
-     * @param  string  $contentType  The Content-Type header value.
-     * @param  string  $bodyHash  The SHA-256 hash of the request body.
+     * @param int    $status      The HTTP status code.
+     * @param string $body        The response body.
+     * @param string $contentType The Content-Type header value.
+     * @param string $bodyHash    The SHA-256 hash of the request body.
      */
     public function __construct(
         public int $status,
@@ -33,7 +33,7 @@ final readonly class IdempotencyPayload
      * types and the status is a success or redirect code, matching what
      * HandleIdempotentRequests stores.
      *
-     * @param  array<array-key, mixed>  $data  The raw array from cache storage.
+     * @param array<array-key, mixed> $data The raw array from cache storage.
      */
     public static function isValidArray(array $data): bool
     {
@@ -53,7 +53,8 @@ final readonly class IdempotencyPayload
      * manually edited, or stored by a driver that does not preserve PHP types.
      * Callers should validate with isValidArray() before replaying.
      *
-     * @param  array<array-key, mixed>  $data  The raw array from cache storage.
+     * @param array<array-key, mixed> $data The raw array from cache storage.
+     *
      * @return self The rehydrated payload with safe defaults.
      */
     public static function fromArray(array $data): self
@@ -77,10 +78,10 @@ final readonly class IdempotencyPayload
     public function toArray(): array
     {
         return [
-            'status' => $this->status,
-            'body' => $this->body,
+            'status'       => $this->status,
+            'body'         => $this->body,
             'content_type' => $this->contentType,
-            'body_hash' => $this->bodyHash,
+            'body_hash'    => $this->bodyHash,
         ];
     }
 }

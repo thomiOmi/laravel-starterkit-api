@@ -37,7 +37,6 @@ $tester = new readonly class
 };
 
 describe('HasDefaultBehavior', function () use ($tester): void {
-
     it('generates lowercase ULID identifiers', function () use ($tester): void {
         expect($tester->newId())->toMatch('/^[0-7][0-9a-hjkmnp-tv-z]{25}$/');
     });
@@ -55,5 +54,4 @@ describe('HasDefaultBehavior', function () use ($tester): void {
 
         expect($tester->serialize($date))->toBe('2026-07-26 15:30:00');
     });
-
 });

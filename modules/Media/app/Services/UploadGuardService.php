@@ -100,7 +100,7 @@ final readonly class UploadGuardService
 
         throw_if((int) $file->getSize() > $limitBytes, MediaUploadRejected::class, __('validation.max.file', [
             'attribute' => 'file',
-            'max' => intdiv($limitBytes, 1024),
+            'max'       => intdiv($limitBytes, 1024),
         ]));
     }
 
@@ -136,7 +136,7 @@ final readonly class UploadGuardService
             throw_if(
                 resolve(ConversionService::class)->supportsType($detected),
                 MediaUploadRejected::class,
-                __('validation.media_dimensions_exceeded')
+                __('validation.media_dimensions_exceeded'),
             );
 
             return;

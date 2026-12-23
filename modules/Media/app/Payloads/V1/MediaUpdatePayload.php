@@ -16,8 +16,8 @@ use Modules\Media\Http\Requests\V1\MediaUpdateRequest;
 final readonly class MediaUpdatePayload
 {
     /**
-     * @param  array<string, mixed>|null  $customProperties
-     * @param  list<string>  $presentKeys  Fields present in the validated input.
+     * @param array<string, mixed>|null $customProperties
+     * @param list<string>              $presentKeys      Fields present in the validated input.
      */
     public function __construct(
         public ?string $name = null,

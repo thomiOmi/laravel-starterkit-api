@@ -42,7 +42,7 @@ final readonly class ConversionDispatchService
         if ($mode !== null && $mode !== 'default') {
             return match ($mode) {
                 'queued', 'nonQueued', 'deferred' => $mode,
-                default => 'queued',
+                default                           => 'queued',
             };
         }
 
@@ -104,8 +104,8 @@ final readonly class ConversionDispatchService
      * Invalid configured classes fail loud instead of silently dispatching
      * the default job, so a typo cannot swap the configured job unnoticed.
      *
-     * @param  class-string  $default
-     * @param  class-string  $contract
+     * @param class-string $default
+     * @param class-string $contract
      */
     private function jobClass(string $key, string $default, string $contract): string
     {

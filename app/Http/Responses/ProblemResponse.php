@@ -18,13 +18,13 @@ use Symfony\Component\HttpFoundation\Response;
 final readonly class ProblemResponse implements Responsable
 {
     /**
-     * @param  string  $typeKey  Key mapped in config/errors.php
-     * @param  string|null  $title  Short summary
-     * @param  int  $status  HTTP status code
-     * @param  string  $detail  Human-readable explanation
-     * @param  array<string, mixed>  $extensions  Additional RFC 9457 extension members
-     * @param  string  $instance  A URI reference identifying the specific occurrence
-     * @param  array<string, string|int|array<int, string>|null>  $headers  Custom HTTP headers
+     * @param string                                            $typeKey    Key mapped in config/errors.php
+     * @param string|null                                       $title      Short summary
+     * @param int                                               $status     HTTP status code
+     * @param string                                            $detail     Human-readable explanation
+     * @param array<string, mixed>                              $extensions Additional RFC 9457 extension members
+     * @param string                                            $instance   A URI reference identifying the specific occurrence
+     * @param array<string, string|int|array<int, string>|null> $headers    Custom HTTP headers
      */
     public function __construct(
         private string $typeKey = 'default',
@@ -39,17 +39,17 @@ final readonly class ProblemResponse implements Responsable
     /**
      * Transform the object into a JsonResponse.
      *
-     * @param  Request  $request
+     * @param Request $request
      */
     public function toResponse($request): JsonResponse
     {
         $title = $this->title !== null && $this->title !== '' ? $this->title : (Response::$statusTexts[$this->status] ?? 'Unknown Error');
 
         $payload = [
-            'type' => $this->resolveTypeUri(),
-            'title' => $title,
-            'status' => $this->status,
-            'detail' => $this->detail,
+            'type'      => $this->resolveTypeUri(),
+            'title'     => $title,
+            'status'    => $this->status,
+            'detail'    => $this->detail,
             'timestamp' => now()->toJSON(),
         ];
 
@@ -103,7 +103,7 @@ final readonly class ProblemResponse implements Responsable
 
         $slug = config()->string(
             "errors.types.$this->typeKey",
-            config()->string('errors.types.default')
+            config()->string('errors.types.default'),
         );
 
         return "$base/$slug";
