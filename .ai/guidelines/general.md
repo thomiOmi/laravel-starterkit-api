@@ -65,15 +65,15 @@ Area-specific conventions (testing, controllers, actions, models, routes, respon
 - Before pushing: `composer ci:check` (runs rector:dry -> lint:check -> types:check -> test -> test:profanity in order)
 - Coverage runs locally via `composer test:coverage`; CI has no coverage, mutation, or type-coverage gates
 - Fix all errors in code (do NOT modify `phpstan.neon`); do NOT use `@phpstan-ignore` — fix the root cause instead
-- One documented exception: the Larch expectations in `tests/Architecture/ArchitectureTest.php` carry scoped `@phpstan-ignore method.notFound` because Larch registers them as Pest macros at runtime and the Pest PHPStan extension cannot see them. Remove the ignores when Larch ships PHPStan support. Do not copy the pattern elsewhere.
+- One documented exception: the Larch expectations in `tests/Architecture/` carry scoped `@phpstan-ignore method.notFound` because Larch registers them as Pest macros at runtime and the Pest PHPStan extension cannot see them. Remove the ignores when Larch ships PHPStan support. Do not copy the pattern elsewhere.
 - Follow existing code conventions — check sibling files and `.ai/rules/` before creating new ones
 - Behavior changes must have a corresponding test; pure copy, styling, and layout-only changes do not require new or updated tests.
 
-## Architecture Test Rules (`tests/Architecture/ArchitectureTest.php`)
+## Architecture Test Rules (`tests/Architecture/`)
 
-- **DO NOT** modify `ArchitectureTest.php` unless explicitly instructed by the user
-- If architecture tests fail due to code changes, **report the failure to the user** and let them decide how to proceed — do NOT auto-fix or auto-ignore the rule
-- The architecture test file is the project's single source of truth for conventions; changes require deliberate human approval
+- **DO NOT** modify the files in `tests/Architecture/` unless explicitly instructed by the user
+- If architecture tests fail due to code changes, **report the failure to the user** and let them decide how to proceed — do NOT auto-ignore the rule
+- The architecture tests are the project's single source of truth for conventions; changes require deliberate human approval
 
 ## Agentic Development (Laravel Boost & Agent Skills)
 

@@ -58,4 +58,4 @@ Selected with one criterion: violating the rule causes a bug, a security hole, o
 | [Authorization is declared per endpoint via authorize(), a policy, or permission middleware](../.ai/rules/requests.md) | convention (not enforced) | - |
 | [Each feature flag has one source of truth: config or Pennant, not both](../.ai/rules/features.md) | convention (not enforced) | [ADR-0022](adr/0022-feature-flag-middleware.md) |
 
-Many other rules are enforced directly by `tests/Architecture/ArchitectureTest.php` without rule text (strict types and equality, forbidden functions, App layer placement and suffixes); read the tests.
+Many other rules are enforced directly by `tests/Architecture/` without rule text (strict types and equality, forbidden functions, App layer placement and suffixes); read the tests.

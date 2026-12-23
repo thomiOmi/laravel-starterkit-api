@@ -70,7 +70,7 @@ Controller convention: controllers are single-action invokable classes (`.ai/rul
 
 ## 4. Module boundaries
 
-Modules do not declare dependencies in `module.json`. The boundary rules live in `mortise.json` at the project root and are checked by the Mortise preset in `tests/Architecture/ArchitectureTest.php`:
+Modules do not declare dependencies in `module.json`. The boundary rules live in `mortise.json` at the project root and are checked by the Mortise preset in `tests/Architecture/`:
 
 ```json
 {
