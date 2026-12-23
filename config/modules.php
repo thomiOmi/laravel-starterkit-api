@@ -169,8 +169,8 @@ return [
             'rules' => ['path' => 'app/Rules', 'generate' => false],
             'services' => ['path' => 'app/Services', 'generate' => false],
             'scopes' => ['path' => 'app/Models/Scopes', 'generate' => false],
-            // Public cross-module surface (ADR-0052): generate traits under app/Traits.
-            'traits' => ['path' => 'app/Traits', 'generate' => false],
+            // Public cross-module surface (ADR-0052): generate traits under app/Concerns.
+            'traits' => ['path' => 'app/Concerns', 'generate' => false],
 
             // app/Http/
             'controller' => ['path' => 'app/Http/Controllers', 'generate' => true],

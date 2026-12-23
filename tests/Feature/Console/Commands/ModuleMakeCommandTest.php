@@ -172,7 +172,7 @@ describe('module:make command', function (): void {
         expect($statuses)->not->toHaveKey('Shop');
     });
 
-    it('generates a trait into the public Traits surface', function (): void {
+    it('generates a trait into the public Concerns surface', function (): void {
         Process::fake();
 
         artisanCommand($this, 'module:make', ['name' => ['Widget'], '--disabled' => true])
@@ -183,11 +183,11 @@ describe('module:make command', function (): void {
         artisanCommand($this, 'module:make-trait', ['name' => 'HasSlug', 'module' => 'Widget'])
             ->assertSuccessful();
 
-        $traitPath = dependencyCheckFixtureRoot().'/modules/Widget/app/Traits/HasSlug.php';
+        $traitPath = dependencyCheckFixtureRoot().'/modules/Widget/app/Concerns/HasSlug.php';
         expect($traitPath)->toBeFile();
 
         $trait = file_get_contents($traitPath);
-        expect($trait)->toContain('namespace Modules\Widget\Traits;')
+        expect($trait)->toContain('namespace Modules\Widget\Concerns;')
             ->toContain('trait HasSlug {}');
     });
 

@@ -61,7 +61,7 @@ Layer make commands write convention-compliant files into the module (paths + na
 | `module:make-migration` | `database/migrations/` | |
 | `module:make-seed` | `database/seeders/` | |
 
-Layer commands follow Laravel conventions for the rest (policy, observer, enum, exception, job, event, listener, rule, notification). Traits generate into `app/Traits` (the public cross-module seam, ADR-0045); repository (`module:make-repository`) stays on-demand; casts, channels, classes, component-class, and replacement remain nwidart defaults (outside the anatomy).
+Layer commands follow Laravel conventions for the rest (policy, observer, enum, exception, job, event, listener, rule, notification). Traits generate into `app/Concerns` (the public cross-module surface, ADR-0052); repository (`module:make-repository`) stays on-demand; casts, channels, classes, component-class, and replacement remain nwidart defaults (outside the anatomy).
 
 ## Activation
 
