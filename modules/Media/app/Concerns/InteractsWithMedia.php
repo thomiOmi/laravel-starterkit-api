@@ -639,15 +639,12 @@ trait InteractsWithMedia
     /**
      * Whether conversion definitions use the persisted owner instance.
      *
-     * Owners opt in by declaring
-     * `public bool $registerMediaConversionsUsingModelInstance = true;`.
-     * The flag is read through get_object_vars() because the trait must not
-     * declare the property itself: a model redeclaring it with another
-     * default would be a fatal property conflict.
+     * Override in the owner to opt in, for example when the definitions read
+     * model attributes. Each resolution then costs one owner query.
      */
     public function usesModelInstanceForMediaConversions(): bool
     {
-        return (get_object_vars($this)['registerMediaConversionsUsingModelInstance'] ?? false) === true;
+        return false;
     }
 
     /**

@@ -355,12 +355,15 @@ describe('media phase 4 conversion engine', function (): void {
             ->and(Storage::disk($media->disk)->exists($media->conversionPath('thumb') ?? ''))->toBeTrue();
     });
 
-    it('supports model-instance conversion definitions when the flag is enabled', function (): void {
+    it('supports model-instance conversion definitions when the owner opts in', function (): void {
         $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
         {
             use InteractsWithMedia;
 
-            public bool $registerMediaConversionsUsingModelInstance = true;
+            public function usesModelInstanceForMediaConversions(): bool
+            {
+                return true;
+            }
 
             public function registerMediaConversions(?Media $media = null): void
             {

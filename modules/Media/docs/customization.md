@@ -174,7 +174,7 @@ public function registerMediaCollections(): void
 ```
 
 - `acceptsFile` receives a `File` value object (`name`, `size`, `mimeType` detected from contents) and the owning model.
-- Definitions are rebuilt on every call, so they may depend on the media or, with `public bool $registerMediaConversionsUsingModelInstance = true;` declared on the model, on the persisted owner's attributes (costs one owner query per resolution).
+- Definitions are rebuilt on every call, so they may depend on the media or, when the owner overrides `usesModelInstanceForMediaConversions()`, on the persisted owner's attributes (costs one owner query per resolution).
 - Collection definitions and model-level definitions are merged; a conversion can be restricted with `performOnCollections()`.
 
 ## Morph map
