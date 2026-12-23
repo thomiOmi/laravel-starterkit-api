@@ -128,7 +128,7 @@ final readonly class SocialCallbackAction
             ->first();
 
         if ($existing !== null) {
-            $user = $existing->user()->firstOrFail();
+            $user = $existing->user()->withTrashed()->firstOrFail();
 
             $this->ensureCanAuthenticate($user);
 
@@ -138,7 +138,10 @@ final readonly class SocialCallbackAction
         $email = $socialUser->getEmail();
 
         if (is_string($email) && $email !== '') {
-            $user = User::query()
+            // A soft-deleted account keeps its email reserved by the unique
+            // index, so it must be resolved explicitly instead of falling
+            // through to a duplicate insert.
+            $user = User::withTrashed()
                 ->where('email', $email)
                 ->first();
 
@@ -185,12 +188,21 @@ final readonly class SocialCallbackAction
     }
 
     /**
-     * Reject accounts whose status does not allow authentication.
+     * Reject accounts that may not authenticate.
+     *
+     * Soft-deleted accounts keep their email and social rows, so they are
+     * rejected here without revealing the deletion.
      *
      * @throws ValidationException
      */
     private function ensureCanAuthenticate(User $user): void
     {
+        if ($user->trashed()) {
+            throw ValidationException::withMessages([
+                'email' => [__('auth.failed')],
+            ]);
+        }
+
         if ($user->status->allowsAuthentication()) {
             return;
         }

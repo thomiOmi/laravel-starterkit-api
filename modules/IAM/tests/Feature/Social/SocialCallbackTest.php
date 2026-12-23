@@ -10,6 +10,8 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Modules\IAM\Database\Factories\UserFactory;
 use Modules\IAM\Http\Controllers\V1\SocialCallbackController;
 use Modules\IAM\Models\Role;
+use Modules\IAM\Models\SocialAccount;
+use Modules\IAM\Models\User;
 use Modules\IAM\Support\SocialState;
 
 covers(SocialCallbackController::class);
@@ -149,6 +151,32 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
             ->and($user->email_verified_at)->not->toBeNull()
             ->and($user->status)->toBe(UserStatusEnum::Active)
             ->and($user->socialAccounts()->count())->toBe(1);
+    });
+
+    it('rejects an email match owned by a soft-deleted user', function (): void {
+        $user = UserFactory::new()->createOne(['email' => 'deleted-email@example.com']);
+        $user->delete();
+
+        mockSocialiteUserForCallback('google', 'google-deleted-email', 'deleted-email@example.com');
+
+        $response = $this->getJson('/api/v1/auth/social/google/callback?state='.SocialState::create('login'));
+
+        assertProblemResponse($response, 422, 'validation');
+        expect(User::withTrashed()->where('email', 'deleted-email@example.com')->count())->toBe(1)
+            ->and(SocialAccount::query()->count())->toBe(0);
+    });
+
+    it('rejects a social account owned by a soft-deleted user', function (): void {
+        $user = UserFactory::new()->social('google')->createOne();
+        $providerId = $user->socialAccounts()->firstOrFail()->provider_id;
+        $user->delete();
+
+        mockSocialiteUserForCallback('google', $providerId, $user->email);
+
+        $response = $this->getJson('/api/v1/auth/social/google/callback?state='.SocialState::create('login'));
+
+        assertProblemResponse($response, 422, 'validation');
+        expect($response->json('data.access_token'))->toBeNull();
     });
 
     it('rejects invalid state', function (): void {
