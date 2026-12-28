@@ -10,7 +10,7 @@ use Modules\Media\Support\UrlGenerator\MediaUrlGenerator;
 
 final class FixedUrlGeneratorFake implements MediaUrlGenerator
 {
-    public function getUrl(Media $media, string $conversion = ''): string
+    public function getUrl(Media $media, string $conversion = '', bool $trustGenerated = false): string
     {
         return 'https://cdn.example.test/'.$media->file_name.($conversion !== '' ? '?conversion='.$conversion : '');
     }

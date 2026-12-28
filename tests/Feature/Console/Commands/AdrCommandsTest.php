@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Console\Commands\AdrCreateCommand;
 use App\Console\Commands\AdrIndexCommand;
 use App\Console\Commands\AdrSupersedeCommand;
+use App\Support\Adr\AdrRepository;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
 
 covers(AdrCreateCommand::class);
@@ -109,6 +111,37 @@ describe('adr commands', function (): void {
             ->and($first)->toContain('body marker')
             ->and($second)->toContain('supersedes: [ADR-0001]')
             ->and((string) file_get_contents($this->adrDirectory.'/README.md'))->toContain('Superseded by ADR-0002');
+    });
+
+    it('quotes frontmatter scalars containing YAML delimiters', function (): void {
+        $repository = new AdrRepository(new Filesystem, $this->adrDirectory);
+        $renderValue = new ReflectionMethod($repository, 'renderValue');
+
+        expect($renderValue->invoke($repository, 'a, b: c'))->toBe("'a, b: c'");
+    });
+
+    it('restores the old ADR when the second supersede write fails', function (): void {
+        $original = (string) file_get_contents($this->adrDirectory.'/0001-first-decision.md');
+        $files = new class extends Filesystem
+        {
+            public int $replaceCalls = 0;
+
+            public function replace($path, $content, $mode = null): void
+            {
+                $this->replaceCalls++;
+                throw_if($this->replaceCalls === 2, RuntimeException::class, 'disk unavailable');
+
+                parent::replace($path, $content, $mode);
+            }
+        };
+
+        $repository = new AdrRepository($files, $this->adrDirectory);
+
+        expect(function () use ($repository): void {
+            $repository->supersede(1, 2);
+        })
+            ->toThrow(RuntimeException::class, 'disk unavailable')
+            ->and((string) file_get_contents($this->adrDirectory.'/0001-first-decision.md'))->toBe($original);
     });
 });
 

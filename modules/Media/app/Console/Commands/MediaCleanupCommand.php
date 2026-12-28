@@ -8,6 +8,7 @@ use Generator;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\DirectoryAttributes;
@@ -43,16 +44,16 @@ final class MediaCleanupCommand extends Command
 
         $disks = $this->scanDisks();
 
-        // One listing per disk feeds every later step: orphan detection,
-        // missing-file checks, derived pruning, and empty directory pruning.
+        $known = $this->knownPathsAndDirectories($disks);
+        $scanDirectories = [...$this->scanDirectories(), ...$known['directories'], ...$known['derived']];
+        $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
+        $scanRoots = $this->topLevelDirectories([...$scanDirectories, $derivedPrefix]);
+
+        // Listing only known media directories avoids scanning unrelated files on shared disks.
         // The listing is spooled to disk so memory stays flat on large disks.
-        $scan = $this->scanStorage($disks);
+        $scan = $this->scanStorage($disks, $scanRoots);
 
         try {
-            $known = $this->knownPathsAndDirectories($disks);
-            $scanDirectories = [...$this->scanDirectories(), ...$known['directories']];
-            $derivedPrefix = $this->mediaPrefix->join('conversions/derived');
-
             $known = $this->resolveScannedPaths($known, $scan['files']);
 
             $deletedPaths = $this->reportOrphans($known, $scanDirectories, $derivedPrefix, $destructive, $scan['files']);
@@ -173,6 +174,11 @@ final class MediaCleanupCommand extends Command
                 continue;
             }
 
+            // A row may have been committed after the scan. Skip files that became known since then.
+            if ($this->pathBecameKnown($orphan['disk'], $orphan['path'])) {
+                continue;
+            }
+
             try {
                 $removed = Storage::disk($orphan['disk'])->delete($orphan['path']);
             } catch (Throwable) {
@@ -210,6 +216,43 @@ final class MediaCleanupCommand extends Command
         ]);
 
         return $deletedOrphans;
+    }
+
+    /**
+     * Whether a database row committed after the scan now owns this path.
+     */
+    private function pathBecameKnown(string $disk, string $path): bool
+    {
+        $candidates = Media::query()
+            ->where('file_name', basename($path))
+            ->where(fn (Builder $query) => $query->where('disk', $disk)->orWhere('conversions_disk', $disk))
+            ->get();
+
+        foreach ($candidates as $media) {
+            if ($media->getPath() === $path) {
+                return true;
+            }
+
+            $generated = is_array($media->generated_conversions) ? $media->generated_conversions : [];
+
+            foreach (array_keys($generated) as $name) {
+                if ($media->conversionPathCandidate((string) $name) === $path) {
+                    return true;
+                }
+            }
+
+            $responsive = is_array($media->responsive_images) ? $media->responsive_images : [];
+
+            foreach ($responsive as $entries) {
+                foreach ($entries as $entry) {
+                    if ($entry['path'] === $path) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -462,7 +505,7 @@ final class MediaCleanupCommand extends Command
     }
 
     /**
-     * List every disk under the scan root exactly once into a temporary dataset.
+     * List every known media directory on every scanned disk into a temporary dataset.
      *
      * Entries are spooled to files on the local disk instead of being kept in
      * memory, so cleanup memory does not grow with the number of stored files.
@@ -471,10 +514,11 @@ final class MediaCleanupCommand extends Command
      * empty-directory pass work without listing subtrees.
      *
      * @param array<int, string> $disks
+     * @param array<int, string> $scanRoots
      *
      * @return array{files: string, directories: string} Spool file paths.
      */
-    private function scanStorage(array $disks): array
+    private function scanStorage(array $disks, array $scanRoots): array
     {
         $filesPath = TemporaryFiles::create('media-cleanup-files');
         $directoriesPath = TemporaryFiles::create('media-cleanup-directories');
@@ -486,16 +530,16 @@ final class MediaCleanupCommand extends Command
             try {
                 throw_unless(is_resource($filesHandle) && is_resource($directoriesHandle), RuntimeException::class, 'The media scan dataset could not be created.');
 
-                $scanRoot = $this->mediaPrefix->prefix();
-
                 foreach ($disks as $disk) {
                     $adapter = Storage::disk($disk)->getAdapter();
 
-                    foreach ($adapter->listContents($scanRoot, true) as $item) {
-                        if ($item instanceof FileAttributes) {
-                            $this->appendScanEntry($filesHandle, $disk, $item->path(), $item->lastModified());
-                        } elseif ($item instanceof DirectoryAttributes) {
-                            $this->appendScanEntry($directoriesHandle, $disk, $item->path(), null);
+                    foreach ($scanRoots as $scanRoot) {
+                        foreach ($adapter->listContents($scanRoot, true) as $item) {
+                            if ($item instanceof FileAttributes) {
+                                $this->appendScanEntry($filesHandle, $disk, $item->path(), $item->lastModified());
+                            } elseif ($item instanceof DirectoryAttributes) {
+                                $this->appendScanEntry($directoriesHandle, $disk, $item->path(), null);
+                            }
                         }
                     }
                 }
@@ -523,7 +567,29 @@ final class MediaCleanupCommand extends Command
      *
      * The path is base64 encoded so separators, tabs, and binary names
      * survive the round trip.
+     */
+    /**
+     * Drop directories covered by a broader root to avoid duplicate listings.
      *
+     * @param array<int, string> $directories
+     *
+     * @return array<int, string>
+     */
+    private function topLevelDirectories(array $directories): array
+    {
+        $roots = [];
+
+        foreach (array_values(array_unique(array_filter($directories, fn (string $directory): bool => $directory !== ''))) as $directory) {
+            $covered = array_any($roots, fn (string $root): bool => str_starts_with($directory, $root.'/'));
+            if (! $covered) {
+                $roots[] = $directory;
+            }
+        }
+
+        return $roots;
+    }
+
+    /**
      * @param resource $handle
      */
     private function appendScanEntry(mixed $handle, string $disk, string $path, ?int $modifiedAt): void

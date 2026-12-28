@@ -210,6 +210,11 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($limit)
                 ->by($request->user()?->id ?: $request->ip());
         });
+
+        RateLimiter::for('password-confirm', function (Request $request) {
+            return Limit::perMinute(RateLimit::PASSWORD_CONFIRM)
+                ->by($request->user()?->id ?: $request->ip());
+        });
     }
 
     /**
@@ -327,9 +332,11 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function monitorProductionSecurity(): void
     {
-        if (! app()->isProduction()) {
+        if (! app()->isProduction() || app()->bound('app.production_security_monitored')) {
             return;
         }
+
+        app()->instance('app.production_security_monitored', true);
 
         try {
             $check = new ProductionSecurityCheck;

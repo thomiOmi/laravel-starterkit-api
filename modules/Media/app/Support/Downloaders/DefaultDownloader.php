@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Modules\Media\Support\Detection\MediaMimeType;
+use Modules\Media\Support\Limits\FileSizeLimit;
 use Modules\Media\Support\TemporaryFiles;
 use Override;
 use Throwable;
@@ -30,7 +31,7 @@ final readonly class DefaultDownloader implements MediaDownloader
     {
         $pinnedHost = $this->resolvePinnedHost($url);
 
-        $maxBytes = config()->integer('media.limits.max_file_size');
+        $maxBytes = FileSizeLimit::maxConfiguredBytes();
         $tempPath = TemporaryFiles::create('media-download');
         $completed = false;
 
@@ -67,8 +68,9 @@ final readonly class DefaultDownloader implements MediaDownloader
             }
 
             $contentLength = $response->header('Content-Length');
+            $declaredLength = ctype_digit($contentLength) ? (int) $contentLength : null;
 
-            throw_if(ctype_digit($contentLength) && (int) $contentLength > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
+            throw_if($declaredLength !== null && $declaredLength > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
 
             // Stream to the temp file with the byte cap enforced during the copy,
             // so a hostile or endless body cannot exhaust memory or fill the disk
@@ -84,21 +86,20 @@ final readonly class DefaultDownloader implements MediaDownloader
                 while (! $stream->eof()) {
                     $chunk = $stream->read(8192);
 
-                    if ($chunk === '') {
-                        break;
-                    }
+                    throw_if($chunk === '', InvalidArgumentException::class, 'Failed to fetch remote file.');
 
                     $written += strlen($chunk);
 
                     throw_if($written > $maxBytes, InvalidArgumentException::class, 'Failed to fetch remote file.');
 
-                    fwrite($out, $chunk);
+                    $bytesWritten = fwrite($out, $chunk);
+                    throw_if($bytesWritten !== strlen($chunk), InvalidArgumentException::class, 'Failed to fetch remote file.');
                 }
             } finally {
                 fclose($out);
             }
 
-            throw_if($written === 0, InvalidArgumentException::class, 'Failed to fetch remote file.');
+            throw_if($written === 0 || ($declaredLength !== null && $written !== $declaredLength), InvalidArgumentException::class, 'Failed to fetch remote file.');
 
             $rawPath = parse_url($url, PHP_URL_PATH);
             $path = is_string($rawPath) && $rawPath !== '' ? $rawPath : 'file';

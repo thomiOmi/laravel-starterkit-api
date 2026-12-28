@@ -428,7 +428,7 @@ describe('media phase 4 conversion engine', function (): void {
         $response->assertOk();
 
         $manager = new ImageManager(new Driver);
-        $decoded = $manager->decodeBinary((string) $response->getContent());
+        $decoded = $manager->decodeBinary((string) $response->streamedContent());
 
         expect($decoded->count())->toBe(1);
     });

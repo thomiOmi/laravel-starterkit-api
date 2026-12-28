@@ -45,6 +45,33 @@ describe('Media downloader', function (): void {
         expect(MediaMimeType::detectFromContent($stored))->toStartWith('image/');
     });
 
+    it('caps downloads at the largest configured per-type limit', function (): void {
+        config()->set([
+            'media.limits.max_file_size'         => 128,
+            'media.limits.max_file_size_by_type' => ['video' => 1024 * 1024],
+        ]);
+        $jpeg = (string) UploadedFile::fake()->image('seed.jpg', 20, 20)->getContent();
+
+        Http::fake([
+            'https://example.com/image.jpg' => Http::response($jpeg, 200, ['Content-Length' => (string) strlen($jpeg)]),
+        ]);
+
+        $result = resolve(DefaultDownloader::class)->download('https://example.com/image.jpg');
+
+        expect($result['size'])->toBe(strlen($jpeg));
+    });
+
+    it('rejects a body shorter than its declared Content-Length', function (): void {
+        $jpeg = (string) UploadedFile::fake()->image('seed.jpg', 20, 20)->getContent();
+
+        Http::fake([
+            'https://example.com/image.jpg' => Http::response($jpeg, 200, ['Content-Length' => (string) (strlen($jpeg) + 100)]),
+        ]);
+
+        expect(fn (): array => resolve(DefaultDownloader::class)->download('https://example.com/image.jpg'))
+            ->toThrow(InvalidArgumentException::class, 'Failed to fetch remote file.');
+    });
+
     it('pins the resolved address in the outbound request', function (): void {
         $jpeg = (string) UploadedFile::fake()->image('seed.jpg', 20, 20)->getContent();
         $captured = [];

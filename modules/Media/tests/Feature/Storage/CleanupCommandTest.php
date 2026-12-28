@@ -6,6 +6,7 @@ use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\DirectoryListing;
+use League\Flysystem\FileAttributes;
 use Modules\Media\Console\Commands\MediaCleanupCommand;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Support\Conversions\Conversion;
@@ -420,6 +421,68 @@ describe('media:cleanup', function (): void {
         artisanCommand($this, 'media:cleanup', ['--force' => true, '--prune-empty-directories' => true])->assertSuccessful();
 
         expect(Storage::disk('public')->exists('avatars/late/uploaded-after-scan.webp'))->toBeTrue();
+    });
+
+    it('keeps a file whose database row appears between the scan and deletion', function (): void {
+        MediaFactory::new()->public()->inCollection('avatars')->createOne();
+
+        $disk = Storage::disk('public');
+        $adapter = $disk->getAdapter();
+        $orphanPath = 'avatars/uploaded-after-scan.webp';
+
+        $racingAdapter = Mockery::mock($adapter)->makePartial();
+        $racingAdapter->shouldReceive('listContents')->andReturnUsing(
+            function (string $location, bool $deep = false) use ($adapter, $disk, $orphanPath): DirectoryListing {
+                $listing = $adapter->listContents($location, $deep);
+
+                $items = function () use ($listing, $disk, $orphanPath): Generator {
+                    yield from $listing;
+                    $disk->put($orphanPath, 'late');
+                    MediaFactory::new()->public()->inCollection('avatars')->createOne([
+                        'file_name' => 'uploaded-after-scan.webp',
+                    ]);
+                    yield new FileAttributes($orphanPath, 4);
+                };
+
+                return new DirectoryListing($items());
+            },
+        );
+
+        $racingDisk = Mockery::mock($disk)->makePartial();
+        $racingDisk->shouldReceive('getAdapter')->andReturn($racingAdapter);
+        Storage::set('public', $racingDisk);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])->assertSuccessful();
+
+        expect(Storage::disk('public')->exists($orphanPath))->toBeTrue();
+    });
+
+    it('lists only known media directories instead of the disk root', function (): void {
+        MediaFactory::new()->public()->inCollection('avatars')->createOne();
+        Storage::disk('public')->put('unrelated/keep.txt', 'unrelated');
+
+        $disk = Storage::disk('public');
+        $adapter = $disk->getAdapter();
+        $locations = [];
+
+        $recordingAdapter = Mockery::mock($adapter)->makePartial();
+        $recordingAdapter->shouldReceive('listContents')->andReturnUsing(
+            function (string $location, bool $deep = false) use ($adapter, &$locations): DirectoryListing {
+                $locations[] = $location;
+
+                return new DirectoryListing($adapter->listContents($location, $deep));
+            },
+        );
+
+        $recordingDisk = Mockery::mock($disk)->makePartial();
+        $recordingDisk->shouldReceive('getAdapter')->andReturn($recordingAdapter);
+        Storage::set('public', $recordingDisk);
+
+        artisanCommand($this, 'media:cleanup', ['--force' => true])->assertSuccessful();
+
+        expect($locations)->not->toContain('')
+            ->toContain('avatars');
+        Storage::disk('public')->assertExists('unrelated/keep.txt');
     });
 
     it('handles a large listing through the scan dataset', function (): void {

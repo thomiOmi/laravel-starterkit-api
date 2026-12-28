@@ -30,7 +30,7 @@ describe('production config', function (): void {
         $failed = array_filter($result, fn (array $r): bool => $r['status'] === 'fail');
 
         expect($failed)->toBeEmpty()
-            ->and($result)->toHaveCount(18);
+            ->and($result)->toHaveCount(20);
     });
 });
 
@@ -55,6 +55,18 @@ describe('trusted hosts', function (): void {
             ->toContain('example.com');
     });
 
+    it('fails for wildcard or localhost trusted hosts', function (array $hosts): void {
+        config()->set('app.trusted_hosts', $hosts);
+
+        $check = findCheck((new ProductionSecurityCheck)(), 'TRUSTED_HOSTS');
+
+        expect($check['status'])->toBe('fail');
+    })->with([
+        'wildcard'  => [['^.*$']],
+        'localhost' => [['^localhost$']],
+        'loopback'  => [['^127\.0\.0\.1$']],
+    ]);
+
     it('fails when the list is empty', function (): void {
         config()->set('app.trusted_hosts', []);
 
@@ -75,10 +87,12 @@ describe('rate limits', function (): void {
             ->and($result['detail'])->toContain($check)
             ->and($result['detail'])->toContain('positive integer');
     })->with([
-        'non-numeric'  => ['rate-limiting.api.limit', 'sixty', 'RATE_LIMIT_API'],
-        'empty string' => ['rate-limiting.auth.limit_per_email', '', 'RATE_LIMIT_AUTH_PER_EMAIL'],
-        'zero'         => ['rate-limiting.auth.limit_per_ip', 0, 'RATE_LIMIT_AUTH_PER_IP'],
-        'negative'     => ['rate-limiting.authenticated.limit', -1, 'RATE_LIMIT_AUTHENTICATED'],
+        'non-numeric'    => ['rate-limiting.api.limit', 'sixty', 'RATE_LIMIT_API'],
+        'empty string'   => ['rate-limiting.auth.limit_per_email', '', 'RATE_LIMIT_AUTH_PER_EMAIL'],
+        'zero'           => ['rate-limiting.auth.limit_per_ip', 0, 'RATE_LIMIT_AUTH_PER_IP'],
+        'negative'       => ['rate-limiting.authenticated.limit', -1, 'RATE_LIMIT_AUTHENTICATED'],
+        'media upload'   => ['rate-limiting.media_upload.limit', 'ten', 'RATE_LIMIT_MEDIA_UPLOAD'],
+        'media modifier' => ['rate-limiting.media_modifier.limit', 0, 'RATE_LIMIT_MEDIA_MODIFIER'],
     ]);
 
     it('passes for valid rate limits', function (): void {
@@ -87,7 +101,7 @@ describe('rate limits', function (): void {
             fn (array $result): bool => str_starts_with($result['check'], 'RATE_LIMIT_'),
         ));
 
-        expect($checks)->toHaveCount(4);
+        expect($checks)->toHaveCount(6);
 
         foreach ($checks as $check) {
             expect($check['status'])->toBe('pass');
@@ -112,6 +126,45 @@ describe('log stack', function (): void {
 
         expect(findCheck((new ProductionSecurityCheck)(), 'LOG_CHANNEL')['status'])->toBe('pass');
     });
+});
+
+describe('allowlists and placeholders', function (): void {
+    it('fails for a short base64 APP_KEY', function (): void {
+        config()->set('app.key', 'base64:'.base64_encode('short'));
+
+        expect(findCheck((new ProductionSecurityCheck)(), 'APP_KEY')['status'])->toBe('fail');
+    });
+
+    it('fails for unknown production drivers and placeholder mail addresses', function (string $key, mixed $value, string $checkName): void {
+        config()->set($key, $value);
+
+        expect(findCheck((new ProductionSecurityCheck)(), $checkName)['status'])->toBe('fail');
+    })->with([
+        'cache store'      => ['cache.default', 'unknown', 'CACHE_STORE'],
+        'session driver'   => ['session.driver', 'cookie', 'SESSION_DRIVER'],
+        'queue'            => ['queue.default', 'unknown', 'QUEUE_CONNECTION'],
+        'mail mailer'      => ['mail.default', 'unknown', 'MAIL_MAILER'],
+        'log channel'      => ['logging.default', 'unknown', 'LOG_CHANNEL'],
+        'mail placeholder' => ['mail.from.address', 'hello@example.com', 'MAIL_FROM_ADDRESS'],
+    ]);
+});
+
+it('passes for config-defined failover mailer and papertrail log channel', function (): void {
+    config()->set('mail.default', 'failover');
+    config()->set('logging.default', 'papertrail');
+
+    expect(findCheck((new ProductionSecurityCheck)(), 'MAIL_MAILER')['status'])->toBe('pass')
+        ->and(findCheck((new ProductionSecurityCheck)(), 'LOG_CHANNEL')['status'])->toBe('pass');
+});
+
+it('names unsafe trusted host patterns separately from unanchored patterns', function (): void {
+    config()->set('app.trusted_hosts', ['^localhost$']);
+
+    $check = findCheck((new ProductionSecurityCheck)(), 'TRUSTED_HOSTS');
+
+    expect($check['status'])->toBe('fail')
+        ->and($check['detail'])->toContain('unsafe pattern')
+        ->and($check['detail'])->toContain('localhost');
 });
 
 describe('failure cases', function (): void {

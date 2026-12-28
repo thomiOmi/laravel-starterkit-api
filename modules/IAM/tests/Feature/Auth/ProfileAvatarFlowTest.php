@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Enums\RoleEnum;
+use App\Notifications\VerifyEmail as VerifyEmailNotification;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -177,5 +178,45 @@ describe('email change together with an avatar upload', function (): void {
             ->and($actor->getMedia('*')->count())->toBe(0);
 
         Storage::disk('public')->assertDirectoryEmpty('avatars');
+    });
+
+    it('still sends the verification notice when avatar storage fails after an email change', function (): void {
+        Notification::fake();
+        $actor = loginAsSuperAdmin();
+        UserFactory::new()->superAdmin()->createOne();
+        Storage::shouldReceive('disk')->with('public')->andThrow(new RuntimeException('disk offline'));
+
+        $response = $this->put('/api/v1/auth/me', [
+            'email'  => 'failed-avatar@example.com',
+            'avatar' => UploadedFile::fake()->image('me.png', 32, 32),
+        ]);
+
+        expect($response->status())->toBe(500)
+            ->and($actor->fresh()?->email)->toBe('failed-avatar@example.com')
+            ->and($actor->fresh()?->email_verified_at)->toBeNull();
+        Notification::assertSentTo($actor, VerifyEmailNotification::class);
+    });
+
+    it('still stores the avatar when the verification mail fails after an email change', function (): void {
+        Notification::extend('mail', fn (): object => new class
+        {
+            public function send(mixed $notifiable, mixed $notification): never
+            {
+                throw new RuntimeException('mail offline');
+            }
+        });
+
+        $actor = loginAsSuperAdmin();
+        UserFactory::new()->superAdmin()->createOne();
+
+        $response = $this->put('/api/v1/auth/me', [
+            'email'  => 'mail-failure@example.com',
+            'avatar' => UploadedFile::fake()->image('me.png', 32, 32),
+        ]);
+
+        assertSuccessResponse($response, 200);
+        expect($actor->fresh()?->email)->toBe('mail-failure@example.com')
+            ->and($actor->fresh()?->avatar)->not->toBeNull()
+            ->and($actor->getMedia('avatars')->count())->toBe(1);
     });
 });

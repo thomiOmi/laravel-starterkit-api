@@ -25,6 +25,8 @@ final class RateLimit
 
     public const int MEDIA_MODIFIER = 30;
 
+    public const int PASSWORD_CONFIRM = 5;
+
     /**
      * Parse a configured limit into a positive integer.
      *

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -50,6 +51,7 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
         $socialUser->shouldReceive('getName')->andReturn('Social User');
         $socialUser->shouldReceive('getNickname')->andReturn(null);
         $socialUser->shouldReceive('getAvatar')->andReturn(null);
+        $socialUser->shouldReceive('getRaw')->andReturn(['email_verified' => true]);
 
         $provider = Mockery::mock(AbstractProvider::class);
         $provider->shouldReceive('stateless->user')->andReturn($socialUser);
@@ -224,6 +226,61 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
 
         assertSuccessResponse($response, 200);
         expect($user->socialAccounts()->count())->toBe(1);
+    });
+
+    it('creates an unverified new account when the provider does not prove the email', function (): void {
+        mockSocialiteUserForCallback('google', 'google-new-unverified', 'new-unverified@example.com', ['email_verified' => false]);
+
+        $state = SocialState::create('login');
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertSuccessResponse($response, 200);
+
+        $created = User::query()->where('email', 'new-unverified@example.com')->firstOrFail();
+
+        expect($created->email_verified_at)->toBeNull()
+            ->and(SocialAccount::query()->count())->toBe(1);
+    });
+
+    it('normalizes provider email before matching an existing account', function (): void {
+        $user = UserFactory::new()->createOne([
+            'email'             => 'normalized@example.com',
+            'email_verified_at' => null,
+        ]);
+
+        mockSocialiteUserForCallback('google', 'google-normalized', ' Normalized@Example.Com ', ['email_verified' => true]);
+
+        $state = SocialState::create('login');
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertSuccessResponse($response, 200);
+        expect($response->json('data.user.id'))->toBe($user->id)
+            ->and($user->fresh()?->email_verified_at)->not->toBeNull()
+            ->and($user->socialAccounts()->count())->toBe(1);
+    });
+
+    it('retries login or create when a concurrent social account insert conflicts', function (): void {
+        $conflicted = false;
+        SocialAccount::creating(function () use (&$conflicted): void {
+            if (! $conflicted) {
+                $conflicted = true;
+
+                throw new UniqueConstraintViolationException('sqlite', 'insert into social_accounts', [], new PDOException('UNIQUE constraint failed'));
+            }
+        });
+
+        mockSocialiteUserForCallback('google', 'google-race', 'race@example.com', ['email_verified' => true]);
+
+        $state = SocialState::create('login');
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertSuccessResponse($response, 200);
+        expect($conflicted)->toBeTrue()
+            ->and(User::query()->where('email', 'race@example.com')->count())->toBe(1)
+            ->and(SocialAccount::query()->count())->toBe(1);
     });
 
     it('rejects a callback without the browser state cookie', function (): void {

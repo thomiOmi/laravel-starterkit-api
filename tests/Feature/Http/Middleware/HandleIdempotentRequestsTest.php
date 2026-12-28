@@ -68,6 +68,22 @@ describe('replay behavior', function (): void {
             ->assertJsonPath('random', $first->json('random'));
     });
 
+    it('does not replay the same key when query parameters differ', function (): void {
+        loginAsUser();
+
+        $key = (string) Str::uuid();
+
+        $first = $this->postJson('/_test/idempotency?mode=a', [], ['Idempotency-Key' => $key]);
+        $second = $this->postJson('/_test/idempotency?mode=b', [], ['Idempotency-Key' => $key]);
+        $replay = $this->postJson('/_test/idempotency?mode=a', [], ['Idempotency-Key' => $key]);
+
+        $first->assertOk()->assertHeaderMissing('Idempotency-Replayed');
+        $second->assertOk()->assertHeaderMissing('Idempotency-Replayed');
+        $replay->assertOk()
+            ->assertHeader('Idempotency-Replayed', 'true')
+            ->assertJsonPath('random', fn ($random): bool => $random === $first->json('random'));
+    });
+
     it('returns 409 when key reused with different body', function (): void {
         loginAsUser();
 

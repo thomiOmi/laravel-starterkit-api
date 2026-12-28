@@ -22,7 +22,7 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * - Replays with matching key and body return the stored response.
  * - Replays with mismatched body return 409 Conflict.
- * - Only 2xx/3xx responses are cached; failed requests can be retried.
+ * - Only 2xx responses are cached; redirects and failed requests can be retried.
  */
 final readonly class HandleIdempotentRequests
 {
@@ -121,13 +121,49 @@ final readonly class HandleIdempotentRequests
      */
     private function resolveBodyHash(Request $request): ?string
     {
-        $content = $request->getContent() ?: '';
+        $maxBytes = config()->integer('idempotency.max_body_size', 1048576);
+        $contentLength = $request->headers->get('Content-Length');
 
-        if (strlen($content) > config()->integer('idempotency.max_body_size', 1048576)) {
+        if (is_string($contentLength) && ctype_digit($contentLength) && (int) $contentLength > $maxBytes) {
             return null;
         }
 
-        return hash('sha256', $content);
+        $stream = $request->getContent(true);
+
+        if (! is_resource($stream)) {
+            $content = $request->getContent() ?: '';
+
+            return strlen($content) > $maxBytes ? null : hash('sha256', $content);
+        }
+
+        $context = hash_init('sha256');
+        $length = 0;
+
+        try {
+            while (! feof($stream)) {
+                $chunk = fread($stream, 65536);
+
+                if ($chunk === false) {
+                    return null;
+                }
+
+                $length += strlen($chunk);
+
+                if ($length > $maxBytes) {
+                    return null;
+                }
+
+                hash_update($context, $chunk);
+            }
+        } finally {
+            // Do not close the request input stream. Rewind seekable streams so
+            // downstream handlers can read the body again in this request.
+            if (stream_get_meta_data($stream)['seekable']) {
+                @rewind($stream);
+            }
+        }
+
+        return hash_final($context);
     }
 
     /**
@@ -155,9 +191,9 @@ final readonly class HandleIdempotentRequests
     /**
      * Cache a successful response so it can be replayed later.
      *
-     * Only 2xx/3xx responses are stored. Streamed and file responses are
-     * ignored because their content cannot be reliably serialized. Responses
-     * larger than the size limit are also skipped to protect the cache store.
+     * Only 2xx responses are stored. Redirects are skipped because their
+     * Location header cannot be replayed from status and body alone. Streamed
+     * and file responses are also ignored, as are oversized bodies.
      *
      * @param string   $cacheKey The cache key under which to store the response.
      * @param Response $response The response returned by the application.
@@ -165,7 +201,7 @@ final readonly class HandleIdempotentRequests
      */
     private function storeResponse(string $cacheKey, Response $response, string $bodyHash): void
     {
-        if (! $response->isSuccessful() && ! $response->isRedirection()) {
+        if (! $response->isSuccessful()) {
             return;
         }
 
@@ -198,8 +234,8 @@ final readonly class HandleIdempotentRequests
     /**
      * Build the cache key from request context.
      *
-     * The key scope includes HTTP method, path, authenticated user identifier,
-     * and the idempotency key itself to prevent cross-user replay.
+     * The key scope includes HTTP method, path, normalized query, authenticated
+     * user identifier, and the idempotency key itself to prevent cross-user replay.
      *
      * @param string $key The idempotency key provided by the client.
      *
@@ -209,13 +245,37 @@ final readonly class HandleIdempotentRequests
     {
         $identifier = $request->user()?->id ?: 'guest';
 
-        $scope = implode('|', [
+        $scope = [
             $request->getMethod(),
             $request->path(),
             $identifier,
             Str::lower($key),
-        ]);
+        ];
 
-        return 'idempotency:'.hash('sha256', $scope);
+        $query = $request->query();
+
+        if ($query !== []) {
+            $scope[] = $this->normalizeQuery($query);
+        }
+
+        return 'idempotency:'.hash('sha256', implode('|', $scope));
+    }
+
+    /**
+     * Normalize query parameters so key order does not change the cache key.
+     *
+     * @param array<mixed> $query
+     */
+    private function normalizeQuery(array $query): string
+    {
+        ksort($query);
+
+        foreach ($query as $name => $value) {
+            if (is_array($value)) {
+                $query[$name] = $this->normalizeQuery($value);
+            }
+        }
+
+        return http_build_query($query);
     }
 }

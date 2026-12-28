@@ -14,6 +14,12 @@ use App\Support\RateLimit;
  */
 final readonly class ProductionSecurityCheck
 {
+    private const array ALLOWED_CACHE_STORES = ['database', 'file', 'memcached', 'redis', 'dynamodb'];
+
+    private const array ALLOWED_SESSION_DRIVERS = ['database', 'memcached', 'redis', 'dynamodb'];
+
+    private const array ALLOWED_QUEUE_CONNECTIONS = ['database', 'beanstalkd', 'sqs', 'redis'];
+
     /**
      * @return array<int, array{check: string, status: string, detail: string}>
      */
@@ -112,9 +118,26 @@ final readonly class ProductionSecurityCheck
         // Config values are normally strings, but the check must not choke on
         // anything else: unanchored means "not an anchored pattern".
         $unanchored = [];
+        $unsafeHosts = [];
         foreach ($hosts as $host) {
-            if (is_string($host) && (! str_starts_with($host, '^') || ! str_ends_with($host, '$'))) {
+            if (! is_string($host)) {
+                continue;
+            }
+
+            if (! str_starts_with($host, '^') || ! str_ends_with($host, '$')) {
                 $unanchored[] = $host;
+
+                continue;
+            }
+
+            $plainHost = str_replace('\\', '', $host);
+            $unsafe = preg_match('/(\*|\[|\]|\|)/', $host) === 1
+                || str_contains($plainHost, 'localhost')
+                || str_contains($plainHost, '127.0.0.1')
+                || str_contains($plainHost, '::1');
+
+            if ($unsafe) {
+                $unsafeHosts[] = $host;
             }
         }
 
@@ -129,6 +152,22 @@ final readonly class ProductionSecurityCheck
                 'status' => 'fail',
                 'detail' => sprintf(
                     "TRUSTED_HOSTS contains unanchored pattern(s) %s. APP_TRUSTED_HOSTS must be a comma-separated list of plain hostnames (e.g. app.example.com) that are anchored to '^app\\.example\\.com$' automatically; anchored patterns are only expected when overriding config('app.trusted_hosts') directly",
+                    $offending,
+                ),
+            ];
+        }
+
+        if ($unsafeHosts !== []) {
+            $offending = implode(', ', array_map(
+                fn (string $host): string => "'".$host."'",
+                array_slice($unsafeHosts, 0, 3),
+            ));
+
+            return [
+                'check'  => 'TRUSTED_HOSTS',
+                'status' => 'fail',
+                'detail' => sprintf(
+                    'TRUSTED_HOSTS contains unsafe pattern(s) %s. Wildcard and localhost patterns are not allowed in production.',
                     $offending,
                 ),
             ];
@@ -150,7 +189,11 @@ final readonly class ProductionSecurityCheck
     {
         $key = config()->get('app.key');
 
-        $isValid = is_string($key) && $key !== '' && str_starts_with($key, 'base64:') && strlen($key) > 7;
+        $decoded = is_string($key) && str_starts_with($key, 'base64:')
+            ? base64_decode(substr($key, 7), true)
+            : false;
+
+        $isValid = is_string($decoded) && strlen($decoded) === 32;
 
         return [
             'check'  => 'APP_KEY',
@@ -170,10 +213,10 @@ final readonly class ProductionSecurityCheck
 
         return [
             'check'  => 'CACHE_STORE',
-            'status' => $store !== 'array' ? 'pass' : 'fail',
-            'detail' => $store !== 'array'
+            'status' => in_array($store, self::ALLOWED_CACHE_STORES, true) ? 'pass' : 'fail',
+            'detail' => in_array($store, self::ALLOWED_CACHE_STORES, true)
                 ? "CACHE_STORE is '$store'"
-                : "CACHE_STORE is 'array', use redis or database in production",
+                : "CACHE_STORE is '$store', use redis or database in production",
         ];
     }
 
@@ -186,10 +229,10 @@ final readonly class ProductionSecurityCheck
 
         return [
             'check'  => 'SESSION_DRIVER',
-            'status' => $driver !== 'file' ? 'pass' : 'fail',
-            'detail' => $driver !== 'file'
+            'status' => in_array($driver, self::ALLOWED_SESSION_DRIVERS, true) ? 'pass' : 'fail',
+            'detail' => in_array($driver, self::ALLOWED_SESSION_DRIVERS, true)
                 ? "SESSION_DRIVER is '$driver'"
-                : "SESSION_DRIVER is 'file', use redis or database in production",
+                : "SESSION_DRIVER is '$driver', use redis or database in production",
         ];
     }
 
@@ -202,10 +245,10 @@ final readonly class ProductionSecurityCheck
 
         return [
             'check'  => 'QUEUE_CONNECTION',
-            'status' => $connection !== 'sync' ? 'pass' : 'fail',
-            'detail' => $connection !== 'sync'
+            'status' => in_array($connection, self::ALLOWED_QUEUE_CONNECTIONS, true) ? 'pass' : 'fail',
+            'detail' => in_array($connection, self::ALLOWED_QUEUE_CONNECTIONS, true)
                 ? "QUEUE_CONNECTION is '$connection'"
-                : "QUEUE_CONNECTION is 'sync', use redis or database in production",
+                : "QUEUE_CONNECTION is '$connection', use redis or database in production",
         ];
     }
 
@@ -252,10 +295,10 @@ final readonly class ProductionSecurityCheck
 
         return [
             'check'  => 'MAIL_MAILER',
-            'status' => ! in_array($mailer, ['log', 'array'], true) ? 'pass' : 'fail',
-            'detail' => ! in_array($mailer, ['log', 'array'], true)
+            'status' => in_array($mailer, $this->allowedMailers(), true) ? 'pass' : 'fail',
+            'detail' => in_array($mailer, $this->allowedMailers(), true)
                 ? "MAIL_MAILER is '$mailer'"
-                : "MAIL_MAILER is '$mailer', use smtp, ses, mailgun, etc. in production",
+                : "MAIL_MAILER is '$mailer', use smtp, ses, postmark, or resend in production",
         ];
     }
 
@@ -270,17 +313,46 @@ final readonly class ProductionSecurityCheck
             ? config()->array('logging.channels.stack.channels', [])
             : [];
 
-        $singleInStack = in_array('single', $stack, true);
+        $allowedChannels = $this->allowedLogChannels();
+        $unknownInStack = collect($stack)->diff($allowedChannels)->all();
+        $safe = in_array($channel, $allowedChannels, true)
+            && ($channel !== 'stack' || ($stack !== [] && $unknownInStack === []));
 
         return [
             'check'  => 'LOG_CHANNEL',
-            'status' => $channel !== 'single' && ! $singleInStack ? 'pass' : 'fail',
+            'status' => $safe ? 'pass' : 'fail',
             'detail' => match (true) {
-                $channel === 'single' => "LOG_CHANNEL is 'single', use 'daily' or 'stack' in production to prevent unbounded log files",
-                $singleInStack        => "LOG_CHANNEL stack contains 'single', use 'daily' in production to prevent unbounded log files",
-                default               => "LOG_CHANNEL is '$channel'",
+                $channel === 'stack' && in_array('single', $stack, true) => "LOG_CHANNEL stack contains 'single', use 'daily' in production to prevent unbounded log files",
+                $safe                                                    => "LOG_CHANNEL is '$channel'",
+                default                                                  => "LOG_CHANNEL is '$channel', use 'daily' or a safe 'stack' in production to prevent unbounded log files",
             },
         ];
+    }
+
+    /**
+     * Mailers defined in config minus the non-delivering transports.
+     *
+     * @return array<int, string>
+     */
+    private function allowedMailers(): array
+    {
+        return collect(array_keys(config()->array('mail.mailers', [])))
+            ->reject(fn (string $mailer): bool => in_array($mailer, ['log', 'array'], true))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Log channels defined in config minus unbounded and discarding channels.
+     *
+     * @return array<int, string>
+     */
+    private function allowedLogChannels(): array
+    {
+        return collect(array_keys(config()->array('logging.channels', [])))
+            ->reject(fn (string $channel): bool => in_array($channel, ['single', 'null'], true))
+            ->values()
+            ->all();
     }
 
     /**
@@ -298,6 +370,8 @@ final readonly class ProductionSecurityCheck
             'RATE_LIMIT_AUTH_PER_EMAIL' => config('rate-limiting.auth.limit_per_email'),
             'RATE_LIMIT_AUTH_PER_IP'    => config('rate-limiting.auth.limit_per_ip'),
             'RATE_LIMIT_AUTHENTICATED'  => config('rate-limiting.authenticated.limit'),
+            'RATE_LIMIT_MEDIA_UPLOAD'   => config('rate-limiting.media_upload.limit'),
+            'RATE_LIMIT_MEDIA_MODIFIER' => config('rate-limiting.media_modifier.limit'),
         ];
 
         $results = [];
@@ -329,10 +403,10 @@ final readonly class ProductionSecurityCheck
 
         return [
             'check'  => 'MAIL_FROM_ADDRESS',
-            'status' => $address !== '' ? 'pass' : 'fail',
-            'detail' => $address !== ''
+            'status' => $address !== '' && $address !== 'hello@example.com' ? 'pass' : 'fail',
+            'detail' => $address !== '' && $address !== 'hello@example.com'
                 ? "MAIL_FROM_ADDRESS is '$address'"
-                : 'MAIL_FROM_ADDRESS is not set',
+                : "MAIL_FROM_ADDRESS is '$address', set a real production sender address",
         ];
     }
 }
