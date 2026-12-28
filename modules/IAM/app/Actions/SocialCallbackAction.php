@@ -8,6 +8,7 @@ use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Laravel\Socialite\Facades\Socialite;
@@ -62,13 +63,16 @@ final readonly class SocialCallbackAction
             throw new InvalidArgumentException(__('iam::auth.social_denied'));
         }
 
-        $user = DB::transaction(function () use ($provider, $socialUser, $payload): User {
-            if ($payload['action'] === 'link') {
-                return $this->linkAccount($provider, $socialUser, $payload);
+        if ($payload['action'] === 'link') {
+            $user = DB::transaction(fn (): User => $this->linkAccount($provider, $socialUser, $payload));
+        } else {
+            try {
+                $user = DB::transaction(fn (): User => $this->loginOrCreate($provider, $socialUser));
+            } catch (UniqueConstraintViolationException) {
+                // A concurrent callback can commit the social row after the existence check.
+                $user = DB::transaction(fn (): User => $this->loginOrCreate($provider, $socialUser));
             }
-
-            return $this->loginOrCreate($provider, $socialUser);
-        });
+        }
 
         $token = $this->authorization->createAccessToken(
             $user,
@@ -144,9 +148,13 @@ final readonly class SocialCallbackAction
             return $user;
         }
 
-        $email = $socialUser->getEmail();
+        $rawEmail = $socialUser->getEmail();
+        $email = is_string($rawEmail) && $rawEmail !== ''
+            ? Str::of($rawEmail)->trim()->lower()->value()
+            : null;
+        $verifiedEmail = $email !== null && $this->providerVerifiesEmail($provider, $socialUser);
 
-        if (is_string($email) && $email !== '') {
+        if ($email !== null) {
             // A soft-deleted account keeps its email reserved by the unique
             // index, so it must be resolved explicitly instead of falling
             // through to a duplicate insert.
@@ -157,7 +165,7 @@ final readonly class SocialCallbackAction
             if ($user !== null) {
                 $this->ensureCanAuthenticate($user);
 
-                if (! $this->providerVerifiesEmail($provider, $socialUser)) {
+                if (! $verifiedEmail) {
                     throw ValidationException::withMessages([
                         'email' => [__('iam::auth.social_email_unverified')],
                     ]);
@@ -181,13 +189,17 @@ final readonly class SocialCallbackAction
 
         $user = new User([
             'name'     => $socialUser->getName() ?? $socialUser->getNickname() ?? 'Social User',
-            'email'    => is_string($email) && $email !== '' ? $email : "$provider-$providerId@social.local",
+            'email'    => $email ?? "$provider-$providerId@social.local",
             'password' => null,
             'avatar'   => $socialUser->getAvatar(),
             'status'   => UserStatusEnum::Active,
         ]);
 
-        $user->forceFill(['email_verified_at' => now()])->save();
+        if ($verifiedEmail) {
+            $user->forceFill(['email_verified_at' => now()]);
+        }
+
+        $user->save();
 
         $user->assignRole(RoleEnum::User);
 

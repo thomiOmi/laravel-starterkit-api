@@ -64,7 +64,7 @@ class MediaResource extends JsonResource
         $generatedConversions = is_array($media->generated_conversions) ? $media->generated_conversions : [];
 
         foreach ($generatedConversions as $name => $generated) {
-            $conversions[(string) $name] = (bool) $generated ? $media->getUrl((string) $name) : null;
+            $conversions[(string) $name] = (bool) $generated ? $media->getUrl((string) $name, trustGenerated: true) : null;
         }
 
         // Prefer the eager-loaded morph owner to avoid N+1; resolvedOwner()

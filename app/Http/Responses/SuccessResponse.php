@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Responses;
 
+use App\Concerns\NormalizesHeaders;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class SuccessResponse implements Responsable
 {
+    use NormalizesHeaders;
+
     /**
      * @param T                                                 $data
      * @param array<string, mixed>                              $extra
@@ -39,7 +42,7 @@ final readonly class SuccessResponse implements Responsable
     public function toResponse($request): JsonResponse|\Illuminate\Http\Response
     {
         if ($this->status === Response::HTTP_NO_CONTENT || $this->status === Response::HTTP_RESET_CONTENT) {
-            return response()->noContent(status: $this->status, headers: $this->normalizeHeaders());
+            return response()->noContent(status: $this->status, headers: $this->normalizeHeaders($this->headers));
         }
 
         $payload = [
@@ -67,29 +70,7 @@ final readonly class SuccessResponse implements Responsable
             $payload = array_merge($payload, $cleanExtra);
         }
 
-        return response()->json($payload, $this->status, $this->normalizeHeaders());
-    }
-
-    /**
-     * Convert mixed header values into the string shape expected by the response.
-     *
-     * @return array<string, string|array<int, string>>
-     */
-    private function normalizeHeaders(): array
-    {
-        $headers = [];
-
-        foreach ($this->headers as $key => $value) {
-            if ($value === null) {
-                continue;
-            }
-
-            $headers[$key] = is_array($value)
-                ? array_values(array_map(strval(...), $value))
-                : (string) $value;
-        }
-
-        return $headers;
+        return response()->json($payload, $this->status, $this->normalizeHeaders($this->headers));
     }
 
     private function resolveData(): mixed

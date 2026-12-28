@@ -571,12 +571,11 @@ final class Conversion implements ConversionDefinition
         }
 
         if (($parsed['flip'] ?? false) === true) {
-            // IPX/Sharp "flip" mirrors vertically, which is flop() in Intervention terms.
-            $instance->flop();
+            $instance->flip();
         }
 
         if (($parsed['flop'] ?? false) === true) {
-            $instance->flip();
+            $instance->flop();
         }
 
         if (($parsed['grayscale'] ?? false) === true) {

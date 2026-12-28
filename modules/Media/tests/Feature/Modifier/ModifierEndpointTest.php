@@ -6,6 +6,7 @@ use App\Enums\PermissionEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Controllers\V1\MediaModifierController;
@@ -94,7 +95,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
             ->and($response->headers->get('Cache-Control'))->toContain('no-store')
             ->and($response->headers->get('ETag'))->toBeString();
 
-        $image = imagecreatefromstring((string) $response->getContent());
+        $image = imagecreatefromstring((string) $response->streamedContent());
         throw_unless($image instanceof GdImage, RuntimeException::class, 'The conversion response is not a decodable image.');
 
         expect(imagesx($image))->toBe(32)
@@ -115,6 +116,15 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
             ->and($cacheControl)->toContain('max-age=31536000')
             ->and($cacheControl)->not->toContain('private')
             ->and($cacheControl)->not->toContain('no-store');
+    });
+
+    it('streams a freshly generated conversion from disk without decoding it again', function (): void {
+        $user = loginAsUser();
+        $media = seedImageMedia($user, public: true);
+
+        Image::shouldReceive('fromStorage')->never();
+
+        $this->getJson("/api/v1/media/{$media->id}/s/w_32")->assertOk();
     });
 
     it('serves a disk cached conversion of public media with a long public cache lifetime', function (): void {
@@ -186,7 +196,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         $response->assertOk();
 
-        $image = imagecreatefromstring((string) $response->getContent());
+        $image = imagecreatefromstring((string) $response->streamedContent());
         throw_unless($image instanceof GdImage, RuntimeException::class, 'The conversion response is not a decodable image.');
 
         // Should be scaled to fit within 320x200, not upscaled beyond 100x100
@@ -205,7 +215,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         $response->assertOk();
 
-        $image = imagecreatefromstring((string) $response->getContent());
+        $image = imagecreatefromstring((string) $response->streamedContent());
         throw_unless($image instanceof GdImage, RuntimeException::class, 'The conversion response is not a decodable image.');
 
         expect(imagesx($image))->toBe(320)
@@ -256,7 +266,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         $response->assertOk();
 
-        $image = imagecreatefromstring((string) $response->getContent());
+        $image = imagecreatefromstring((string) $response->streamedContent());
         throw_unless($image instanceof GdImage, RuntimeException::class, 'The conversion response is not a decodable image.');
 
         expect(imagesx($image))->toBe(50)
@@ -328,7 +338,7 @@ describe('GET /api/v1/media/{media}/s/{modifiers}', function (): void {
 
         $response->assertOk();
 
-        $image = imagecreatefromstring((string) $response->getContent());
+        $image = imagecreatefromstring((string) $response->streamedContent());
         throw_unless($image instanceof GdImage, RuntimeException::class, 'The conversion response is not a decodable image.');
 
         expect(imagesx($image))->toBe(64)

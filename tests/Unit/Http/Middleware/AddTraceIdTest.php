@@ -31,6 +31,18 @@ describe('AddTraceId', function (): void {
         expect(Context::get('trace_id'))->toBe($traceId);
     });
 
+    it('exposes trace ID in Laravel Context during downstream handling', function (): void {
+        $contextInside = null;
+
+        $response = (new AddTraceId)->handle(new Request, function (Request $req) use (&$contextInside): Response {
+            $contextInside = Context::get('trace_id');
+
+            return new Response('OK');
+        });
+
+        expect($contextInside)->toBe($response->headers->get('X-Trace-ID'));
+    });
+
     it('trace ID is unique per request', function (): void {
         $first = (new AddTraceId)->handle(new Request, fn (Request $req): Response => new Response('OK'))->headers->get('X-Trace-ID');
         $second = (new AddTraceId)->handle(new Request, fn (Request $req): Response => new Response('OK'))->headers->get('X-Trace-ID');

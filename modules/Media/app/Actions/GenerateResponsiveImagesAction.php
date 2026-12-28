@@ -55,7 +55,10 @@ final readonly class GenerateResponsiveImagesAction
             // instead of reading and decoding the file again.
             $sourceBytes = Storage::disk($sourceDisk)->get($sourcePath);
             throw_unless(is_string($sourceBytes), RuntimeException::class, 'Media source could not be read.');
-            $source = MediaImageFactory::make(decodeAnimation: true)->decodeBinary($sourceBytes)->orient();
+            $decodeAnimation = $conversion instanceof Conversion && $conversion->allowAnimated;
+            $source = MediaImageFactory::make(decodeAnimation: $decodeAnimation)
+                ->decodeBinary($sourceBytes)
+                ->orient();
             $sourceWidth = $source->width();
             $sourceHeight = $source->height();
         } catch (Throwable $throwable) {

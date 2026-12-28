@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 use Laravel\Sanctum\HasApiTokens;
 use Modules\IAM\Builders\UserBuilder;
 use Modules\IAM\Database\Factories\UserFactory;
@@ -134,6 +135,14 @@ class User extends Authenticatable implements HasMedia, Identity
             ->format('webp')
             ->quality(85)
             ->performOnCollections('avatars');
+    }
+
+    public function status(): UserStatusEnum
+    {
+        $status = $this->getAttribute('status');
+        throw_unless($status instanceof UserStatusEnum, InvalidArgumentException::class, 'Invalid user status.');
+
+        return $status;
     }
 
     /**

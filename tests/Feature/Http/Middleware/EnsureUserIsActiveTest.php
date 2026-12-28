@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\EnsureUserIsActive;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\Sanctum;
 use Modules\IAM\Database\Factories\UserFactory;
 
 covers(EnsureUserIsActive::class);
@@ -16,6 +19,17 @@ describe('active middleware', function (): void {
 
     it('blocks unauthenticated requests', function (): void {
         assertProblemResponse($this->getJson('/_test/active-only'), 401, 'authentication-required');
+    });
+
+    it('denies a principal without the Identity status contract', function (): void {
+        $principal = new class extends User
+        {
+            use HasApiTokens;
+        };
+
+        Sanctum::actingAs($principal);
+
+        assertProblemResponse($this->getJson('/_test/active-only'), 403);
     });
 
     it('allows active users', function (): void {

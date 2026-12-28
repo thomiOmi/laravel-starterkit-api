@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Responses;
 
+use App\Concerns\NormalizesHeaders;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Http\JsonResponse;
@@ -17,6 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class ProblemResponse implements Responsable
 {
+    use NormalizesHeaders;
+
     /**
      * @param string                                            $typeKey    Key mapped in config/errors.php
      * @param string|null                                       $title      Short summary
@@ -66,31 +69,9 @@ final readonly class ProblemResponse implements Responsable
             $payload = array_merge($payload, $cleanExtension);
         }
 
-        return response()->json($payload, $this->status, array_merge($this->normalizeHeaders(), [
+        return response()->json($payload, $this->status, array_merge($this->normalizeHeaders($this->headers), [
             'Content-Type' => 'application/problem+json',
         ]));
-    }
-
-    /**
-     * Convert mixed header values into the string shape expected by the response.
-     *
-     * @return array<string, string|array<int, string>>
-     */
-    private function normalizeHeaders(): array
-    {
-        $headers = [];
-
-        foreach ($this->headers as $key => $value) {
-            if ($value === null) {
-                continue;
-            }
-
-            $headers[$key] = is_array($value)
-                ? array_values(array_map(strval(...), $value))
-                : (string) $value;
-        }
-
-        return $headers;
     }
 
     private function resolveTypeUri(): string

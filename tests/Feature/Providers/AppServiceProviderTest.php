@@ -46,6 +46,27 @@ describe('production security monitor', function (): void {
             ->and($warning?->context)->toHaveKey('detail');
     });
 
+    it('does not repeat production security warnings within the same application', function (): void {
+        app()->detectEnvironment(fn (): string => 'production');
+        config()->set('app.debug', true);
+
+        $records = [];
+        Log::listen(function (MessageLogged $event) use (&$records): void {
+            $records[] = $event;
+        });
+
+        (new AppServiceProvider($this->app))->boot();
+        (new AppServiceProvider($this->app))->boot();
+
+        $warnings = array_filter(
+            $records,
+            fn (MessageLogged $event): bool => $event->level === 'warning'
+                && ($event->context['check'] ?? null) === 'APP_DEBUG',
+        );
+
+        expect($warnings)->toHaveCount(1);
+    });
+
     it('keeps the existing pass and warning behavior when every value is valid', function (): void {
         app()->detectEnvironment(fn (): string => 'production');
         config()->set([

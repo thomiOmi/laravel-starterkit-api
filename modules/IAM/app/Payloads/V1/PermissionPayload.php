@@ -10,12 +10,16 @@ final readonly class PermissionPayload
 {
     public function __construct(
         public string $name,
+        public ?string $description = null,
     ) {}
 
     public static function fromRequest(PermissionRequest $request): self
     {
+        $description = $request->safe()->input('description');
+
         return new self(
             name: $request->safe()->string('name')->trim()->toString(),
+            description: is_string($description) ? trim($description) : null,
         );
     }
 
@@ -25,8 +29,9 @@ final readonly class PermissionPayload
     public function toArray(): array
     {
         return [
-            'name'       => $this->name,
-            'guard_name' => 'sanctum',
+            'name'        => $this->name,
+            'guard_name'  => 'sanctum',
+            'description' => $this->description,
         ];
     }
 }

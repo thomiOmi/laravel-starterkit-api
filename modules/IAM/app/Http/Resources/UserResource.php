@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\MissingValue;
 use Modules\IAM\Models\User;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -67,6 +66,9 @@ class UserResource extends JsonResource
             return new MissingValue;
         }
 
-        return $this->resource->permissions->map(fn (Permission $permission): string => $permission->name)->values()->all();
+        return $this->resource->getAllPermissions()->pluck('name')
+            ->map(fn (mixed $name): string => is_string($name) ? $name : '')
+            ->values()
+            ->all();
     }
 }

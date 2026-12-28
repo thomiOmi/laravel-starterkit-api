@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Image;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -93,7 +92,9 @@ final readonly class MediaModifierController extends Controller
             $lock->release();
         }
 
-        $response = Image::fromStorage($conversionPath, $media->getConversionsDisk())->toResponse(request())->setEtag($etag);
+        /** @var StreamedResponse $response */
+        $response = $disk->response($conversionPath);
+        $response->setEtag($etag);
 
         if ($isPublic) {
             return $response->setMaxAge(self::MAX_AGE)->setPublic();

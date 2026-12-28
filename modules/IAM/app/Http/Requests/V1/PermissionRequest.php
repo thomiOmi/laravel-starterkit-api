@@ -66,7 +66,10 @@ final class PermissionRequest extends FormRequest
             $nameRules[] = Rule::in([$currentName]);
         }
 
-        return ['name' => $nameRules];
+        return [
+            'name'        => $nameRules,
+            'description' => ['nullable', 'string', 'max:1000'],
+        ];
     }
 
     /**

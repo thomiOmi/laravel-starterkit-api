@@ -44,6 +44,27 @@ describe('POST /api/v1/auth/change-password', function (): void {
         $response->assertJsonValidationErrors(['current_password']);
     });
 
+    it('limits password confirmation attempts per user', function (): void {
+        $user = UserFactory::new()->createOne(['password' => 'current-pass']);
+        $token = $user->createToken('current');
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
+                ->postJson('/api/v1/auth/change-password', [
+                    'current_password'      => 'wrong-pass',
+                    'password'              => 'brand-new-pass',
+                    'password_confirmation' => 'brand-new-pass',
+                ])->assertUnprocessable();
+        }
+
+        $this->withHeader('Authorization', 'Bearer '.$token->plainTextToken)
+            ->postJson('/api/v1/auth/change-password', [
+                'current_password'      => 'wrong-pass',
+                'password'              => 'brand-new-pass',
+                'password_confirmation' => 'brand-new-pass',
+            ])->assertTooManyRequests();
+    });
+
     it('rejects unauthenticated requests', function (): void {
         $this->postJson('/api/v1/auth/change-password')->assertUnauthorized();
     });

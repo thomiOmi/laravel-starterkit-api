@@ -13,6 +13,7 @@ use Modules\Media\Concerns\InteractsWithMedia;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Database\Factories\MediaFactory;
 use Modules\Media\Http\Resources\MediaResource;
+use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\MediaManager;
 
@@ -78,6 +79,49 @@ describe('MediaResource conversion and fallback mapping', function (): void {
         expect($conversions)->toHaveKeys(['thumbnail', 'medium'])
             ->and($conversions['thumbnail'])->toBeString()
             ->and($conversions['medium'])->toBeString();
+    });
+
+    it('resolves conversion urls from the generated flag without storage probing', function (): void {
+        $owner = registerMorphAlias(new #[Table(name: 'users', key: 'id', keyType: 'string')] #[WithoutIncrementing] class extends Model implements HasMedia
+        {
+            use InteractsWithMedia;
+
+            public function registerMediaConversions(?Media $media = null): void
+            {
+                $this->addMediaConversion('thumbnail');
+            }
+        });
+        $ownerId = (string) Str::ulid();
+        $owner->setAttribute('id', $ownerId);
+        $owner->exists = true;
+        DB::table('users')->insert([
+            'id'         => $ownerId,
+            'name'       => 'Owner',
+            'email'      => 'owner-'.uniqid().'@example.com',
+            'password'   => bcrypt('password'),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $media = MediaFactory::new()->public()->forModel($owner, 'gallery')->createOne([
+            'generated_conversions' => ['thumbnail' => true],
+        ]);
+        $fileName = resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, new Conversion('thumbnail'));
+        Storage::disk($media->conversions_disk ?? $media->disk)
+            ->put($media->getConversionsDirectory().'/'.basename($fileName), 'content');
+
+        $disk = Storage::disk($media->conversions_disk ?? $media->disk);
+        $spyDisk = Mockery::mock($disk)->makePartial();
+        $spyDisk->shouldNotReceive('exists');
+        $spyDisk->shouldNotReceive('files');
+        Storage::set($media->conversions_disk ?? $media->disk, $spyDisk);
+
+        $data = new MediaResource($media)->resolve(new Request);
+
+        $conversions = $data['conversions'];
+        throw_unless(is_array($conversions), RuntimeException::class, 'Conversions was not an array.');
+
+        expect($conversions['thumbnail'])->toBeString();
     });
 
     it('maps conversions of private media to null because no url exists', function (): void {

@@ -19,7 +19,7 @@ interface MediaUrlGenerator
     /**
      * Public URL for the media or a named conversion, null when unavailable.
      */
-    public function getUrl(Media $media, string $conversion = ''): ?string;
+    public function getUrl(Media $media, string $conversion = '', bool $trustGenerated = false): ?string;
 
     /**
      * Temporary URL expiring at the given moment.

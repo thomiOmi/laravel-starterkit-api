@@ -23,7 +23,13 @@ final readonly class AddTraceId
      */
     public function handle(Request $request, Closure $next): Response
     {
-        return self::applyTraceId($next($request), $request);
+        $traceId = self::resolveTraceId($request);
+        Context::add('trace_id', $traceId);
+
+        $response = $next($request);
+        $response->headers->set('X-Trace-ID', $traceId);
+
+        return $response;
     }
 
     /**
@@ -34,10 +40,7 @@ final readonly class AddTraceId
      */
     public static function applyTraceId(Response $response, Request $request): Response
     {
-        $incoming = $request->header('X-Trace-ID');
-        $traceId = is_string($incoming) && Str::isUlid($incoming)
-            ? $incoming
-            : Str::ulid()->toString();
+        $traceId = self::resolveTraceId($request);
 
         // Laravel Context is shared with log records automatically
         Context::add('trace_id', $traceId);
@@ -45,5 +48,17 @@ final readonly class AddTraceId
         $response->headers->set('X-Trace-ID', $traceId);
 
         return $response;
+    }
+
+    /**
+     * Resolve the incoming ULID trace ID or generate a new one.
+     */
+    private static function resolveTraceId(Request $request): string
+    {
+        $incoming = $request->header('X-Trace-ID');
+
+        return is_string($incoming) && Str::isUlid($incoming)
+            ? $incoming
+            : Str::ulid()->toString();
     }
 }

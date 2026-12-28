@@ -63,9 +63,11 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
             ->name('verification.send');
 
         Route::post('change-password', ChangePasswordController::class)
+            ->middleware('throttle:password-confirm')
             ->name('password.change');
 
         Route::delete('account', DeleteAccountController::class)
+            ->middleware('throttle:password-confirm')
             ->name('account.delete');
 
         Route::post('logout', LogoutController::class)->middleware('ability:auth:manage')->name('logout');
@@ -80,7 +82,7 @@ Route::prefix('auth')->name('auth.')->group(function (): void {
 
             Route::get('devices', DeviceListController::class)->middleware('ability:auth:manage')->name('devices.index');
             Route::delete('devices/{device}', DeleteDeviceController::class)->middleware('ability:auth:manage')->name('devices.delete');
-            Route::post('devices/logout-others', LogoutOtherDevicesController::class)->middleware('ability:auth:manage')->name('devices.logout-others');
+            Route::post('devices/logout-others', LogoutOtherDevicesController::class)->middleware(['ability:auth:manage', 'throttle:password-confirm'])->name('devices.logout-others');
         });
     });
 });

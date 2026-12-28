@@ -172,6 +172,42 @@ describe('media phase 5 responsive images', function (): void {
             ->and(Storage::disk($conversionDisk)->get($siblingPath))->toStartWith("\x89PNG");
     });
 
+    it('keeps animation in responsive siblings of an animated conversion', function (): void {
+        config(['images.default' => 'imagick']);
+        $animated = new Imagick;
+        foreach (['red', 'blue'] as $color) {
+            $frame = new Imagick;
+            $frame->newImage(100, 100, $color);
+            $frame->setImageFormat('gif');
+            $frame->setImageDelay(10);
+            $animated->addImage($frame->getImage());
+        }
+        $animated->setIteratorIndex(0);
+
+        $media = MediaFactory::new()->public()->createOne([
+            'generated_conversions' => ['thumb' => true],
+        ]);
+        $conversion = new Conversion('thumb');
+        $conversion->format('gif')->allowAnimated()->withResponsiveImages();
+
+        $conversionDisk = $media->conversions_disk ?? $media->disk;
+        $stem = pathinfo(resolve(MediaManager::class)->fileNamer()->conversionFileName($media->file_name, $conversion), PATHINFO_FILENAME);
+        Storage::disk($conversionDisk)->put(
+            $media->getConversionsDirectory().'/'.$stem.'.gif',
+            $animated->getImagesBlob(),
+        );
+
+        resolve(GenerateResponsiveImagesAction::class)->handle($media, $conversion);
+
+        $siblingPath = $media->fresh()?->responsive_images['thumb'][32]['path'] ?? null;
+        throw_unless(is_string($siblingPath), RuntimeException::class, 'Animated responsive sibling was not generated.');
+
+        $output = new Imagick;
+        $output->readImageBlob((string) Storage::disk($conversionDisk)->get($siblingPath));
+
+        expect($output->getNumberImages())->toBe(2);
+    });
+
     it('keeps private media responsive urls empty', function (): void {
         $owner = phase5Owner();
         $media = $owner->addMedia(UploadedFile::fake()->image('photo.jpg', 400, 200))->toMediaCollection('gallery');
