@@ -57,6 +57,17 @@ describe('search', function (): void {
             ->toContain('?');
     });
 
+    it('escapes LIKE wildcards in implicit search', function (): void {
+        $builder = makeQueryBuilder(
+            query: ['search' => '50%_\\off'],
+            config: ['searchableColumns' => ['name']],
+        );
+
+        $builder->allowedSearch();
+
+        expect($builder->getBindings())->toBe(['%50\\%\\_\\\\off%']);
+    });
+
     it('is skipped when param is empty', function (): void {
         $builder = makeQueryBuilder(config: ['searchableColumns' => ['name', 'email']]);
 
@@ -108,6 +119,35 @@ describe('filter', function (): void {
         $sql = $builder->allowedFilters()->toSql();
 
         expect($sql)->toContain('= ?');
+    });
+
+    it('escapes LIKE wildcards in implicit string filters', function (): void {
+        $builder = makeQueryBuilder(
+            query: ['filter' => ['name' => 'a%_b']],
+            config: ['allowedFilters' => ['name']],
+        );
+
+        $builder->allowedFilters();
+
+        expect($builder->getBindings())->toBe(['%a\\%\\_b%']);
+    });
+
+    it('caps array and in filter value counts', function (): void {
+        $arrayValues = array_map(fn (int $index): string => chr(65 + intdiv($index, 26)).chr(65 + $index % 26), range(0, 59));
+        $arrayBuilder = makeQueryBuilder(
+            query: ['filter' => ['name' => $arrayValues]],
+            config: ['allowedFilters' => ['name']],
+        );
+        $inBuilder = makeQueryBuilder(
+            query: ['filter' => ['name' => 'in:'.implode(',', $arrayValues)]],
+            config: ['allowedFilters' => ['name']],
+        );
+
+        $arrayBuilder->allowedFilters();
+        $inBuilder->allowedFilters();
+
+        expect($arrayBuilder->getBindings())->toHaveCount(50)
+            ->and($inBuilder->getBindings())->toHaveCount(50);
     });
 
     it('applies WHERE IN for array values', function (): void {
@@ -263,6 +303,16 @@ describe('fields', function (): void {
             ->toContain('email');
     });
 
+    it('treats an empty field allowlist as wildcard', function (): void {
+        app()->detectEnvironment(fn (): string => 'production');
+
+        $builder = makeQueryBuilder(
+            query: ['fields' => ['users' => 'anything']],
+        );
+
+        expect($builder->allowedFields()->toSql())->toContain('select * from');
+    });
+
     it('always includes primary key', function (): void {
         $builder = makeQueryBuilder(
             query: ['fields' => ['users' => 'name']],
@@ -272,6 +322,20 @@ describe('fields', function (): void {
         $sql = $builder->allowedFields()->toSql();
 
         expect($sql)->toContain('id');
+    });
+
+    it('selects only the primary key when all requested fields are unknown in production', function (): void {
+        app()->detectEnvironment(fn (): string => 'production');
+
+        $builder = makeQueryBuilder(
+            query: ['fields' => ['users' => 'unknown_col']],
+            config: ['allowedFields' => ['name']],
+        );
+
+        $sql = $builder->allowedFields()->toSql();
+
+        expect($sql)->toContain('select "id" from')
+            ->not->toContain('select *');
     });
 
     it('throws for unknown field in non-production', function (): void {
@@ -306,6 +370,16 @@ describe('includes', function (): void {
         $query = $builder->allowedIncludes();
 
         expect($query->getEagerLoads())->toHaveKey('roles.permissions');
+    });
+
+    it('rejects includes deeper than two levels', function (): void {
+        $builder = makeQueryBuilder(
+            query: ['include' => 'roles.permissions.users'],
+            config: ['allowedIncludes' => ['roles']],
+        );
+
+        expect(fn (): BaseQueryBuilderFake => $builder->allowedIncludes())
+            ->toThrow(InvalidArgumentException::class, 'BaseQueryBuilder: unknown includes');
     });
 
     it('throws for unknown include in non-production', function (): void {

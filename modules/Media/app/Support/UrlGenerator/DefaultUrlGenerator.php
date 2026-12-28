@@ -20,14 +20,14 @@ use Throwable;
 final readonly class DefaultUrlGenerator implements MediaUrlGenerator
 {
     #[Override]
-    public function getUrl(Media $media, string $conversion = ''): ?string
+    public function getUrl(Media $media, string $conversion = '', bool $trustGenerated = false): ?string
     {
         if (! $media->isPublic()) {
             return null;
         }
 
         if ($conversion !== '') {
-            $path = $media->conversionPath($conversion);
+            $path = $media->conversionPath($conversion, $trustGenerated);
 
             return is_string($path)
                 ? Storage::disk($media->getConversionsDisk())->url($path)

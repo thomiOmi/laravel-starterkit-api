@@ -231,9 +231,13 @@ class Media extends Model implements MediaItem
      *
      * @return string|null Storage-relative path or null when not generated.
      */
-    public function conversionPath(string $name): ?string
+    public function conversionPath(string $name, bool $trustGenerated = false): ?string
     {
         $candidate = $this->conversionPathCandidate($name);
+
+        if ($trustGenerated && $candidate !== null) {
+            return $candidate;
+        }
 
         // The recorded definition gives the exact output extension, so the
         // common case needs no directory listing (a network LIST on remote
@@ -372,13 +376,14 @@ class Media extends Model implements MediaItem
      * This is the canonical URL accessor; getFullUrl() guarantees an
      * absolute URL. The name follows Spatie's media library.
      *
-     * @param string|null $conversion Conversion name or null for the original.
+     * @param string|null $conversion     Conversion name or null for the original.
+     * @param bool        $trustGenerated Skip storage checks when the generated flag is set.
      *
      * @return string|null Public URL or null for private or missing files.
      */
-    public function getUrl(?string $conversion = null): ?string
+    public function getUrl(?string $conversion = null, bool $trustGenerated = false): ?string
     {
-        return (new MediaPathResolver($this))->getUrl($conversion);
+        return (new MediaPathResolver($this))->getUrl($conversion, $trustGenerated);
     }
 
     /**

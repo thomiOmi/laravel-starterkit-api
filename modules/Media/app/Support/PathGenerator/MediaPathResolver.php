@@ -35,17 +35,18 @@ final readonly class MediaPathResolver
      * This is the canonical URL accessor; getFullUrl() guarantees an
      * absolute URL. The name follows Spatie's media library.
      *
-     * @param string|null $conversion Conversion name or null for the original.
+     * @param string|null $conversion     Conversion name or null for the original.
+     * @param bool        $trustGenerated Skip storage checks when the generated flag is set.
      *
      * @return string|null Public URL or null for private or missing files.
      */
-    public function getUrl(?string $conversion = null): ?string
+    public function getUrl(?string $conversion = null, bool $trustGenerated = false): ?string
     {
         if (! $this->media->isPublic()) {
             return null;
         }
 
-        $url = resolve(MediaManager::class)->urlGenerator()->getUrl($this->media, $conversion ?? '');
+        $url = resolve(MediaManager::class)->urlGenerator()->getUrl($this->media, $conversion ?? '', $trustGenerated);
 
         if ($url === null) {
             return null;

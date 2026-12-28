@@ -61,6 +61,33 @@ describe('Media responsive images', function (): void {
         return $owner;
     }
 
+    it('decodes only the first frame of an animated source for responsive siblings', function (): void {
+        config(['images.default' => 'imagick', 'media.responsive.widths' => [8]]);
+        $animated = new Imagick;
+        foreach (['red', 'blue'] as $color) {
+            $frame = new Imagick;
+            $frame->newImage(20, 20, $color);
+            $frame->setImageFormat('gif');
+            $frame->setImageDelay(10);
+            $animated->addImage($frame->getImage());
+        }
+        $animated->setIteratorIndex(0);
+        $gifBytes = $animated->getImagesBlob();
+
+        $owner = responsiveOwner();
+        $media = $owner->addMedia(UploadedFile::fake()->createWithContent('animated.gif', $gifBytes))
+            ->toMediaCollection('gallery');
+
+        $responsive = $media->fresh()?->responsive_images['original'] ?? [];
+        $path = $responsive[8]['path'] ?? null;
+
+        expect($path)->toBeString();
+        $output = new Imagick;
+        $output->readImageBlob((string) Storage::disk($media->disk)->get(is_string($path) ? $path : ''));
+
+        expect($output->getNumberImages())->toBe(1);
+    });
+
     it('generates capped widths and fills the responsive json', function (): void {
         $owner = responsiveOwner();
 

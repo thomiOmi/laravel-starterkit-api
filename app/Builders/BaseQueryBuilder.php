@@ -59,6 +59,12 @@ abstract class BaseQueryBuilder extends Builder
     /** Maximum byte length for the `?search=` param value. */
     private const int MAX_SEARCH_LENGTH = 100;
 
+    /** Maximum number of values accepted by an array or `in:` filter. */
+    private const int MAX_FILTER_VALUES = 50;
+
+    /** Maximum dot-separated depth accepted by `?include=`. */
+    private const int MAX_INCLUDE_DEPTH = 2;
+
     /** @var array<string, string> Map of operator prefix → SQL operator */
     private const array OPERATOR_PREFIXES = [
         'eq:'   => '=',
@@ -247,6 +253,10 @@ abstract class BaseQueryBuilder extends Builder
             return $this;
         }
 
+        if ($this->allowedFields === []) {
+            return $this;
+        }
+
         $requested = explode(',', $raw);
         $unknown = collect($requested)->diff($this->allowedFields)->all();
         $selected = collect($requested)->intersect($this->allowedFields)->all();
@@ -258,6 +268,8 @@ abstract class BaseQueryBuilder extends Builder
         if ($selected !== []) {
             $selected[] = $model->getKeyName();
             $this->select(collect($selected)->unique()->values()->all());
+        } elseif ($unknown !== []) {
+            $this->select([$model->getKeyName()]);
         }
 
         return $this;
@@ -267,8 +279,8 @@ abstract class BaseQueryBuilder extends Builder
      * Apply eager-loading from `?include=relation1,relation2`.
      *
      * Only the root relation must be in `$allowedIncludes`. Nested eager
-     * loading via dot-notation (`roles.permissions`) is allowed as long
-     * as the top-level relation is whitelisted.
+     * loading via dot-notation (`roles.permissions`) is allowed up to two
+     * levels as long as the top-level relation is whitelisted.
      *
      * @example ?include=roles,permissions       → ->with(['roles', 'permissions'])
      * @example ?include=roles.permissions       → ->with(['roles.permissions'])
@@ -288,7 +300,7 @@ abstract class BaseQueryBuilder extends Builder
         foreach ($requested as $name) {
             $root = str_contains($name, '.') ? explode('.', $name, 2)[0] : $name;
 
-            if (collect($this->allowedIncludes)->containsStrict($root)) {
+            if (count(explode('.', $name)) <= self::MAX_INCLUDE_DEPTH && collect($this->allowedIncludes)->containsStrict($root)) {
                 $relations[] = $name;
             } else {
                 $unknown[] = $name;
@@ -322,7 +334,7 @@ abstract class BaseQueryBuilder extends Builder
      */
     protected function applySearch(Builder $query, string $value, array $columns): Builder
     {
-        $query->whereAny($columns, 'like', "%$value%");
+        $query->whereAny($columns, 'like', $this->escapeLike($value));
 
         return $query;
     }
@@ -391,10 +403,7 @@ abstract class BaseQueryBuilder extends Builder
     private function applyFilterToColumn(string $column, mixed $value): void
     {
         if (is_array($value)) {
-            $values = collect($value)
-                ->filter(fn (mixed $v): bool => is_string($v) && $v !== '')
-                ->values()
-                ->all();
+            $values = $this->normalizeInValues($value);
 
             if ($values !== []) {
                 $this->whereIn($column, $values);
@@ -435,10 +444,7 @@ abstract class BaseQueryBuilder extends Builder
             $rawValue = substr($value, strlen($prefix));
 
             if ($prefix === 'in:') {
-                $values = collect(explode(',', $rawValue))
-                    ->filter(fn (string $v): bool => $v !== '')
-                    ->values()
-                    ->all();
+                $values = $this->normalizeInValues(explode(',', $rawValue));
 
                 if ($values !== []) {
                     $this->whereIn($column, $values);
@@ -461,8 +467,34 @@ abstract class BaseQueryBuilder extends Builder
         } elseif (collect($this->exactMatchColumns)->containsStrict($column)) {
             $this->where($column, '=', $value);
         } else {
-            $this->where($column, 'like', "%$value%");
+            $this->where($column, 'like', $this->escapeLike($value));
         }
+    }
+
+    /**
+     * Normalize a list of IN values with a count cap and a per-value length cap.
+     *
+     * @param array<mixed> $values
+     *
+     * @return array<int, string>
+     */
+    private function normalizeInValues(array $values): array
+    {
+        return collect($values)
+            ->filter(fn (mixed $value): bool => is_string($value) && $value !== '')
+            ->take(self::MAX_FILTER_VALUES)
+            ->map(fn (string $value): string => $this->truncateValue($value))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Escape LIKE metacharacters for implicit partial matches.
+     * MySQL uses backslash as the default LIKE escape character.
+     */
+    private function escapeLike(string $value): string
+    {
+        return '%'.addcslashes($value, '\\%_').'%';
     }
 
     /**

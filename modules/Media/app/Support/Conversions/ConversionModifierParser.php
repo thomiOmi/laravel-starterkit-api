@@ -88,18 +88,12 @@ final class ConversionModifierParser
                         break;
                     case 'w':
                     case 'width':
-                        $parsedW = self::parseInt($value);
-                        if ($parsedW !== null) {
-                            $result['w'] = $parsedW;
-                        }
+                        $result['w'] = self::parseRequiredInt($key, $value);
 
                         break;
                     case 'h':
                     case 'height':
-                        $parsedH = self::parseInt($value);
-                        if ($parsedH !== null) {
-                            $result['h'] = $parsedH;
-                        }
+                        $result['h'] = self::parseRequiredInt($key, $value);
 
                         break;
                     case 'f':
@@ -109,10 +103,7 @@ final class ConversionModifierParser
                         break;
                     case 'q':
                     case 'quality':
-                        $parsedQ = self::parseInt($value);
-                        if ($parsedQ !== null) {
-                            $result['q'] = $parsedQ;
-                        }
+                        $result['q'] = self::parseRequiredInt($key, $value);
 
                         break;
                     case 'fit':
@@ -227,5 +218,16 @@ final class ConversionModifierParser
         $int = filter_var(trim($value), FILTER_VALIDATE_INT);
 
         return $int === false ? null : (int) $int;
+    }
+
+    /**
+     * Parse a numeric modifier that must be present and valid.
+     */
+    private static function parseRequiredInt(string $key, string $value): int
+    {
+        $int = self::parseInt($value);
+        throw_if($int === null, InvalidArgumentException::class, ucfirst($key).' must be an integer.');
+
+        return $int;
     }
 }

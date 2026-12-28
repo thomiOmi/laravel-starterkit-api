@@ -214,14 +214,30 @@ final readonly class AdrRepository
         $oldFrontmatter = $this->frontmatterForUpdate($old);
         $oldFrontmatter['status'] = 'superseded';
         $oldFrontmatter['superseded_by'] = 'ADR-'.$new['number'];
-        $this->rewriteFrontmatter($old, $oldFrontmatter);
+        $oldContent = $this->renderUpdatedFile($old, $oldFrontmatter);
 
         $newFrontmatter = $this->frontmatterForUpdate($new);
         $supersedes = $this->normalizeReferenceList($newFrontmatter['supersedes'] ?? []);
         $reference = 'ADR-'.$old['number'];
         $supersedes[] = $reference;
         $newFrontmatter['supersedes'] = array_values(array_unique($supersedes));
-        $this->rewriteFrontmatter($new, $newFrontmatter);
+        $newContent = $this->renderUpdatedFile($new, $newFrontmatter);
+
+        $oldPath = $this->directory.'/'.$old['file'];
+        $originalOldContent = $this->normalize($this->files->get($oldPath));
+        $oldWritten = false;
+
+        try {
+            $this->files->replace($oldPath, $oldContent);
+            $oldWritten = true;
+            $this->files->replace($this->directory.'/'.$new['file'], $newContent);
+        } catch (Throwable $throwable) {
+            if ($oldWritten) {
+                $this->files->replace($oldPath, $originalOldContent);
+            }
+
+            throw $throwable;
+        }
     }
 
     /**
@@ -451,16 +467,17 @@ final readonly class AdrRepository
     }
 
     /**
-     * Rewrite only the frontmatter block of a record file.
+     * Render a record file with only its frontmatter block replaced.
      *
      * @param AdrRecord            $record
      * @param array<string, mixed> $frontmatter
      */
-    private function rewriteFrontmatter(array $record, array $frontmatter): void
+    private function renderUpdatedFile(array $record, array $frontmatter): string
     {
         $path = $this->directory.'/'.$record['file'];
         [, $body] = $this->splitFrontmatter($this->normalize($this->files->get($path)));
-        $this->files->put($path, "---\n".$this->renderFrontmatter($frontmatter)."\n---\n".$body);
+
+        return "---\n".$this->renderFrontmatter($frontmatter)."\n---\n".$body;
     }
 
     /**
@@ -497,11 +514,7 @@ final readonly class AdrRepository
             return '['.implode(', ', array_map($this->renderValue(...), $value)).']';
         }
 
-        if (is_bool($value)) {
-            return $value ? 'true' : 'false';
-        }
-
-        return is_scalar($value) ? (string) $value : '';
+        return is_scalar($value) ? trim(Yaml::dump($value)) : '';
     }
 
     /**

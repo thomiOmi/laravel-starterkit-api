@@ -12,6 +12,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
@@ -29,11 +30,11 @@ beforeEach(function (): void {
  * @param array<string, mixed>  $body
  * @param array<string, string> $headers
  */
-function createJsonRequest(string $method, array $body = [], array $headers = []): Request
+function createJsonRequest(string $method, array $body = [], array $headers = [], string $uri = '/api/test'): Request
 {
     $encoded = json_encode($body);
 
-    $request = Request::create('/api/test', $method, [], [], [], [
+    $request = Request::create($uri, $method, [], [], [], [
         'CONTENT_TYPE' => 'application/json',
     ], $encoded !== false ? $encoded : null);
 
@@ -187,6 +188,52 @@ describe('response caching', function (): void {
             ->and($retry->headers->has('Idempotency-Replayed'))->toBeFalse();
     });
 
+    it('does not cache redirect responses', function (): void {
+        $key = (string) Str::uuid();
+        $request = createJsonRequest('POST', [], ['Idempotency-Key' => $key]);
+        $callCount = 0;
+        $next = function () use (&$callCount) {
+            $callCount++;
+
+            return response()->redirectTo('/destination-'.$callCount);
+        };
+
+        $first = $this->middleware->handle($request, $next);
+        $second = $this->middleware->handle($request, $next);
+
+        expect($callCount)->toBe(2)
+            ->and($first->headers->get('Location'))->toContain('/destination-1')
+            ->and($second->headers->get('Location'))->toContain('/destination-2');
+    });
+
+    it('isolates idempotency keys across different query strings', function (): void {
+        $key = (string) Str::uuid();
+        $firstRequest = createJsonRequest('POST', [], ['Idempotency-Key' => $key], '/api/test?mode=a');
+        $secondRequest = createJsonRequest('POST', [], ['Idempotency-Key' => $key], '/api/test?mode=b');
+        $callCount = 0;
+        $next = function () use (&$callCount) {
+            $callCount++;
+
+            return response()->json(['count' => $callCount]);
+        };
+
+        $first = $this->middleware->handle($firstRequest, $next);
+        $second = $this->middleware->handle($secondRequest, $next);
+        $replay = $this->middleware->handle($firstRequest, $next);
+
+        $decodeCount = function (SymfonyResponse $response): mixed {
+            $decoded = json_decode((string) $response->getContent(), true);
+
+            return is_array($decoded) ? ($decoded['count'] ?? null) : null;
+        };
+
+        expect($callCount)->toBe(2)
+            ->and($decodeCount($first))->toBe(1)
+            ->and($decodeCount($second))->toBe(2)
+            ->and($replay->headers->get('Idempotency-Replayed'))->toBe('true')
+            ->and($decodeCount($replay))->toBe(1);
+    });
+
     it('stores exact payload shape in cache', function (): void {
         $key = (string) Str::uuid();
         $request = createJsonRequest('POST', ['name' => 'Test'], ['Idempotency-Key' => $key]);
@@ -255,6 +302,24 @@ describe('body size limit', function (): void {
         $key = (string) Str::uuid();
         $request = createJsonRequest('POST', ['name' => '12345678901'], ['Idempotency-Key' => $key]);
 
+        $callCount = 0;
+        $next = function () use (&$callCount) {
+            $callCount++;
+
+            return response()->json(['count' => $callCount]);
+        };
+
+        $this->middleware->handle($request, $next);
+        $this->middleware->handle($request, $next);
+
+        expect($callCount)->toBe(2);
+    });
+
+    it('skips idempotency from Content-Length before reading the body', function (): void {
+        config()->set('idempotency.max_body_size', 10);
+
+        $key = (string) Str::uuid();
+        $request = createJsonRequest('POST', [], ['Idempotency-Key' => $key, 'Content-Length' => '999']);
         $callCount = 0;
         $next = function () use (&$callCount) {
             $callCount++;

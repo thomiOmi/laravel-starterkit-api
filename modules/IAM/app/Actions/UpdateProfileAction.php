@@ -6,10 +6,12 @@ namespace Modules\IAM\Actions;
 
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use Modules\IAM\Models\User;
 use Modules\IAM\Payloads\V1\UpdateProfilePayload;
 use Modules\IAM\Support\ActiveSuperAdminGuard;
+use Throwable;
 
 final readonly class UpdateProfileAction
 {
@@ -39,6 +41,19 @@ final readonly class UpdateProfileAction
             return $emailChanged;
         });
 
+        // Sent after the transaction commits so a rolled-back update never
+        // sends a verification mail even when avatar storage later fails.
+        if ($verificationRequired) {
+            try {
+                $user->sendEmailVerificationNotification();
+            } catch (Throwable $throwable) {
+                Log::warning('Profile email verification notification failed.', [
+                    'user_id'   => $user->id,
+                    'exception' => $throwable,
+                ]);
+            }
+        }
+
         // File IO stays outside the transaction: the guard's role lock must
         // not be held while storing the avatar or running image conversions.
         if ($payload->avatarFile instanceof UploadedFile) {
@@ -51,12 +66,6 @@ final readonly class UpdateProfileAction
             $user->avatar = $media->getUrl() ?? throw new InvalidArgumentException(__('validation.avatar_unavailable'));
 
             $user->save();
-        }
-
-        // Sent after the transaction commits so a rolled-back update never
-        // sends a verification mail.
-        if ($verificationRequired) {
-            $user->sendEmailVerificationNotification();
         }
 
         return [

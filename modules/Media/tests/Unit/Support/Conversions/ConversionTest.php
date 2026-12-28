@@ -7,9 +7,50 @@ use Modules\Media\Enums\ImageFormat;
 use Modules\Media\Models\Media;
 use Modules\Media\Support\Conversions\Conversion;
 use Modules\Media\Support\Conversions\ConversionModifierParser;
+use Modules\Media\Support\Conversions\Manipulations;
+use Modules\Media\Support\Image\MediaImageFactory;
 
 covers(Conversion::class);
 covers(ConversionModifierParser::class);
+
+/**
+ * @return array{0: int, 1: int, 2: int} Rgb channels of the top-left pixel.
+ */
+function topLeftPixelAfter(Conversion $conversion): array
+{
+    $allocate = static function (GdImage $image, int $red, int $green, int $blue): int {
+        $color = imagecolorallocate($image, $red, $green, $blue);
+        throw_unless(is_int($color), RuntimeException::class, 'Test color could not be allocated.');
+
+        return $color;
+    };
+
+    $source = imagecreatetruecolor(2, 2);
+    imagefill($source, 0, 0, $allocate($source, 255, 255, 255));
+    imagesetpixel($source, 0, 0, $allocate($source, 255, 0, 0));
+    imagesetpixel($source, 1, 0, $allocate($source, 0, 255, 0));
+    imagesetpixel($source, 0, 1, $allocate($source, 0, 0, 255));
+
+    $path = tempnam(sys_get_temp_dir(), 'media-flip');
+    throw_unless(is_string($path), RuntimeException::class, 'Temporary image could not be created.');
+    imagepng($source, $path);
+    imagedestroy($source);
+
+    try {
+        $image = MediaImageFactory::make()->decodePath($path);
+        $encoded = Manipulations::applyPipeline($image, $conversion->manipulationPipeline)
+            ->encodeUsingFormat(ImageFormat::Png->interventionFormat())
+            ->toString();
+        $decoded = imagecreatefromstring($encoded);
+        throw_unless($decoded instanceof GdImage, RuntimeException::class, 'Flipped image could not be decoded.');
+        $rgb = imagecolorat($decoded, 0, 0);
+        imagedestroy($decoded);
+
+        return [($rgb >> 16) & 0xFF, ($rgb >> 8) & 0xFF, $rgb & 0xFF];
+    } finally {
+        @unlink($path);
+    }
+}
 
 describe('Conversion builder', function (): void {
     it('accepts valid width height fit format and quality', function (): void {
@@ -61,9 +102,21 @@ describe('Conversion builder', function (): void {
             ->toThrow(InvalidArgumentException::class, 'Quality must be between 1 and 100.')
             ->and(fn (): Conversion => new Conversion('thumb')->quality(101))->toThrow(InvalidArgumentException::class, 'Quality must be between 1 and 100.');
     });
+
+    it('aligns fluent flip and flop with their documented mirror directions', function (): void {
+        expect(topLeftPixelAfter((new Conversion('test'))->flip()))->toBe([0, 0, 255])
+            ->and(topLeftPixelAfter((new Conversion('test'))->flop()))->toBe([0, 255, 0])
+            ->and(topLeftPixelAfter(Conversion::fromParsed(['flip' => true])))->toBe([0, 0, 255])
+            ->and(topLeftPixelAfter(Conversion::fromParsed(['flop' => true])))->toBe([0, 255, 0]);
+    });
 });
 
 describe('Conversion modifiers', function (): void {
+    it('rejects numeric modifiers that do not parse as integers', function (string $modifier): void {
+        expect(fn (): array => ConversionModifierParser::parse($modifier))
+            ->toThrow(InvalidArgumentException::class, 'must be an integer');
+    })->with(['w_abc', 'h_abc', 'q_abc', 'width_abc', 'height_abc', 'quality_abc']);
+
     it('parses ipx style modifiers with fit', function (): void {
         $parsed = ConversionModifierParser::parse('w_320,h_200,f_webp,q_80,fit_cover');
 
