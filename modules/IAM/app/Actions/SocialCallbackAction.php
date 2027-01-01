@@ -8,6 +8,7 @@ use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
@@ -201,6 +202,8 @@ final readonly class SocialCallbackAction
 
         $user->save();
 
+        $this->storeProviderAvatar($user, $socialUser->getAvatar());
+
         $user->assignRole(RoleEnum::User);
 
         SocialAccount::query()->create([
@@ -210,6 +213,33 @@ final readonly class SocialCallbackAction
         ]);
 
         return $user;
+    }
+
+    /**
+     * Mirror a provider avatar into the local avatars collection.
+     *
+     * The remote URL remains the fallback when the guarded download fails, so
+     * an avatar outage never blocks an otherwise valid social login.
+     */
+    private function storeProviderAvatar(User $user, ?string $avatarUrl): void
+    {
+        if ($avatarUrl === null || $avatarUrl === '') {
+            return;
+        }
+
+        try {
+            $avatarPath = parse_url($avatarUrl, PHP_URL_PATH);
+            $filename = is_string($avatarPath) && $avatarPath !== '' ? basename($avatarPath) : 'avatar';
+            $media = $user->addMediaFromUrl($avatarUrl, $filename)->toMediaCollection('avatars');
+            $url = $media->getUrl() ?? throw new InvalidArgumentException(__('validation.avatar_unavailable'));
+
+            $user->forceFill(['avatar' => $url])->save();
+        } catch (Throwable $throwable) {
+            Log::warning('Failed to store provider avatar.', [
+                'user_id'   => $user->id,
+                'exception' => $throwable,
+            ]);
+        }
     }
 
     /**
