@@ -150,6 +150,60 @@ jobs:
         vendor/bin/pest --parallel modules/Media/tests/Feature/Responsive
         vendor/bin/pest --parallel modules/Media/tests/Feature/Modifier
 
+  s3:
+    name: S3 storage (RustFS)
+    runs-on: ubuntu-latest
+
+    services:
+      rustfs:
+        image: rustfs/rustfs:latest
+        ports:
+          - 9000:9000
+        env:
+          RUSTFS_ACCESS_KEY: rustfsadmin
+          RUSTFS_SECRET_KEY: rustfsadmin-secret
+
+    env:
+      AWS_ENDPOINT: http://127.0.0.1:9000
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin-secret
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_BUCKET: laravel-starterkit-test
+      AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+      MEDIA_S3_INTEGRATION: '1'
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+    - name: Setup PHP and Composer
+      uses: ./.github/actions/setup-php
+      with:
+        php-version: '8.4'
+        extensions: mbstring, dom, fileinfo, gd, pdo_sqlite, imagick, xml, curl, zip, intl, pcntl
+
+    - name: Prepare Application
+      run: composer setup:ci
+
+    - name: Wait for RustFS S3
+      run: |
+        for attempt in $(seq 1 60); do
+          if curl -fsS http://127.0.0.1:9000/minio/health/live > /dev/null; then
+            echo "RustFS S3 is ready."
+            exit 0
+          fi
+          sleep 2
+        done
+        echo "RustFS S3 did not become ready in time."
+        exit 1
+
+    - name: Create test bucket
+      run: |
+        php -r 'require "vendor/autoload.php"; $s3 = new Aws\S3\S3Client(["region" => getenv("AWS_DEFAULT_REGION"), "version" => "latest", "endpoint" => getenv("AWS_ENDPOINT"), "use_path_style_endpoint" => true, "credentials" => ["key" => getenv("AWS_ACCESS_KEY_ID"), "secret" => getenv("AWS_SECRET_ACCESS_KEY")]]); $s3->createBucket(["Bucket" => getenv("AWS_BUCKET")]);'
+
+    - name: Run S3 Storage Integration Suite
+      run: vendor/bin/pest modules/Media/tests/Feature/Integration/Storage
+
   clamav:
     name: ClamAV scanner
     runs-on: ubuntu-latest

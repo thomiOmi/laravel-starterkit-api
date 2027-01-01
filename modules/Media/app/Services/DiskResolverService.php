@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Media\Services;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Contracts\HasMedia;
 use Modules\Media\Enums\MediaVisibility;
@@ -167,7 +168,21 @@ final readonly class DiskResolverService
             Storage::disk($disk);
 
             return true;
-        } catch (Throwable) {
+        } catch (Throwable $throwable) {
+            $disks = config()->array('filesystems.disks');
+            $diskConfig = $disks[$disk] ?? [];
+            $driver = is_array($diskConfig) ? ($diskConfig['driver'] ?? null) : null;
+
+            if ($driver === 's3') {
+                // The adapter is optional (see composer suggest). A missing
+                // package and an invalid bucket, region, or endpoint both land
+                // here, so point at both causes instead of assuming one.
+                Log::warning('An S3 disk could not be resolved. The s3 driver requires league/flysystem-aws-s3-v3; verify the bucket, region, endpoint, and credentials configuration.', [
+                    'disk'      => $disk,
+                    'exception' => $throwable,
+                ]);
+            }
+
             return false;
         }
     }

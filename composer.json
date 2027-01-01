@@ -31,6 +31,7 @@
         "laravel/pail": "^1.3.0",
         "laravel/pao": "^1.1.6",
         "laravel/pint": "^1.32.3",
+        "league/flysystem-aws-s3-v3": "^3.35",
         "mockery/mockery": "^1.6.15",
         "nunomaduro/collision": "^8.9.6",
         "nwidart/larch": "^0.3.0",
@@ -48,7 +49,8 @@
     },
     "suggest": {
         "ext-gd": "Image processing driver for the Media module (the default, IMAGE_DRIVER=gd).",
-        "ext-imagick": "Alternative image processing driver for the Media module (set IMAGE_DRIVER=imagick). Not verified by the kit's maintainers."
+        "ext-imagick": "Alternative image processing driver for the Media module (set IMAGE_DRIVER=imagick). Exercised by the kit's test suite.",
+        "league/flysystem-aws-s3-v3": "Required to use the s3 disk for Media storage (MEDIA_DISK=s3, MEDIA_PRIVATE_DISK=s3, or MEDIA_CONVERSIONS_DISK=s3)."
     },
     "autoload": {
         "psr-4": {
