@@ -229,6 +229,37 @@ A group that selects 0 tests means its binding is not registered - check `vendor
 
 Pest team-management todos (`->todo()`, `->wip()`, `->done()`) are not currently used in this codebase. If introduced, `todo()` must link to a GitHub issue (`->todo(issue: 123)`); bare todos are treated like bare TODO comments and are not allowed.
 
+## External service integration tests
+
+A few tests hit real external services and skip unless an explicit flag is set. The default suite and `composer test` never require these services.
+
+| Flag | Suite | Service |
+|---|---|---|
+| `MEDIA_S3_INTEGRATION=1` | `modules/Media/tests/Feature/Integration/Storage` | An S3-compatible endpoint (CI uses LocalStack) |
+| `MEDIA_CLAMAV_INTEGRATION=1` | `modules/Media/tests/Feature/Integration/Scanners` | A ClamAV daemon on port 3310 |
+
+The S3 suite reads the standard `AWS_*` settings from the environment and expects the configured bucket to already exist. A local LocalStack run uses the `lstk` CLI (or the LocalStack MCP) to start the emulator and create the bucket:
+
+```bash
+lstk start
+lstk aws s3 mb s3://media
+AWS_ENDPOINT=http://127.0.0.1:4566 \
+AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+AWS_DEFAULT_REGION=us-east-1 AWS_BUCKET=media \
+AWS_USE_PATH_STYLE_ENDPOINT=true MEDIA_S3_INTEGRATION=1 \
+vendor/bin/pest modules/Media/tests/Feature/Integration/Storage
+```
+
+The dedicated `s3` CI job starts a token-free RustFS S3-compatible service, waits for its health endpoint, creates the bucket with the AWS SDK, and runs the same directory. RustFS is used in CI because the current LocalStack image requires a `LOCALSTACK_AUTH_TOKEN` to start. The suite also passes against a throwaway RustFS container:
+
+```bash
+docker run -d --name rustfs-s3 -p 9000:9000 \
+  -e RUSTFS_ACCESS_KEY=rustfsadmin -e RUSTFS_SECRET_KEY=rustfsadmin-secret \
+  rustfs/rustfs:latest
+```
+
+Then export the same `AWS_*` values as the LocalStack example with `AWS_ENDPOINT=http://127.0.0.1:9000`, `AWS_ACCESS_KEY_ID=rustfsadmin`, and `AWS_SECRET_ACCESS_KEY=rustfsadmin-secret`, and create the bucket first. The `s3` Flysystem driver requires the optional `league/flysystem-aws-s3-v3` package. The kit installs it as a dev dependency so these tests and CI run against a locked version; production adopters install it themselves only when they configure an S3 disk.
+
 ## Snapshot Testing
 
 Snapshots are stored in `tests/.pest/snapshots/**/*.snap`. The Expectation Pipe in `Expectations.php` strips dynamic `timestamp` fields before comparison so snapshots are stable.

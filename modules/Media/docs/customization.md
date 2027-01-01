@@ -34,6 +34,8 @@ PHP (`upload_max_filesize`, `post_max_size`) and web server limits still apply a
 
 Disk precedence: per-upload argument, `FileAdder::withDisk()`, collection `useDisk()`, then the visibility fallback. Conversions follow `storingConversionsOnDisk()`, collection `storeConversionsOnDisk()`, `storage.conversions_disk`, then the original disk.
 
+Selecting an `s3` driver disk requires the optional `league/flysystem-aws-s3-v3` package. Install it only when using `MEDIA_DISK=s3`, `MEDIA_PRIVATE_DISK=s3`, or `MEDIA_CONVERSIONS_DISK=s3`. Without that package, disk resolution fails with an actionable warning in the log.
+
 ### Queue
 
 | Key | Default | Meaning |

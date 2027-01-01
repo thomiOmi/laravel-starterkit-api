@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Enums\RoleEnum;
 use App\Enums\UserStatusEnum;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
@@ -14,6 +16,8 @@ use Modules\IAM\Models\Role;
 use Modules\IAM\Models\SocialAccount;
 use Modules\IAM\Models\User;
 use Modules\IAM\Support\SocialState;
+use Modules\Media\Support\Downloaders\HostResolver;
+use Modules\Media\Tests\Feature\Support\FakeHostResolver;
 
 covers(SocialCallbackController::class);
 
@@ -226,6 +230,62 @@ describe('GET /api/v1/auth/social/{provider}/callback', function (): void {
 
         assertSuccessResponse($response, 200);
         expect($user->socialAccounts()->count())->toBe(1);
+    });
+
+    it('stores a provider avatar locally for a new account', function (): void {
+        Http::fake([
+            'https://lh3.googleusercontent.com/a/avatar*' => Http::response((string) UploadedFile::fake()->image('a.jpg', 20, 20)->getContent(), 200),
+        ]);
+        $this->app->instance(HostResolver::class, new FakeHostResolver(['lh3.googleusercontent.com' => ['93.184.216.34']]));
+
+        $socialUser = Mockery::mock(SocialiteUser::class);
+        $socialUser->shouldReceive('getId')->andReturn('google-avatar');
+        $socialUser->shouldReceive('getEmail')->andReturn('avatar-new@example.com');
+        $socialUser->shouldReceive('getName')->andReturn('Avatar User');
+        $socialUser->shouldReceive('getNickname')->andReturn(null);
+        $socialUser->shouldReceive('getAvatar')->andReturn('https://lh3.googleusercontent.com/a/avatar?s=96-c');
+        $socialUser->shouldReceive('getRaw')->andReturn(['email_verified' => true]);
+        $driver = Mockery::mock(AbstractProvider::class);
+        $driver->shouldReceive('stateless->user')->andReturn($socialUser);
+        Socialite::shouldReceive('driver')->with('google')->andReturn($driver);
+
+        $state = SocialState::create('login');
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertSuccessResponse($response, 200);
+
+        $created = User::query()->where('email', 'avatar-new@example.com')->firstOrFail();
+
+        expect($created->avatar)->toContain('/storage/')
+            ->and($created->getMedia('avatars')->count())->toBe(1);
+    });
+
+    it('keeps login working with a provider avatar fallback when the download fails', function (): void {
+        Http::fake(['https://lh3.googleusercontent.com/a/avatar*' => Http::response('', 404)]);
+        $this->app->instance(HostResolver::class, new FakeHostResolver(['lh3.googleusercontent.com' => ['93.184.216.34']]));
+
+        $socialUser = Mockery::mock(SocialiteUser::class);
+        $socialUser->shouldReceive('getId')->andReturn('google-avatar-fail');
+        $socialUser->shouldReceive('getEmail')->andReturn('avatar-fail@example.com');
+        $socialUser->shouldReceive('getName')->andReturn('Avatar Fail');
+        $socialUser->shouldReceive('getNickname')->andReturn(null);
+        $socialUser->shouldReceive('getAvatar')->andReturn('https://lh3.googleusercontent.com/a/avatar?s=96-c');
+        $socialUser->shouldReceive('getRaw')->andReturn(['email_verified' => true]);
+        $driver = Mockery::mock(AbstractProvider::class);
+        $driver->shouldReceive('stateless->user')->andReturn($socialUser);
+        Socialite::shouldReceive('driver')->with('google')->andReturn($driver);
+
+        $state = SocialState::create('login');
+        $response = $this->withCredentials()->withUnencryptedCookie(SocialState::COOKIE_NAME, $state)
+            ->getJson("/api/v1/auth/social/google/callback?state={$state}");
+
+        assertSuccessResponse($response, 200);
+
+        $created = User::query()->where('email', 'avatar-fail@example.com')->firstOrFail();
+
+        expect($created->avatar)->toBe('https://lh3.googleusercontent.com/a/avatar?s=96-c')
+            ->and($created->getMedia('avatars')->count())->toBe(0);
     });
 
     it('creates an unverified new account when the provider does not prove the email', function (): void {
