@@ -255,7 +255,7 @@ The dedicated `s3` CI job starts a token-free RustFS S3-compatible service, wait
 ```bash
 docker run -d --name rustfs-s3 -p 9000:9000 \
   -e RUSTFS_ACCESS_KEY=rustfsadmin -e RUSTFS_SECRET_KEY=rustfsadmin-secret \
-  rustfs/rustfs:latest
+  rustfs/rustfs:1.1.0
 ```
 
 Then export the same `AWS_*` values as the LocalStack example with `AWS_ENDPOINT=http://127.0.0.1:9000`, `AWS_ACCESS_KEY_ID=rustfsadmin`, and `AWS_SECRET_ACCESS_KEY=rustfsadmin-secret`, and create the bucket first. The `s3` Flysystem driver requires the optional `league/flysystem-aws-s3-v3` package. The kit installs it as a dev dependency so these tests and CI run against a locked version; production adopters install it themselves only when they configure an S3 disk.
